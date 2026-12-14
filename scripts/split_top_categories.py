@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 OUT = os.path.join(DATA, "topcat")
 LIMIT = 120
-SOURCES = ("lz", "ff", "yy", "hy", "ry", "bd", "hh")
+SOURCES = ("lz", "ff", "yy", "hy", "ry", "bd", "hh", "sub")
 
 
 def categories():

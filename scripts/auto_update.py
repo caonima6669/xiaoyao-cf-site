@@ -45,9 +45,12 @@ BD = "https://tv8.us.ci/bd"
 # through our own /hh proxy (same pattern as bd/ry) so a runner-side block
 # never silently stops the incremental update.
 HH = "https://tv8.us.ci/hh"
+# SUBO is reachable directly, but keep the same proxy pattern for the
+# scheduled job so a runner-side block never stops the incremental update.
+SUB = "https://tv8.us.ci/sub"
 
 BLOCK_WORDS = re.compile(r"福利|倫理|伦理|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級", re.I)
-BLOCK_IDS = {"lz": {34}, "ff": {34, 35}, "yy": {19, 61, 118}, "hy": {8, 49}, "ry": {35}, "bd": {55}, "hh": {8}}
+BLOCK_IDS = {"lz": {34}, "ff": {34, 35}, "yy": {19, 61, 118}, "hy": {8, 49}, "ry": {35}, "bd": {55}, "hh": {8}, "sub": {22, 44}}
 HY_TYPE_CAT = {
     3: "tv", 4: "tv", 5: "tv", 6: "tv", 7: "tv", 20: "tv", 28: "tv",
     9: "movie", 10: "movie", 11: "movie", 12: "movie", 13: "movie",
@@ -139,10 +142,22 @@ def classify(name):
     return ""
 
 
+SUB_TYPE_CAT = {
+    1: "movie", 6: "movie", 7: "movie", 8: "movie", 9: "movie",
+    10: "movie", 11: "movie", 12: "movie", 13: "movie",
+    2: "tv", 14: "tv", 15: "tv", 16: "tv", 17: "tv", 18: "tv", 20: "tv", 21: "tv",
+    3: "anime", 24: "anime", 25: "anime", 26: "anime", 45: "anime",
+    4: "variety", 33: "variety", 34: "variety", 35: "variety", 36: "variety",
+    5: "doc",
+    27: "short", 37: "short", 38: "short", 39: "short", 40: "short",
+    41: "short", 42: "short", 43: "short",
+    23: "sports", 29: "sports", 30: "sports", 31: "sports", 32: "sports",
+}
+
 def category(item):
     src = item.get("source")
-    if src in ("hy", "ry", "bd", "hh"):
-        table = {"hy": HY_TYPE_CAT, "ry": RY_TYPE_CAT, "bd": BD_TYPE_CAT, "hh": HH_TYPE_CAT}[src]
+    if src in ("hy", "ry", "bd", "hh", "sub"):
+        table = {"hy": HY_TYPE_CAT, "ry": RY_TYPE_CAT, "bd": BD_TYPE_CAT, "hh": HH_TYPE_CAT, "sub": SUB_TYPE_CAT}[src]
         try:
             return table.get(int(item.get("type_id") or 0), "")
         except (TypeError, ValueError):
@@ -345,10 +360,10 @@ def update_home(source, fresh):
 
 def main():
     overall = False
-    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml"}.items():
+    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml"}.items():
         try:
             fresh, total = (fetch_json_today({"lz": LZ, "ff": FF}[source], source)
-                        if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH}[source], source))
+                        if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB}[source], source))
             if not fresh:
                 print(f"{source}: no updates today ({TODAY}), nothing to do", file=sys.stderr)
                 continue

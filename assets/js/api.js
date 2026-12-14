@@ -34,7 +34,7 @@
     return PROXY + encodeURIComponent(url);
   }
 
-  const NEED_IMG_PROXY = /feifeiacc|yzzyimg|ffzy|yzzy|jinyingimg|huyajs|ry-pic|ryzypics|liangzipic|doubanio|bdzyimg|hhmage/i;
+  const NEED_IMG_PROXY = /feifeiacc|yzzyimg|ffzy|yzzy|jinyingimg|huyajs|ry-pic|ryzypics|liangzipic|doubanio|bdzyimg|hhmage|xltupian/i;
   function proxiedImage(u, retry) {
     return '/img?u=' + encodeURIComponent(u) + (retry ? '&fb=1' : '');
   }
@@ -332,7 +332,7 @@
         clearTimeout(timer);
         inflight.delete(key);
         const ms = Date.now() - started;
-        const srcId = url.indexOf('lzzyapi') > -1 ? 'lz' : url.indexOf('ffzyapi') > -1 ? 'ff' : url.indexOf('huyaapi') > -1 ? 'hy' : url.indexOf('rycjapi') > -1 ? 'ry' : url.indexOf('apibdzy') > -1 ? 'bd' : url.indexOf('hhzyapi') > -1 ? 'hh' : 'yy';
+        const srcId = url.indexOf('lzzyapi') > -1 ? 'lz' : url.indexOf('ffzyapi') > -1 ? 'ff' : url.indexOf('huyaapi') > -1 ? 'hy' : url.indexOf('rycjapi') > -1 ? 'ry' : url.indexOf('apibdzy') > -1 ? 'bd' : url.indexOf('hhzyapi') > -1 ? 'hh' : url.indexOf('subocj') > -1 ? 'sub' : 'yy';
         status[srcId] = {
           state: 'ok', ms,
           at: Date.now(),
@@ -546,7 +546,7 @@
     };
   }
 
-  const PROXY_SOURCES = { hy: '/hy', ry: '/ry', bd: '/bd', hh: '/hh' };
+  const PROXY_SOURCES = { hy: '/hy', ry: '/ry', bd: '/bd', hh: '/hh', sub: '/sub' };
   async function proxyApi(sourceId, params) {
     const q = new URLSearchParams();
     ['ac', 'pg', 't', 'ids', 'wd', 'pagesize'].forEach((k) => {
@@ -635,7 +635,7 @@
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(item);
     });
-    const priority = { lz: 3, bd: 2, ry: 2, hy: 2, hh: 2, ff: 2, yy: 1 };
+    const priority = { lz: 3, bd: 2, ry: 2, hy: 2, hh: 2, sub: 2, ff: 2, yy: 1 };
     const out = [];
     map.forEach((group) => {
       group.sort((a, b) => (priority[b.source] || 0) - (priority[a.source] || 0));

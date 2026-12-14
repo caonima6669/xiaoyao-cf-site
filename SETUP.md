@@ -19,7 +19,7 @@
 | GitHub 仓 | `git@github.com:caonima6669/xiaoyao-cf-site.git` |
 | 本地开发分支 | `cf-pages`；推送远端 `main`：`git push origin cf-pages:main` |
 | 当前版本号 | 见 `version.txt`（页面静态资源 `?v=` 与之同步） |
-| 已有线路 | `lz` 量子、`ff` 非凡、`yy` 极速、`hy` 虎牙、`ry` 如意、`bd` 豆瓣、`hh` 花花 |
+| 已有线路 | `lz` 量子、`ff` 非凡、`yy` 极速、`hy` 虎牙、`ry` 如意、`bd` 豆瓣、`hh` 花花、`sub` 速播 |
 | 采集约束 | 单文件 < 25MB；文件总数 < 20000；仓库大小无硬性限制 |
 
 > 历史上 `6tv.cc.cd` 被 SNI 拦截不可用，`0tv.cc.cd` 是旧 GitHub Pages 未更新；主推 `tv8.us.ci`。
@@ -280,7 +280,7 @@ PY
 ```
 
 ### 5.10 版本号与发布
-- 版本号三处同步：`index.html`、`app.html`、`version.txt`（当前规则：日期 + 字母递增，如 `20261214bx`）。
+- 版本号三处同步：`index.html`、`app.html`、`version.txt`（当前规则：日期 + 字母递增，如 `20261214by`）。
 - 提交推送：
 ```bash
 git add -A
@@ -371,6 +371,7 @@ curl -o /dev/null -w "%{http_code} %{content_type}\n" "https://tv8.us.ci/img?u=$
 - 本 VM 出口 ALB 会拦截 `cj.rycjapi.com`（503 envoy，TLS 被网关拦截）；只有 CF 边缘可达 → 采集与前端代理都走自有 Function。
 - 公共代理 codetabs / allorigins 访问 ry 上游返回 CF 521/522，不可用。
 - `images.weserv.nl`、`6tv.cc.cd` 国内直连失败；只作为 `/img` 的二次兜底。
+- `sub`（速播）上游 `subocj.com` 本机可直连，播放 `play.xluuss.com`（AES-128，key 与 `g.xlzyd.com:9999` 分片均带 CORS），封面 `xl.xltupian.com` 走 `/img`；接口无 CORS，搜索/详情走自有 `/sub` 代理。
 - `hh`（花花）上游 `hhzyapi.com` 本机与 CF 边缘均可直连，播放地址为 `play.hhuus.com` 的真实 m3u8（AES-128，key 与分片均带 CORS），封面 `hhmage.com` 需走 `/img`；搜索/详情无 CORS，走自有 `/hh` 代理。
 - `pagesize=100/200/500` 在部分上游被强制压到 20/页；分页页数以上游 `pagecount` 为准。
 - 本地 `python3 http.server` 环境没有 Pages Functions，`/img /hy /ry /bd` 404 属正常，不能据此判断线上。
@@ -422,6 +423,7 @@ git add -A && git commit -m "..." && git push origin cf-pages:main
 | ry | `xiaoyao-ry` | 6 片 / 142 MB | `/shard/ry/00N.json` |
 | bd | `xiaoyao-bd` | 3 片 / 49 MB | `/shard/bd/00N.json` |
 | hh | `xiaoyao-hh` | 4 片 / 94 MB | `/shard/hh/00N.json` |
+| sub | `xiaoyao-sub` | 4 片 / 96 MB | `/shard/sub/00N.json` |
 
 - `data/pages/index.json` 每个分片带 `base: "/shard/"`，实际地址是 `base + file`。
 - `functions/shard/[[path]].js` 同源代理：`/shard/<线路>/00N.json` → `https://xiaoyao-<线路>.pages.dev/data/<线路>/00N.json`，边缘缓存 7 天。境内走主站域名，不依赖 `pages.dev`，不需要额外 DNS。

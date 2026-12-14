@@ -5,7 +5,7 @@
 //
 // Usage: /img?u=https%3A%2F%2Fweb.feifeiacc.vip%2F...
 
-const HOST_OK = /(^|\.)(feifeiacc\.vip|ffzy\.tv|lzp\d*\.com|yzzyimg\.online|yzzy\d*\.\w+|jinyingimg\.com|huyajs\.com|ry-pic\.com|ryzypics\.com|liangzipic\.com|doubanio\.com|bdzyimg\d*\.com|hhmage\.com)$/i;
+const HOST_OK = /(^|\.)(feifeiacc\.vip|ffzy\.tv|lzp\d*\.com|yzzyimg\.online|yzzy\d*\.\w+|jinyingimg\.com|huyajs\.com|ry-pic\.com|ryzypics\.com|liangzipic\.com|doubanio\.com|bdzyimg\d*\.com|hhmage\.com|xltupian\.com)$/i;
 
 function jsonError(message, status = 400) {
   return new Response(JSON.stringify({ error: message }), {

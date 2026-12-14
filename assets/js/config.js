@@ -58,6 +58,12 @@
       format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
       color: '#f0abfc', note: '新增 · 直连 m3u8',
     },
+    {
+      id: 'sub', name: '速播线路', short: '速播', en: 'SUBO',
+      api: 'https://subocj.com/api.php/provide/vod/from/subm3u8/at/xml/',
+      format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#7dd3fc', note: '新增 · 直连 m3u8',
+    },
   ];
 
   const SOURCE_MAP = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
@@ -133,6 +139,30 @@
   ];
   const CAT_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.key, c]));
 
+  // SUBO (sub) type ids.
+  const SUB_IDS = {
+    all: { ids: [], subs: {} },
+    movie: { ids: [1, 6, 7, 8, 9, 10, 11, 12, 13],
+      subs: { action: [6], comedy: [12], romance: [7], scifi: [8], horror: [11],
+              drama: [10], war: [9], docfilm: [], trailer: [28], animation: [13] } },
+    tv: { ids: [2, 14, 15, 16, 17, 18, 20, 21],
+      subs: { mainland: [14], hktw: [15, 18], jpk: [16, 20], western: [17], thai: [21], overseas: [] } },
+    variety: { ids: [4, 33, 34, 35, 36], subs: { mainland: [33], hktw: [35], jpk: [34], western: [36] } },
+    anime: { ids: [3, 24, 25, 26, 45], subs: { domestic: [24], jpk: [25], western: [26], hktw: [], overseas: [], ai: [45] } },
+    doc: { ids: [5], subs: {} },
+    short: { ids: [27, 37, 38, 39, 40, 41, 42, 43], subs: {} },
+    sports: { ids: [23, 29, 30, 31, 32], subs: { football: [29], basketball: [30], tennis: [], snooker: [31] } },
+  };
+  CATEGORIES.forEach((c) => {
+    const conf = SUB_IDS[c.key] || { ids: [], subs: {} };
+    c.ids = c.ids || {};
+    c.ids.sub = conf.ids;
+    (c.subs || []).forEach((s) => {
+      s.ids = s.ids || {};
+      s.ids.sub = (conf.subs && conf.subs[s.key]) || [];
+    });
+  });
+
   const BLOCK_WORDS = /福利|倫理|伦理|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級|电影解说|解说/i;
   const BLOCK_IDS = {
     lz: [34],
@@ -142,6 +172,7 @@
     ry: [35],
     bd: [55],
     hh: [8],
+    sub: [22, 44],
   };
 
   const KEYS = {
