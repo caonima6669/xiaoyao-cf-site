@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+"""Refresh the small first-screen JSON files with today's updates only.
+
+Rules:
+  - Only titles whose `vod_time` is today (Asia/Shanghai) are collected.
+  - Pages are fetched newest-first and stop as soon as a page has no today
+    items, so old catalog pages are never re-downloaded.
+  - Existing items are updated in place by `vod_id`; no duplicates are added.
+  - If nothing actually changed, no file is written and the workflow makes no
+    commit.
+
+Environment:
+  MAX_PAGES=10         safety cap for pages fetched per source
+  DATA_DIR=data        output directory relative to the repo root
+"""
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone, timedelta
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, os.environ.get("DATA_DIR") or "data")
+MAX_PAGES = max(1, int(os.environ.get("MAX_PAGES") or "10"))
+CST = timezone(timedelta(hours=8))
+TODAY = datetime.now(CST).strftime("%Y-%m-%d")
+STAMP = datetime.now(CST).strftime("%Y%m%d")
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+
+LZ = "https://lzzyapi.com/api.php/provide/vod/from/lzm3u8/at/json/"
+FF = "http://ffzy.tv/api.php/provide/vod/from/ffm3u8/at/json/"
+YY = "https://api.yyzy-tv.vip/inc/ldg_api.php"
+HY = "https://www.huyaapi.com/api.php/provide/vod/from/hym3u8/at/xml/"
+# Ruyi is only reachable from the Cloudflare edge, so the crawler goes
+# through our own Pages Function proxy.
+RY = "https://tv8.us.ci/ry"
+# BDZY reaches the Cloudflare edge; crawler goes through the /bd proxy.
+BD = "https://tv8.us.ci/bd"
+# Huahua is reachable from the runner, but the scheduled job still goes
+# through our own /hh proxy (same pattern as bd/ry) so a runner-side block
+# never silently stops the incremental update.
+HH = "https://tv8.us.ci/hh"
+
+BLOCK_WORDS = re.compile(r"福利|倫理|伦理|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級", re.I)
+BLOCK_IDS = {"lz": {34}, "ff": {34, 35}, "yy": {19, 61, 118}, "hy": {8, 49}, "ry": {35}, "bd": {55}, "hh": {8}}
+HY_TYPE_CAT = {
+    3: "tv", 4: "tv", 5: "tv", 6: "tv", 7: "tv", 20: "tv", 28: "tv",
+    9: "movie", 10: "movie", 11: "movie", 12: "movie", 13: "movie",
+    14: "movie", 15: "movie", 16: "movie", 23: "movie", 31: "movie",
+    38: "variety", 39: "variety", 40: "variety", 41: "variety",
+    24: "anime", 25: "anime", 26: "anime", 50: "anime",
+    42: "short", 43: "short", 44: "short", 45: "short", 46: "short",
+    47: "short", 48: "short",
+}
+BD_TYPE_CAT = {
+    6: "movie", 7: "movie", 8: "movie", 9: "movie", 10: "movie",
+    11: "movie", 12: "movie", 39: "movie",
+    13: "tv", 14: "tv", 15: "tv", 16: "tv", 17: "tv", 18: "tv",
+    19: "tv", 23: "tv",
+    25: "variety", 26: "variety", 27: "variety", 28: "variety",
+    29: "anime", 30: "anime", 31: "anime",
+    54: "short", 48: "sports",
+}
+HH_TYPE_CAT = {
+    2: "movie", 9: "movie", 10: "movie", 11: "movie", 12: "movie",
+    13: "movie", 14: "movie", 15: "movie", 23: "movie", 34: "movie",
+    35: "movie", 36: "movie", 37: "movie", 39: "movie",
+    3: "tv", 4: "tv", 5: "tv", 6: "tv", 7: "tv", 20: "tv", 28: "tv",
+    27: "variety", 30: "variety", 31: "variety", 32: "variety", 33: "variety",
+    24: "anime", 25: "anime", 26: "anime", 53: "anime",
+    45: "short", 46: "short", 47: "short", 48: "short", 49: "short", 50: "short", 51: "short",
+    40: "sports", 41: "sports", 42: "sports", 43: "sports", 44: "sports",
+    16: "doc",
+}
+RY_TYPE_CAT = {
+    6: "movie", 7: "movie", 8: "movie", 9: "movie", 10: "movie",
+    11: "movie", 12: "movie", 20: "movie", 45: "movie", 47: "movie",
+    13: "tv", 14: "tv", 15: "tv", 16: "tv", 21: "tv", 22: "tv",
+    23: "tv", 24: "tv",
+    25: "variety", 26: "variety", 27: "variety", 28: "variety",
+    29: "anime", 30: "anime", 31: "anime", 32: "anime", 33: "anime",
+    37: "sports", 38: "sports", 39: "sports",
+    46: "short",
+}
+CATS = ("movie", "tv", "variety", "anime", "short")
+
+
+def get(url, timeout=35, retries=2):
+    last = None
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers={
+                "User-Agent": UA, "Accept": "*/*",
+                "Referer": "https://www.yyzy-tv.vip/",
+            })
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except Exception as e:  # noqa: BLE001
+            last = e
+            if attempt < retries:
+                time.sleep(1.0 + attempt * 2.0)
+    raise last
+
+
+def s(v, limit):
+    return str(v or "").replace("\x00", "").strip()[:limit]
+
+
+def item_date(value):
+    """Return YYYY-MM-DD from the API's vod_time/last field."""
+    text = str(value or "").strip()
+    m = re.match(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", text)
+    if not m:
+        return ""
+    return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+
+
+def classify(name):
+    text = str(name or "")
+    if re.search(r"短剧", text):
+        return "short"
+    if re.search(r"动漫|动画|漫剧", text):
+        return "anime"
+    if re.search(r"综艺", text):
+        return "variety"
+    if re.search(r"纪录|记录", text):
+        return ""
+    if re.search(r"伦理|倫理|福利|擦边|擦邊", text):
+        return "blocked"
+    if re.search(r"剧|连续", text):
+        return "tv"
+    if re.search(r"电影|片", text):
+        return "movie"
+    return ""
+
+
+def category(item):
+    src = item.get("source")
+    if src in ("hy", "ry", "bd", "hh"):
+        table = {"hy": HY_TYPE_CAT, "ry": RY_TYPE_CAT, "bd": BD_TYPE_CAT, "hh": HH_TYPE_CAT}[src]
+        try:
+            return table.get(int(item.get("type_id") or 0), "")
+        except (TypeError, ValueError):
+            return ""
+    c = classify(item.get("type_name"))
+    if c == "blocked":
+        return ""
+    if c:
+        return c
+    try:
+        return {1: "movie", 2: "tv", 3: "variety", 4: "anime"}.get(int(item.get("type_id_1") or 0), "")
+    except (TypeError, ValueError):
+        return ""
+
+
+def item_from_json(v, source):
+    name = s(v.get("vod_name"), 120)
+    try:
+        vid = int(v.get("vod_id"))
+    except (TypeError, ValueError):
+        return None
+    if not vid or not name:
+        return None
+    try:
+        tid = int(v.get("type_id") or 0)
+        tid1 = int(v.get("type_id_1") or 0)
+    except (TypeError, ValueError):
+        tid, tid1 = 0, 0
+    type_name = s(v.get("type_name"), 60)
+    if tid in BLOCK_IDS.get(source, set()) or BLOCK_WORDS.search(type_name):
+        return None
+    pic = s(v.get("vod_pic"), 500)
+    if pic.startswith("//"):
+        pic = "https:" + pic
+    return {
+        "vod_id": vid,
+        "vod_name": name,
+        "vod_sub": s(v.get("vod_sub"), 120),
+        "vod_pic": pic,
+        "type_id": tid,
+        "type_id_1": tid1,
+        "type_name": type_name,
+        "vod_year": s(v.get("vod_year"), 12),
+        "vod_area": s(v.get("vod_area"), 40),
+        "vod_lang": s(v.get("vod_lang"), 30),
+        "vod_remarks": s(v.get("vod_remarks"), 120),
+        "vod_time": s(v.get("vod_time"), 40),
+        "vod_score": s(v.get("vod_douban_score") or v.get("vod_score"), 12),
+        "vod_play_from": s(v.get("vod_play_from"), 20000),
+        "vod_play_url": s(v.get("vod_play_url"), 20000),
+        "source": source,
+    }
+
+
+def yy_item(node, source):
+    def t(tag):
+        el = node.find(tag)
+        return (el.text or "").strip() if el is not None and el.text else ""
+    dds = node.findall("./dl/dd")
+    raw = {
+        "vod_id": t("id"),
+        "vod_name": t("name"),
+        "vod_sub": t("subname"),
+        "vod_pic": t("pic"),
+        "type_id": t("tid"),
+        "type_id_1": "0",
+        "type_name": t("type"),
+        "vod_year": t("year"),
+        "vod_area": t("area"),
+        "vod_lang": t("lang"),
+        "vod_remarks": t("note"),
+        "vod_time": t("last"),
+        "vod_douban_score": t("score"),
+        "vod_play_from": "$$$".join((dd.get("flag") or "line").strip() for dd in dds),
+        "vod_play_url": "$$$".join((dd.text or "").strip() for dd in dds),
+    }
+    return item_from_json(raw, source)
+
+
+def fetch_json_today(api, source):
+    fresh = []
+    total = 0
+    for pg in range(1, MAX_PAGES + 1):
+        url = api + "?" + urllib.parse.urlencode({"ac": "videolist", "pg": pg, "pagesize": 100})
+        try:
+            doc = json.loads(get(url).decode("utf-8", "replace"))
+        except Exception as e:  # noqa: BLE001
+            print(f"{source} page {pg} failed: {e}", file=sys.stderr)
+            break
+        total = int(doc.get("total") or total)
+        batch = [it for v in (doc.get("list") or []) if (it := item_from_json(v, source))]
+        dates = [item_date(it.get("vod_time")) for it in batch]
+        today_items = [it for it in batch if item_date(it.get("vod_time")) == TODAY]
+        print(f"{source} page {pg}: {len(batch)} items, {len(today_items)} today", file=sys.stderr)
+        if not batch or not today_items:
+            break
+        fresh.extend(today_items)
+        if all(d != TODAY for d in dates):
+            break
+    return fresh, total
+
+
+def fetch_xml_today(api, source):
+    fresh = []
+    total = 0
+    for pg in range(1, MAX_PAGES + 1):
+        url = api + "?" + urllib.parse.urlencode({"ac": "videolist", "pg": pg, "pagesize": 100})
+        try:
+            root = ET.fromstring(get(url))
+        except Exception as e:  # noqa: BLE001
+            print(f"{source} page {pg} failed: {e}", file=sys.stderr)
+            break
+        lst = root.find("./list")
+        total = int((lst.get("recordcount") if lst is not None else 0) or total)
+        nodes = root.findall(".//video")
+        batch = [it for node in nodes if (it := yy_item(node, source))]
+        dates = [item_date(it.get("vod_time")) for it in batch]
+        today_items = [it for it in batch if item_date(it.get("vod_time")) == TODAY]
+        print(f"{source} page {pg}: {len(batch)} items, {len(today_items)} today", file=sys.stderr)
+        if not batch or not today_items:
+            break
+        fresh.extend(today_items)
+        if all(d != TODAY for d in dates):
+            break
+    return fresh, total
+
+
+def load(name, default):
+    path = os.path.join(DATA, name)
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def write(name, obj):
+    path = os.path.join(DATA, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
+def dedupe_sort(items, limit):
+    seen = set()
+    out = []
+    for it in items:
+        key = it.get("vod_id")
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(it)
+    out.sort(key=lambda x: str(x.get("vod_time") or ""), reverse=True)
+    return out[:limit]
+
+
+def same(a, b):
+    return json.dumps(a, ensure_ascii=False, sort_keys=True, separators=(",", ":")) == \
+        json.dumps(b, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def update_latest(source, fresh, total):
+    old = load(f"latest18-{source}.json", {})
+    old_items = list(old.get("items") or [])
+    merged = dedupe_sort(list(fresh) + old_items, 18)
+    if same(merged, old_items) and int(total or old.get("total") or 0) == int(old.get("total") or 0):
+        return False
+    write(f"latest18-{source}.json", {
+        "updated": STAMP,
+        "total": total or int(old.get("total") or 0),
+        "items": merged,
+    })
+    return True
+
+
+def update_home(source, fresh):
+    old = load(f"home-{source}.json", {})
+    old_cats = old.get("cats") or {}
+    cats = dict(old_cats)
+    changed = False
+    for cat in CATS:
+        new_items = [it for it in fresh if category(it) == cat]
+        if not new_items:
+            continue
+        merged = dedupe_sort(new_items + list(old_cats.get(cat) or []), 18)
+        if not same(merged, old_cats.get(cat) or []):
+            cats[cat] = merged
+            changed = True
+    if not changed:
+        return False
+    write(f"home-{source}.json", {
+        "updated": STAMP,
+        "source": source,
+        "cats": cats,
+    })
+    return True
+
+
+def main():
+    overall = False
+    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml"}.items():
+        try:
+            fresh, total = (fetch_json_today({"lz": LZ, "ff": FF}[source], source)
+                        if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH}[source], source))
+            if not fresh:
+                print(f"{source}: no updates today ({TODAY}), nothing to do", file=sys.stderr)
+                continue
+            latest_changed = update_latest(source, fresh, total)
+            home_changed = update_home(source, fresh)
+            overall = overall or latest_changed or home_changed
+            print(f"{source}: today={len(fresh)}, latest_changed={latest_changed}, home_changed={home_changed}", file=sys.stderr)
+        except Exception as e:  # noqa: BLE001
+            print(f"{source}: skipped ({e})", file=sys.stderr)
+    if not overall:
+        print("No changes at all; no commit needed.", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

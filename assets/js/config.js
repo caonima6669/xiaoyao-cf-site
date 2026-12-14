@@ -1,0 +1,175 @@
+/* =========================================================
+   逍遥 XIAOYAO — configuration
+   ========================================================= */
+(function () {
+  'use strict';
+
+  const SITE = {
+    name: '逍遥',
+    en: 'XIAOYAO',
+    tagline: 'PRIVATE SCREENING ROOM',
+    version: '1.0.0',
+  };
+
+  // Catalog data lives in a separate GitHub Pages repo so the main site and
+  // the data each get their own 1GB Pages budget.
+  const DATA_BASE = 'data/';
+
+  const SOURCES = [
+    {
+      id: 'lz', name: '量子线路', short: '量子', en: 'LUMEN',
+      api: 'https://lzzyapi.com/api.php/provide/vod/from/lzm3u8/at/json/',
+      format: 'json', detail: 'ac=detail&ids=', timeout: 13000,
+      color: '#c8ff3e', note: '主线路 · 响应快',
+    },
+    {
+      id: 'ff', name: '非凡线路', short: '非凡', en: 'FLARE',
+      api: 'http://ffzy.tv/api.php/provide/vod/from/ffm3u8/at/json/',
+      format: 'json', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#ff7a45', note: '备用 · 画质稳',
+    },
+    {
+      id: 'yy', name: '极速线路', short: '极速', en: 'VELOCITY',
+      api: 'https://api.yyzy-tv.vip/inc/ldg_api.php',
+      format: 'xml', detail: 'ac=detail&ids=', timeout: 22000,
+      color: '#7dd3fc', note: '备用 · 老片多',
+    },
+    {
+      id: 'hy', name: '虎牙线路', short: '虎牙', en: 'HUYA',
+      api: 'https://www.huyaapi.com/api.php/provide/vod/from/hym3u8/at/xml/',
+      format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#ffb020', note: '新增 · 更新快',
+    },
+    {
+      id: 'ry', name: '如意线路', short: '如意', en: 'RUYI',
+      api: 'https://cj.rycjapi.com/api.php/provide/vod/from/rym3u8/at/xml/',
+      format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#8ee6c8', note: '新增 · 画质好',
+    },
+    {
+      id: 'bd', name: '豆瓣线路', short: '豆瓣', en: 'BDZY',
+      api: 'https://api.apibdzy.com/api.php/provide/vod/at/xml/',
+      format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#c4b5fd', note: '新增 · 片库全',
+    },
+    {
+      id: 'hh', name: '花花线路', short: '花花', en: 'HUAHUA',
+      api: 'https://hhzyapi.com/api.php/provide/vod/from/hhm3u8/at/xml/',
+      format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#f0abfc', note: '新增 · 直连 m3u8',
+    },
+  ];
+
+  const SOURCE_MAP = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
+
+  const CATEGORIES = [
+    { key: 'all', name: '全部', en: 'ALL', ids: { lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [] }, subs: [] },
+    {
+      key: 'movie', name: '电影', en: 'FILMS',
+      ids: { lz: [6, 7, 8, 9, 10, 11, 12, 20], ff: [6, 7, 8, 9, 10, 11, 12, 20], yy: [5, 6, 7, 8, 9, 10, 11], hy: [9,10,11,12,13,14,15,16,23,31], ry: [6,7,8,9,10,11,12,20,45,47], bd: [6,7,8,9,10,11,12,39], hh: [2,9,10,11,12,13,14,15,23,34,35,36,37,39] },
+      subs: [
+        { key: 'action', name: '动作片', en: 'ACTION', ids: { lz: [6], ff: [6], yy: [5], hy: [9], ry: [6], bd: [6], hh: [9] } },
+        { key: 'comedy', name: '喜剧片', en: 'COMEDY', ids: { lz: [7], ff: [7], yy: [6], hy: [11], ry: [7], bd: [7], hh: [11] } },
+        { key: 'romance', name: '爱情片', en: 'ROMANCE', ids: { lz: [8], ff: [8], yy: [7], hy: [10], ry: [8], bd: [8], hh: [10] } },
+        { key: 'scifi', name: '科幻片', en: 'SCI-FI', ids: { lz: [9], ff: [9], yy: [8], hy: [12], ry: [9], bd: [9], hh: [12] } },
+        { key: 'horror', name: '恐怖片', en: 'HORROR', ids: { lz: [10], ff: [10], yy: [9], hy: [13], ry: [10], bd: [10], hh: [13] } },
+        { key: 'drama', name: '剧情片', en: 'DRAMA', ids: { lz: [11], ff: [11], yy: [10], hy: [14], ry: [11], bd: [11], hh: [14] } },
+        { key: 'war', name: '战争片', en: 'WAR', ids: { lz: [12], ff: [12], yy: [11], hy: [15], ry: [12], bd: [12], hh: [15] } },
+        { key: 'docfilm', name: '纪录电影', en: 'DOC FILM', ids: { lz: [20], ff: [20], yy: [20], hy: [16], ry: [20], bd: [], hh: [] } },
+        { key: 'trailer', name: '预告片', en: 'TRAILER', ids: { lz: [45], ff: [45], yy: [93], hy: [31], ry: [45], bd: [], hh: [39] } },
+        { key: 'animation', name: '动画电影', en: 'ANIMATION', ids: { lz: [49], ff: [49], yy: [41], hy: [23], ry: [47], bd: [39], hh: [23] } },
+      ],
+    },
+    {
+      key: 'tv', name: '剧集', en: 'SERIES',
+      ids: { lz: [2], ff: [13, 14, 15, 16, 21, 22, 23, 24], yy: [2, 12, 13, 14, 15, 16, 17, 18, 54], hy: [3,4,5,6,7,20,28], ry: [13,14,15,16,21,22,23,24], bd: [13,14,15,16,17,18,19,23], hh: [3,4,5,6,7,20,28] },
+      subs: [
+        { key: 'mainland', name: '大陆剧', en: 'MAINLAND', ids: { lz: [13], ff: [13], yy: [12], hy: [20], ry: [13], bd: [13], hh: [20] } },
+        { key: 'hktw', name: '港台剧', en: 'HK / TW', ids: { lz: [14, 21], ff: [14, 21], yy: [13, 16], hy: [4,28], ry: [14,21], bd: [17,18], hh: [4,28] } },
+        { key: 'jpk', name: '日韩剧', en: 'JP / KR', ids: { lz: [15, 22], ff: [15, 22], yy: [14, 18], hy: [5,6], ry: [15,22], bd: [15,16], hh: [5,6] } },
+        { key: 'western', name: '欧美剧', en: 'US / EU', ids: { lz: [16], ff: [16], yy: [15], hy: [3], ry: [16], bd: [14], hh: [3] } },
+        { key: 'thai', name: '泰国剧', en: 'THAI', ids: { lz: [24], ff: [24], yy: [17], hy: [7], ry: [24], bd: [19], hh: [7] } },
+        { key: 'overseas', name: '海外剧', en: 'OVERSEAS', ids: { lz: [23], ff: [23], yy: [54], hy: [], ry: [23], bd: [23], hh: [] } },
+      ],
+    },
+    {
+      key: 'variety', name: '综艺', en: 'VARIETY',
+      ids: { lz: [3], ff: [25, 26, 27, 28], yy: [62, 63, 64, 65], hy: [38,39,40,41], ry: [25,26,27,28], bd: [25,26,27,28], hh: [27,30,31,32,33] },
+      subs: [
+        { key: 'mainland', name: '大陆综艺', en: 'MAINLAND', ids: { lz: [25], ff: [25], yy: [62], hy: [38], ry: [25], bd: [25], hh: [30] } },
+        { key: 'hktw', name: '港台综艺', en: 'HK / TW', ids: { lz: [26], ff: [26], yy: [63], hy: [40], ry: [26], bd: [27], hh: [32] } },
+        { key: 'jpk', name: '日韩综艺', en: 'JP / KR', ids: { lz: [27], ff: [27], yy: [64], hy: [39], ry: [27], bd: [26], hh: [31] } },
+        { key: 'western', name: '欧美综艺', en: 'US / EU', ids: { lz: [28], ff: [28], yy: [65], hy: [41], ry: [28], bd: [28], hh: [33] } },
+      ],
+    },
+    {
+      key: 'anime', name: '动漫', en: 'ANIME',
+      ids: { lz: [4, 52], ff: [4, 29, 30, 31, 32, 33], yy: [41, 66, 67, 68, 69, 70, 117], hy: [24,25,26,50], ry: [29,30,31,32,33], bd: [29,30,31], hh: [24,25,26,53] },
+      subs: [
+        { key: 'domestic', name: '国产动漫', en: 'CN', ids: { lz: [29], ff: [29], yy: [66], hy: [24], ry: [29], bd: [29], hh: [24] } },
+        { key: 'jpk', name: '日韩动漫', en: 'JP / KR', ids: { lz: [30], ff: [30], yy: [67], hy: [25], ry: [30], bd: [30], hh: [25] } },
+        { key: 'western', name: '欧美动漫', en: 'US / EU', ids: { lz: [31], ff: [31], yy: [68], hy: [26], ry: [31], bd: [31], hh: [26] } },
+        { key: 'hktw', name: '港台动漫', en: 'HK / TW', ids: { lz: [32], ff: [32], yy: [69], hy: [], ry: [32], bd: [], hh: [] } },
+        { key: 'overseas', name: '海外动漫', en: 'OVERSEAS', ids: { lz: [33], ff: [33], yy: [70], hy: [], ry: [33], bd: [], hh: [] } },
+        { key: 'ai', name: 'AI漫剧', en: 'AI COMIC', ids: { lz: [52], yy: [117], hy: [50], ry: [], bd: [], hh: [53] } },
+      ],
+    },
+    { key: 'doc', name: '纪录', en: 'DOCS', ids: { lz: [20], ff: [20], yy: [20], hy: [16], ry: [20], bd: [], hh: [16] }, subs: [] },
+    {
+      key: 'short', name: '短剧', en: 'SHORTS',
+      ids: { lz: [46], ff: [36], yy: [83], hy: [42,43,44,45,46,47,48], ry: [46], bd: [54], hh: [45,46,47,48,49,50,51] },
+      subs: [],
+    },
+    {
+      key: 'sports', name: '体育', en: 'SPORTS',
+      ids: { lz: [36, 37, 38, 39, 40], ff: [], yy: [], hy: [29,32,33,35], ry: [37,38,39], bd: [48], hh: [40,41,42,43,44] },
+      subs: [
+        { key: 'football', name: '足球', en: 'FOOTBALL', ids: { lz: [37], hy: [32], ry: [37], bd: [], hh: [41] } },
+        { key: 'basketball', name: '篮球', en: 'BASKETBALL', ids: { lz: [38], hy: [33], ry: [38], bd: [], hh: [42] } },
+        { key: 'tennis', name: '网球', en: 'TENNIS', ids: { lz: [39], hy: [], ry: [39], bd: [], hh: [] } },
+        { key: 'snooker', name: '斯诺克', en: 'SNOOKER', ids: { lz: [40], hy: [], ry: [], bd: [], hh: [] } },
+      ],
+    },
+  ];
+  const CAT_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.key, c]));
+
+  const BLOCK_WORDS = /福利|倫理|伦理|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級|电影解说|解说/i;
+  const BLOCK_IDS = {
+    lz: [34],
+    ff: [34, 35],
+    yy: [19, 61, 118],
+    hy: [8, 49],
+    ry: [35],
+    bd: [55],
+    hh: [8],
+  };
+
+  const KEYS = {
+    source: 'mj.source.v1',
+    history: 'mj.history.v1',
+    favs: 'mj.favs.v1',
+    searches: 'mj.searches.v1',
+    volume: 'mj.volume.v1',
+    muted: 'mj.muted.v1',
+    speed: 'mj.speed.v1',
+    cache: 'mj.cache.v1.',
+  };
+
+  function classifyType(name = '') {
+    const s = String(name);
+    if (/短剧/.test(s)) return 'short';
+    if (/动漫|动画|漫剧/.test(s)) return 'anime';
+    if (/综艺/.test(s)) return 'variety';
+    if (/纪录|记录/.test(s)) return 'doc';
+    if (/伦理|倫理|福利|擦边|擦邊/.test(s)) return 'blocked';
+    if (/剧|连续/.test(s)) return 'tv';
+    if (/电影|片/.test(s)) return 'movie';
+    return '';
+  }
+
+  window.MJ = window.MJ || {};
+  Object.assign(window.MJ, {
+    SITE, SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, DATA_BASE,
+    BLOCK_WORDS, BLOCK_IDS, KEYS, classifyType,
+  });
+})();

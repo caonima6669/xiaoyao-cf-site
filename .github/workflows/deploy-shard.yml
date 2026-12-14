@@ -1,0 +1,36 @@
+name: Deploy data shard to Cloudflare Pages
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 源 id（如 hh）
+        required: true
+        default: hh
+      repo:
+        description: 数据仓（GitHub，公开）
+        required: true
+        default: mujian-shard-03
+      project:
+        description: Pages 项目名
+        required: true
+        default: xiaoyao-hh
+  push:
+    paths:
+      - deploy/data-shard.trigger
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set Cloudflare account
+        run: echo "CLOUDFLARE_ACCOUNT_ID=${{ secrets.CLOUDFLARE_ACCOUNT_ID || '304744fef9600141d59ce00f5a5e0a95' }}" >> "$GITHUB_ENV"
+      - name: Clone shard repo
+        run: git clone --depth 1 "https://github.com/caonima6669/${{ inputs.repo || 'mujian-shard-03' }}.git" shard
+      - name: Create project if missing
+        run: npx --yes wrangler@3 pages project create "${{ inputs.project || 'xiaoyao-hh' }}" --production-branch=main || true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy
+        run: npx --yes wrangler@3 pages deploy shard --project-name="${{ inputs.project || 'xiaoyao-hh' }}" --branch=main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

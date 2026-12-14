@@ -1,0 +1,1070 @@
+/* =========================================================
+   逍遥 XIAOYAO — application
+   ========================================================= */
+(function () {
+  'use strict';
+
+  const { SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, Store, Api } = MJ;
+  const $ = (s, c = document) => c.querySelector(s);
+  const $$ = (s, c = document) => [...c.querySelectorAll(s)];
+  const view = $('#view');
+  const overlayRoot = $('#overlayRoot');
+  const toastRoot = $('#toastRoot');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const num = (n) => Number(n || 0).toLocaleString('zh-CN');
+
+  let loadObserver = null;
+  function stopLoadObserver() {
+    if (loadObserver) { loadObserver.disconnect(); loadObserver = null; }
+  }
+  function armLoadObserver(kind) {
+    stopLoadObserver();
+    const id = kind === 'home' ? 'homeLoadSentinel' : 'browseLoadSentinel';
+    const el = document.getElementById(id);
+    if (!el || !('IntersectionObserver' in window)) return;
+    loadObserver = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting) || document.body.classList.contains('is-playing')) return;
+      if (kind === 'home' && state.route === 'home') loadMoreHome();
+      else if (kind === 'browse' && state.route === 'browse') loadMoreBrowse(state.token);
+    }, { root: null, rootMargin: '800px 0px', threshold: 0.01 });
+    loadObserver.observe(el);
+  }
+
+  const state = {
+    source: Store.getSource(),
+    route: 'home',
+    token: 0,
+    itemMap: new Map(),
+    player: null,
+    home: null,
+    browse: null,
+    search: null,
+    detail: null,
+    sourceMenuOpen: false,
+    accountOpen: false,
+  };
+
+  /* ---------------- helpers ---------------- */
+  function toast(msg, sub) {
+    if (!toastRoot) return;
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = `<span>${esc(msg)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}`;
+    toastRoot.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('is-on'));
+    setTimeout(() => {
+      el.classList.remove('is-on');
+      setTimeout(() => el.remove(), 350);
+    }, 2800);
+  }
+  MJ.toast = toast;
+
+  MJ.imgFail = function (img) {
+    const orig = img.getAttribute('data-orig');
+    if (orig && img.dataset.fb !== '1') {
+      img.dataset.fb = '1';
+      img.src = Api.imgProxy(orig);
+      return;
+    }
+    img.classList.add('is-dead');
+    const box = img.closest('.img-box');
+    if (box) box.classList.add('is-fallback');
+  };
+
+  function cssUrl(u) {
+    return String(u || '').replace(/["\\\n\r]/g, encodeURIComponent);
+  }
+  function firstChar(name) { return String(name || '幕').trim().slice(0, 1); }
+  function ago(ts) {
+    const d = Date.now() - Number(ts || 0);
+    if (!d || d < 0) return '刚刚';
+    if (d < 60e3) return '刚刚';
+    if (d < 3600e3) return Math.floor(d / 60e3) + ' 分钟前';
+    if (d < 86400e3) return Math.floor(d / 3600e3) + ' 小时前';
+    if (d < 7 * 86400e3) return Math.floor(d / 86400e3) + ' 天前';
+    const date = new Date(ts);
+    return (date.getMonth() + 1) + '月' + date.getDate() + '日';
+  }
+  function pct(t, d) {
+    if (!d) return 0;
+    return Math.max(1, Math.min(100, (t / d) * 100));
+  }
+  function beep() {}
+
+  function remember(items) {
+    (items || []).forEach((it) => { if (it && it.key) state.itemMap.set(it.key, it); });
+  }
+  function findItem(key) {
+    if (state.itemMap.has(key)) return state.itemMap.get(key);
+    for (const list of [Store.favs(), Store.history().map((h) => h.snapshot).filter(Boolean)]) {
+      const f = list.find((x) => x && x.key === key);
+      if (f) return f;
+    }
+    return null;
+  }
+
+  function imgBox(item, eager) {
+    const pic = Api.imgUrl(item.pic);
+    return `<div class="img-box">
+      <span class="img-ph">${esc(firstChar(item.name))}</span>
+      ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" ${eager ? '' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
+    </div>`;
+  }
+
+  /* ---------------- cards ---------------- */
+  function posterCard(item, opts) {
+    const o = opts || {};
+    const pic = Api.imgUrl(item.pic);
+    const sub = [item.year, item.typeName].filter(Boolean).join(' · ');
+    const hist = o.progress != null ? o.progress : null;
+    const watched = Store.history().find((h) => h.key === item.key);
+    return `<article class="pcard${o.extra ? ' ' + o.extra : ''}">
+      <a class="pcard-media" href="#/detail/${item.source}/${item.id}" aria-label="${esc(item.name)}">
+        <div class="img-box">
+          <span class="img-ph">${esc(firstChar(item.name))}</span>
+          ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
+        </div>
+        <span class="pcard-src" style="--c:${SOURCE_MAP[item.source] ? SOURCE_MAP[item.source].color : '#c8ff3e'}">${esc(SOURCE_MAP[item.source] ? SOURCE_MAP[item.source].short : item.sourceName)}</span>
+        ${item.remarks ? `<span class="pcard-note">${esc(item.remarks)}</span>` : ''}
+        ${item.sourceCount > 1 ? `<span class="pcard-multi">×${item.sourceCount}</span>` : ''}
+        <span class="pcard-play"><svg><use href="#i-play"/></svg></span>
+        ${hist ? `<span class="pcard-prog"><i style="width:${pct(hist.time, hist.duration)}%"></i></span>` : ''}
+      </a>
+      <a class="pcard-title" href="#/detail/${item.source}/${item.id}">${esc(item.name)}</a>
+      <p class="pcard-sub">${esc(sub || '\u00a0')}</p>
+    </article>`;
+  }
+
+  function continueCard(entry) {
+    const item = entry.snapshot || entry;
+    const use = entry.snapshot || entry;
+    const pic = Api.imgUrl(item.pic);
+    return `<article class="ccard" data-resume="${esc(entry.key)}" data-g="${entry.groupIndex || 0}" data-e="${entry.epIndex || 0}" data-time="${entry.time || 0}">
+      <div class="ccard-media">
+        <div class="img-box">
+          <span class="img-ph">${esc(firstChar(item.name))}</span>
+          ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
+        </div>
+        <span class="ccard-play"><svg><use href="#i-play"/></svg></span>
+        <span class="ccard-prog"><i style="width:${pct(entry.time, entry.duration)}%"></i></span>
+      </div>
+      <div class="ccard-info">
+        <h3>${esc(item.name)}</h3>
+        <p><span>${esc(entry.epName || '')}</span><b>${Math.round(pct(entry.time, entry.duration))}%</b></p>
+        <small>${ago(entry.updatedAt)}</small>
+      </div>
+    </article>`;
+  }
+
+  /* ---------------- home ---------------- */
+  function homeSkeleton() {
+    return `<div class="home-body">
+        <section class="home-main">
+          <div class="sec-head"><div><span class="sec-k">FRESH TODAY</span><h2>今日上新</h2></div></div>
+          <div class="poster-grid">${Array.from({ length: 8 }).map(() => `<div class="sk-card"><div class="sk sk-poster"></div><div class="sk sk-line"></div><div class="sk sk-line short"></div></div>`).join('')}</div>
+        </section>
+        <aside class="home-side"><div class="sk sk-side"></div></aside>
+      </div>`;
+  }
+
+  async function renderHome(t) {
+    view.innerHTML = homeSkeleton();
+    const order = [state.source].concat(SOURCES.map((s) => s.id).filter((id) => id !== state.source));
+    let lastError = null;
+    for (const sid of order) {
+      try {
+        const data = await Api.homeFeed(sid);
+        if (t !== state.token) return;
+        const items = (data.items || []).filter((x) => x.name);
+        if (!items.length) throw new Error('empty');
+        if (sid !== state.source) {
+          state.source = sid;
+          Store.setSource(sid);
+          toast('已自动切换到' + SOURCE_MAP[sid].name, '原线路暂时没有响应');
+          paintStatus();
+        }
+        remember(items);
+        state.home = { data, items, page: 1, pagecount: 1, loading: false, error: false };
+        renderHomeView(data, items);
+        return;
+      } catch (e) {
+        lastError = e;
+        if (t !== state.token) return;
+      }
+    }
+    view.innerHTML = errorView('线路暂时没有响应', '第三方接口可能正在维护，或当前网络无法访问。可以切换线路，或稍后重试。', 'home');
+    paintStatus();
+  }
+
+  function renderHomeView(data, items) {
+    // Home shows exactly two rows: 7 per row on desktop.
+    const latest = items.slice(0, 14);
+    const ranked = [...items].sort((a, b) => (b.hits || 0) - (a.hits || 0)).slice(0, 8);
+    view.innerHTML = `
+      <div class="home-body">
+        <section class="home-main">
+          <div class="sec-head">
+            <div><span class="sec-k">${state.source === 'lz' ? '最新上线' : SOURCE_MAP[state.source].name + ' · 最新'}</span><h2>最新上架</h2></div>
+            <div class="sec-tools">
+              <span class="sec-count">共 ${num(data.total)} 部</span>
+              <a class="sec-link" href="#/browse/all">进入片库 <span>→</span></a>
+            </div>
+          </div>
+          <div class="poster-grid" id="latestGrid">${latest.map((x) => posterCard(x)).join('')}</div>
+          <div class="load-wrap" id="homeLoadWrap">${homeLoadHtml()}</div>
+        </section>
+
+              </div>
+      <div class="cat-sections" id="catSections"></div>`;
+
+    paintStatus();
+    loadHomeSections();
+  }
+
+  function loadHomeSections() {
+    const box = $('#catSections');
+    if (!box) return;
+    const defs = [['movie', '电影'], ['tv', '电视剧'], ['anime', '动漫'], ['variety', '综艺'], ['short', '短剧']];
+    Api.home(state.source).then((cats) => {
+      if (!$('#catSections')) return;
+      box.innerHTML = defs.map(([k, label]) => {
+        const arr = (cats[k] || []).slice(0, 14);
+        if (!arr.length) return '';
+        return `<section class="rail-block cat-block">
+          <div class="sec-head">
+            <div><span class="sec-k">${CAT_MAP[k].en}</span><h2>${label}</h2></div>
+            <a class="sec-link" href="#/browse/${k}">全部${label} <span>→</span></a>
+          </div>
+          <div class="poster-grid cat-grid">${arr.map((x) => posterCard(x)).join('')}</div>
+        </section>`;
+      }).join('');
+    }).catch(() => { box.remove(); });
+  }
+
+  function homeLoadHtml() {
+    const h = state.home;
+    if (!h) return '';
+    if (h.error) return '<button class="loadmore" type="button" data-loadmore="home">加载失败，点击重试</button>';
+    if (h.page >= h.pagecount) return '<span class="end-note">— 已到达片库尽头 —</span>';
+    return '<div class="load-sentinel" id="homeLoadSentinel"><span class="load-spinner"></span><em>继续加载</em></div>';
+  }
+
+  function appendHomeGrid(more) {
+    const grid = $('#latestGrid');
+    if (!grid || !more.length) return;
+    grid.insertAdjacentHTML('beforeend', more.map((x) => posterCard(x)).join(''));
+  }
+
+  async function loadMoreHome() {
+    const h = state.home;
+    if (!h || h.loading || h.page >= h.pagecount) return;
+    h.loading = true; h.error = false;
+    const wrap = $('#homeLoadWrap');
+    if (wrap) wrap.innerHTML = '<span class="load-sentinel is-loading"><span class="load-spinner"></span><em>继续加载</em></span>';
+    try {
+      const next = h.page + 1;
+      const d = await Api.feed(state.source, next);
+      if (state.home !== h) return;
+      h.page = next; h.pagecount = d.pagecount || h.pagecount;
+      const exist = new Set(h.items.map((x) => x.key));
+      const add = (d.items || []).filter((x) => !exist.has(x.key));
+      h.items = h.items.concat(add);
+      remember(add);
+      appendHomeGrid(add);
+      if (wrap) wrap.innerHTML = homeLoadHtml();
+    } catch (e) {
+      h.error = true;
+      if (wrap) wrap.innerHTML = homeLoadHtml();
+    } finally {
+      h.loading = false;
+      if (state.home === h && !h.error) armLoadObserver('home');
+    }
+  }
+
+  function sourceStatusRows() {
+    return SOURCES.map((s) => {
+      const st = Api.status[s.id] || {};
+      let label = '待连接';
+      let cls = 'idle';
+      if (st.state === 'ok') { label = st.slow ? Math.round(st.ms / 1000) + 's' : Math.round(st.ms) + 'ms'; cls = st.slow ? 'slow' : 'ok'; }
+      else if (st.state === 'error') { label = st.error === 'timeout' ? '超时' : '离线'; cls = 'err'; }
+      return `<div class="status-row"><i class="dot ${cls}" style="--c:${s.color}"></i><span>${esc(s.name)}</span><b>${esc(label)}</b></div>`;
+    }).join('');
+  }
+  function paintStatus() {
+    const pill = $('#sourcePillName');
+    const dot = $('#sourceDot');
+    if (pill) pill.textContent = SOURCE_MAP[state.source].name;
+    const railName = document.querySelector('#railSource span');
+    if (railName) railName.textContent = SOURCE_MAP[state.source].name;
+    if (dot) {
+      const st = Api.status[state.source] || {};
+      dot.className = 'status-dot ' + (st.state === 'ok' ? (st.slow ? 'slow' : 'ok') : st.state === 'error' ? 'err' : 'idle');
+    }
+    const list = $('#statusList');
+    if (list) list.innerHTML = sourceStatusRows();
+    const srcMenu = $('#sourceMenuList');
+    if (srcMenu) srcMenu.innerHTML = sourceMenuRows();
+  }
+
+  /* ---------------- browse ---------------- */
+  function browseSkeleton() {
+    return `<section class="page-head"><div class="sk sk-kicker"></div><div class="sk sk-title"></div></section>
+      <div class="filter-bar"><div class="sk sk-pill"></div><div class="sk sk-pill"></div><div class="sk sk-pill"></div></div>
+      <div class="poster-grid">${Array.from({ length: 12 }).map(() => `<div class="sk-card"><div class="sk sk-poster"></div><div class="sk sk-line"></div></div>`).join('')}</div>`;
+  }
+
+  async function renderBrowse(t, catKey, subKey) {
+    const cat = CAT_MAP[catKey] || CAT_MAP.all;
+    const sub = (cat.subs || []).find((x) => x.key === subKey) || null;
+    const sk = sub ? sub.key : '';
+    if (!state.browse || state.browse.cat !== cat.key || state.browse.sub !== sk) {
+      state.browse = { cat: cat.key, sub: sk, page: 0, pagecount: 1, items: [], total: 0, loading: false, order: 'new', year: '', area: '' };
+    }
+    const b = state.browse;
+    view.innerHTML = browseSkeleton();
+    try {
+      const ids = (sub ? sub.ids[state.source] : cat.ids[state.source]) || [];
+      let data;
+      if (cat.key !== 'all' && !ids.length) {
+        data = { items: [], page: 1, pagecount: 1, total: 0 };
+      } else {
+        data = await Api.byType(state.source, ids, 1, { year: b.year, area: b.area, sort: b.order, cat: cat.key, sub: sk });
+      }
+      if (t !== state.token) return;
+      b.page = 1; b.pagecount = data.pagecount || 1; b.total = data.total || data.items.length;
+      b.items = data.items || [];
+      remember(b.items);
+      renderBrowseView(cat, sub, b);
+    } catch (e) {
+      if (t !== state.token) return;
+      view.innerHTML = errorView('片库加载失败', '当前线路没有响应。切换线路或稍后重试。', 'browse');
+      paintStatus();
+    }
+  }
+
+  function renderBrowseView(cat, sub, b) {
+    const list = sortItems(b.items, b.order);
+    const title = sub ? sub.name : cat.name;
+    const en = sub ? `${cat.en} / ${sub.en}` : cat.en;
+    const subs = cat.subs || [];
+    view.innerHTML = `
+      <section class="page-head">
+        <div class="page-kicker"><span>LIBRARY / ${esc(en)}</span><span>${esc(SOURCE_MAP[state.source].name)}</span></div>
+        <div class="page-title-row"><h1>${esc(title)}${sub ? '' : '<em>片库</em>'}</h1><p>共 <b>${num(b.total)}</b> 部作品</p></div>
+      </section>
+      <div class="filter-bar">
+        <div class="cat-tabs">
+          ${CATEGORIES.map((c) => `<a href="#/browse/${c.key}" class="${c.key === cat.key ? 'is-on' : ''}">${esc(c.name)}<small>${esc(c.en)}</small></a>`).join('')}
+        </div>
+        <div class="sort-tabs">
+          <button type="button" data-order="new" class="${b.order === 'new' ? 'is-on' : ''}">最新</button>
+          <button type="button" data-order="hot" class="${b.order === 'hot' ? 'is-on' : ''}">最热</button>
+        </div>
+      </div>
+      ${subs.length ? `<div class="subcat-bar"><div class="subcat-tabs">
+        <a href="#/browse/${cat.key}" class="${!sub ? 'is-on' : ''}">全部${esc(cat.name)}</a>
+        ${subs.map((x) => `<a href="#/browse/${cat.key}/${x.key}" class="${sub && sub.key === x.key ? 'is-on' : ''}">${esc(x.name)}</a>`).join('')}
+      </div></div>` : ''}
+      ${cat.key !== 'all' ? `<div class="filter-rows">
+        <div class="filter-row"><b>时间</b><div class="fr-tabs">
+          <button type="button" data-year="" class="${!b.year ? 'is-on' : ''}">全部</button>
+          ${[2026,2025,2024,2023,2022,2021,2020].map((y) => `<button type="button" data-year="${y}" class="${String(b.year) === String(y) ? 'is-on' : ''}">${y}</button>`).join('')}
+          <button type="button" data-year="older" class="${b.year === 'older' ? 'is-on' : ''}">2019及更早</button>
+        </div></div>
+        <div class="filter-row"><b>地区</b><div class="fr-tabs">
+          <button type="button" data-area="" class="${!b.area ? 'is-on' : ''}">全部</button>
+          ${[['mainland','大陆'],['hk','香港'],['tw','台湾'],['us','美国'],['jp','日本'],['kr','韩国'],['th','泰国'],['other','其他']].map(([k, label]) => `<button type="button" data-area="${k}" class="${b.area === k ? 'is-on' : ''}">${label}</button>`).join('')}
+        </div></div>
+      </div>` : ''}
+      ${list.length ? `<div class="poster-grid" id="browseGrid">${list.map((x) => posterCard(x)).join('')}</div>` : `<div class="empty-state page-empty"><span>NO TITLES</span><h2>该分类暂无内容</h2><p>当前线路这个分类还没有作品，切换线路或稍后再看。</p></div>`}
+      <div class="load-wrap" id="browseLoadWrap">${browseLoadHtml(b, list.length)}</div>`;
+    armLoadObserver('browse');
+  }
+
+  function browseLoadHtml(b, hasItems) {
+    if (b.loadError) return '<button class="loadmore" type="button" data-loadmore="browse">加载失败，点击重试</button>';
+    if (b.page >= b.pagecount) return hasItems ? '<span class="end-note">— 已到达片库尽头 —</span>' : '';
+    return '<div class="load-sentinel" id="browseLoadSentinel"><span class="load-spinner"></span><em>继续加载</em></div>';
+  }
+
+  function sortItems(items, order) {
+    if (order === 'hot') return [...items].sort((a, b) => (b.hits || 0) - (a.hits || 0) || (b.score || 0) - (a.score || 0));
+    return [...items].sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  }
+
+  async function loadMoreBrowse(t) {
+    const b = state.browse;
+    if (!b || b.loading || b.page >= b.pagecount) return;
+    b.loading = true; b.loadError = false;
+    const wrap = $('#browseLoadWrap');
+    if (wrap) wrap.innerHTML = '<span class="load-sentinel is-loading"><span class="load-spinner"></span><em>继续加载</em></span>';
+    try {
+      const cat = CAT_MAP[b.cat] || CAT_MAP.all;
+      const sub = (cat.subs || []).find((x) => x.key === b.sub) || null;
+      const ids = (sub ? sub.ids[state.source] : cat.ids[state.source]) || [];
+      if (cat.key !== 'all' && !ids.length) return;
+      const next = b.page + 1;
+      const data = await Api.byType(state.source, ids, next, { year: b.year, area: b.area, sort: b.order, cat: cat.key, sub: b.sub });
+      if (t !== state.token) return;
+      b.page = next; b.pagecount = data.pagecount || b.pagecount;
+      const exist = new Set(b.items.map((x) => x.key));
+      const add = (data.items || []).filter((x) => !exist.has(x.key));
+      b.items = b.items.concat(add);
+      remember(add);
+      const grid = $('#browseGrid');
+      if (grid) grid.insertAdjacentHTML('beforeend', add.map((x) => posterCard(x)).join(''));
+      if (wrap) wrap.innerHTML = browseLoadHtml(b, b.items.length);
+    } catch (e) {
+      b.loadError = true;
+      if (wrap) wrap.innerHTML = browseLoadHtml(b, b.items.length);
+    } finally {
+      b.loading = false;
+      if (!b.loadError) armLoadObserver('browse');
+    }
+  }
+
+  /* ---------------- search ---------------- */
+  function searchLanding() {
+    const recent = Store.recent();
+    const hot = (state.home ? state.home.items : []).slice(0, 8);
+    return `<section class="search-page">
+      <div class="search-head">
+        <span class="page-kicker">SEARCH / 三线聚合</span>
+        <h1>找一部<br><em>想看的。</em></h1>
+        <form class="big-search" id="pageSearchForm">
+          <svg><use href="#i-search"/></svg>
+          <input type="search" id="pageSearchInput" placeholder="输入片名、演员或导演" autocomplete="off" spellcheck="false" aria-label="搜索">
+          <button type="submit">搜索 <span>→</span></button>
+        </form>
+        ${recent.length ? `<div class="search-block"><span class="search-label">最近搜索</span><div class="chips">${recent.map((q) => `<button type="button" data-search-chip="${esc(q)}">${esc(q)}</button>`).join('')}</div><button class="text-btn" data-clear-recent>清空</button></div>` : ''}
+        ${hot.length ? `<div class="search-block"><span class="search-label">正在热播</span><div class="chips">${hot.map((x) => `<button type="button" data-search-chip="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div></div>` : ''}
+        <div class="search-note"><svg><use href="#i-spark"/></svg><p>同时搜索量子、非凡、极速三条线路，结果会陆续出现。片库由定时任务自动更新。</p></div>
+      </div>
+    </section>`;
+  }
+
+  function searchSkeleton(q) {
+    return `<section class="search-page">
+      <div class="search-head compact">
+        <span class="page-kicker">SEARCH / 三线聚合</span>
+        <h1 class="search-title">“${esc(q)}”</h1>
+        <form class="big-search" id="pageSearchForm">
+          <svg><use href="#i-search"/></svg>
+          <input type="search" id="pageSearchInput" value="${esc(q)}" autocomplete="off" spellcheck="false" aria-label="搜索">
+          <button type="submit">搜索 <span>→</span></button>
+        </form>
+        <div class="search-status" id="searchStatus">正在连接三条线路…</div>
+      </div>
+      <div class="poster-grid" id="searchResults">${Array.from({ length: 10 }).map(() => `<div class="sk-card"><div class="sk sk-poster"></div><div class="sk sk-line"></div></div>`).join('')}</div>
+    </section>`;
+  }
+
+  async function renderSearch(t, q) {
+    if (!q) {
+      view.innerHTML = searchLanding();
+      const input = $('#pageSearchInput');
+      if (input) setTimeout(() => input.focus(), 200);
+      return;
+    }
+    view.innerHTML = searchSkeleton(q);
+    const s = { q, results: [], counts: {}, done: 0, error: 0 };
+    state.search = s;
+    Store.addSearch(q);
+    const all = [];
+    const byKey = new Set();
+
+    const updateCounts = () => {
+      const status = $('#searchStatus');
+      if (!status) return;
+      const parts = SOURCES.map((src) => {
+        const c = s.counts[src.id];
+        let text = '搜索中…';
+        if (c === 'error') text = '超时';
+        else if (typeof c === 'number') text = c + ' 条';
+        return `<span class="search-src ${c === 'error' ? 'err' : typeof c === 'number' ? 'ok' : ''}"><i style="--c:${src.color}"></i>${src.short} <b>${text}</b></span>`;
+      }).join('');
+      status.innerHTML = parts;
+    };
+    updateCounts();
+
+    await Api.searchAll(q, (src, r) => {
+      if (t !== state.token || state.search !== s) return;
+      s.done += 1;
+      if (r.error) { s.counts[src.id] = 'error'; s.error += 1; updateCounts(); return; }
+      const items = (r.items || []).filter((x) => x.name);
+      s.counts[src.id] = items.length;
+      items.forEach((x) => {
+        if (!byKey.has(x.key)) { byKey.add(x.key); all.push(x); }
+      });
+      remember(items);
+      const merged = Api.mergeItems(all);
+      const box = $('#searchResults');
+      if (box) box.innerHTML = merged.map((x) => posterCard(x)).join('');
+      updateCounts();
+    });
+
+    if (t !== state.token || state.search !== s) return;
+    if (!all.length) {
+      view.innerHTML = `<section class="search-page"><div class="search-head compact"><span class="page-kicker">SEARCH / 三线聚合</span><h1 class="search-title">“${esc(q)}”</h1>
+        <form class="big-search" id="pageSearchForm"><svg><use href="#i-search"/></svg><input type="search" id="pageSearchInput" value="${esc(q)}" aria-label="搜索"><button type="submit">搜索</button></form></div>
+        <div class="empty-state"><span>NO RESULT</span><h2>没有找到这部片</h2><p>换一个关键词，或试试更短的片名。三条线路都查过了。</p><button type="button" data-clear-search>重新搜索</button></div></section>`;
+    }
+  }
+
+  /* ---------------- detail ---------------- */
+  function detailSkeleton() {
+    return `<section class="detail"><div class="detail-wrap">
+      <div class="detail-grid"><div class="sk sk-detail-poster"></div><div class="detail-main"><div class="sk sk-kicker"></div><div class="sk sk-title"></div><div class="sk sk-line"></div><div class="sk sk-line short"></div></div></div>
+    </div></section>`;
+  }
+
+  async function renderDetail(t, sourceId, id) {
+    if (!SOURCE_MAP[sourceId]) { view.innerHTML = errorView('找不到这部片', '链接可能已经失效。', 'home'); return; }
+    let item = Api.getCached(sourceId, id);
+    if (!item || !item.groups || !item.groups.length) {
+      view.innerHTML = detailSkeleton();
+      try {
+        item = await Api.detail(sourceId, id);
+      } catch (e) {
+        if (t !== state.token) return;
+        if (item) {
+          // keep the cached meta even when the detail request failed
+        } else {
+          view.innerHTML = errorView('影片详情加载失败', '当前线路没有响应，或这部片已被移除。', 'back');
+          return;
+        }
+      }
+    }
+    if (t !== state.token) return;
+    if (!item) { view.innerHTML = errorView('找不到这部片', '链接可能已经失效。', 'home'); return; }
+    remember([item]);
+    state.detail = {
+      item,
+      groups: (item.groups || []).map((g) => ({ ...g, source: item.source, sourceName: item.sourceName })),
+      active: 0,
+      range: 0,
+    };
+    renderDetailView(item);
+  }
+
+  function renderDetailView(item) {
+    const d = state.detail;
+    const pic = Api.imgUrl(item.pic);
+    const meta = [item.year, item.area, item.lang, item.typeName].filter(Boolean);
+    const fav = Store.isFav(item.key);
+    const hist = Store.history().find((h) => h.key === item.key);
+    view.innerHTML = `<section class="detail">
+      <div class="detail-bg" style="${pic ? `background-image:url(&quot;${esc(cssUrl(pic))}&quot;)` : ''}"></div>
+      <div class="detail-veil"></div>
+      <div class="detail-wrap">
+        <div class="detail-topbar"><a class="detail-back" href="#/home"><svg><use href="#i-arrow-left"/></svg><span>返回</span></a><span class="detail-source">${esc(item.sourceName)} / ${esc(item.typeName || '影片')}</span></div>
+        <div class="detail-grid">
+          <div class="detail-poster">${imgBox(item, true)}<span class="detail-poster-note">${esc(item.remarks || 'XIAOYAO ARCHIVE')}</span></div>
+          <div class="detail-main">
+            <div class="detail-kicker"><span>XIAOYAO ARCHIVE</span><span>${esc(item.sourceName)}</span></div>
+            <h1>${esc(item.name)}</h1>
+            ${item.sub ? `<p class="detail-sub">${esc(item.sub)}</p>` : ''}
+            <div class="detail-meta">
+              ${item.score ? `<span class="detail-score">★ ${esc(item.score)}</span>` : ''}
+              ${meta.map((x) => `<span>${esc(x)}</span>`).join('')}
+              ${item.remarks ? `<span class="meta-note">${esc(item.remarks)}</span>` : ''}
+            </div>
+            <div class="detail-actions">
+              <button class="btn btn-primary" type="button" data-play-key="${item.key}" ${d.groups.length ? '' : 'disabled'}><svg><use href="#i-play"/></svg><span>${hist ? '继续观看' : '立即播放'}</span></button>
+              <button class="btn btn-square ${fav ? 'is-fav' : ''}" type="button" data-fav="${item.key}" aria-label="收藏"><svg><use href="${fav ? '#i-heart-fill' : '#i-heart'}"/></svg></button>
+              <button class="btn btn-square" type="button" data-copy aria-label="复制链接"><svg><use href="#i-share"/></svg></button>
+            </div>
+            <dl class="detail-credits">
+              ${item.director ? `<div><dt>导演</dt><dd>${esc(item.director)}</dd></div>` : ''}
+              ${item.actor ? `<div><dt>主演</dt><dd>${esc(item.actor)}</dd></div>` : ''}
+              ${item.updatedAt ? `<div><dt>更新</dt><dd>${esc(item.updatedAt)}</dd></div>` : ''}
+            </dl>
+          </div>
+        </div>
+        <div class="detail-play" id="detailPlay">${detailPlayHtml()}</div>
+      </div>
+    </section>`;
+  }
+
+  function detailPlayHtml() {
+    const d = state.detail;
+    if (!d) return '';
+    if (!d.groups.length) {
+      return `<div class="play-empty"><p>当前线路暂无播放地址。</p><button class="btn btn-ghost" type="button" data-enrich><svg><use href="#i-refresh"/></svg><span>去其它线路找片</span></button></div>`;
+    }
+    const g = d.groups[d.active] || d.groups[0];
+    const ranges = [];
+    for (let i = 0; i < g.episodes.length; i += 50) ranges.push({ start: i, end: Math.min(i + 50, g.episodes.length) });
+    if (d.range >= ranges.length) d.range = 0;
+    const range = ranges[d.range] || ranges[0];
+    const eps = g.episodes.slice(range.start, range.end);
+    const hist = Store.history().find((h) => h.key === d.item.key);
+    return `<div class="play-head">
+        <div><span class="sec-k">播放列表</span><h2>选集 <em>EPISODES</em></h2></div>
+        <button class="enrich-btn" type="button" data-enrich><svg><use href="#i-spark"/></svg><span>匹配其它线路</span></button>
+      </div>
+      <div class="group-tabs">
+        ${d.groups.map((x, i) => `<button type="button" data-group-tab="${i}" class="${i === d.active ? 'is-on' : ''}"><span>${esc(x.sourceName ? x.sourceName.replace('线路', '') : '线路')}</span><small>${esc(x.from || '')} · ${x.episodes.length} 集</small></button>`).join('')}
+      </div>
+      ${ranges.length > 1 ? `<div class="range-tabs">${ranges.map((r, i) => `<button type="button" data-range="${i}" class="${i === d.range ? 'is-on' : ''}">${r.start + 1}–${r.end}</button>`).join('')}</div>` : ''}
+      <div class="ep-grid">
+        ${eps.map((ep, i) => {
+          const idx = range.start + i;
+          const active = hist && hist.groupIndex === d.active && hist.epIndex === idx;
+          return `<button type="button" class="ep-btn${active ? ' is-watched' : ''}" data-ep="${idx}" title="${esc(ep.name)}"><span>${esc(ep.name)}</span>${active ? '<i>继续</i>' : ''}</button>`;
+        }).join('')}
+      </div>
+      <p class="play-note"><svg><use href="#i-info"/></svg> 若当前线路播放失败，可点击「匹配其它线路」查找备用片源。</p>`;
+  }
+
+  function refreshDetailPlay() {
+    const box = $('#detailPlay');
+    if (box) box.innerHTML = detailPlayHtml();
+  }
+
+  async function enrichDetail(t) {
+    const d = state.detail;
+    if (!d || d.enriching) return;
+    d.enriching = true;
+    const btn = $('[data-enrich]');
+    if (btn) { btn.disabled = true; btn.querySelector('span').textContent = '正在匹配…'; }
+    let added = 0;
+    for (const src of SOURCES) {
+      if (src.id === d.item.source) continue;
+      try {
+        const r = await Api.search(src.id, d.item.name, 1);
+        const match = (r.items || []).find((x) => Api.titleKey(x.name) === Api.titleKey(d.item.name) && (!d.item.year || !x.year || x.year === d.item.year));
+        if (!match) continue;
+        let full = match;
+        if (!full.groups || !full.groups.length) full = await Api.detail(src.id, match.id);
+        (full.groups || []).forEach((g) => {
+          const key = src.id + '|' + g.from + '|' + (g.episodes[0] ? g.episodes[0].url : '');
+          if (d.groups.some((x) => x._uid === key)) return;
+          d.groups.push({ ...g, source: src.id, sourceName: src.name, _uid: key });
+          added += 1;
+        });
+      } catch (_) {}
+    }
+    d.enriching = false;
+    if (t !== state.token || !state.detail) return;
+    if (added) {
+      refreshDetailPlay();
+      toast('已找到 ' + added + ' 条备用线路', '可在播放列表上方切换');
+    } else {
+      if (btn) { btn.disabled = false; btn.querySelector('span').textContent = '匹配其它线路'; }
+      toast('没有找到其它线路', '当前片源可能只在一条线路上有');
+    }
+  }
+
+  /* ---------------- favorites / history ---------------- */
+  function renderFavorites(t) {
+    const list = Store.favs();
+    if (!list.length) {
+      view.innerHTML = emptyPage('FAVORITES', '还没有收藏', '在影片详情页点一下心形，就会出现在这里。', '#/browse/movie', '去片库看看');
+      return;
+    }
+    view.innerHTML = `<section class="simple-page">
+      <div class="page-head"><div class="page-kicker"><span>MY LIBRARY</span><span>${list.length} 部</span></div><div class="page-title-row"><h1>收藏<em>片单</em></h1></div></div>
+      <div class="poster-grid">${list.map((x) => `<div class="fav-wrap">${posterCard(x)}<button class="fav-del" type="button" data-unfav="${esc(x.key)}" aria-label="取消收藏"><svg><use href="#i-close"/></svg></button></div>`).join('')}</div>
+    </section>`;
+  }
+
+  function renderHistory(t) {
+    const list = Store.history();
+    if (!list.length) {
+      view.innerHTML = emptyPage('HISTORY', '还没有观看记录', '看过的影片会自动出现在这里，并记住播放进度。', '#/home', '回首页看看');
+      return;
+    }
+    view.innerHTML = `<section class="simple-page">
+      <div class="page-head"><div class="page-kicker"><span>WATCH HISTORY</span><span>${list.length} 条</span></div><div class="page-title-row"><h1>观看<em>记录</em></h1><button class="text-btn danger" type="button" data-clear-history>清空全部</button></div></div>
+      <div class="history-list">
+        ${list.map((h) => {
+          const item = h.snapshot || {};
+          const pic = Api.imgUrl(item.pic);
+          return `<article class="hrow" data-resume="${esc(h.key)}" data-g="${h.groupIndex || 0}" data-e="${h.epIndex || 0}" data-time="${h.time || 0}">
+            <div class="hrow-img img-box"><span class="img-ph">${esc(firstChar(item.name))}</span>${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}</div>
+            <div class="hrow-main"><h3>${esc(item.name || h.name)}</h3><p>${esc(h.epName || '')} · ${esc(item.typeName || '')} ${item.year ? '· ' + esc(item.year) : ''}</p><div class="hrow-bar"><i style="width:${pct(h.time, h.duration)}%"></i></div><small>${Math.round(pct(h.time, h.duration))}% · ${ago(h.updatedAt)}</small></div>
+            <button class="hrow-play" type="button" aria-label="继续观看"><svg><use href="#i-play"/></svg></button>
+            <button class="hrow-del" type="button" data-history-del="${esc(h.key)}" aria-label="删除记录"><svg><use href="#i-close"/></svg></button>
+          </article>`;
+        }).join('')}
+      </div>
+    </section>`;
+  }
+
+  function emptyPage(kicker, title, desc, href, label) {
+    return `<section class="empty-state page-empty"><span>${esc(kicker)}</span><h2>${esc(title)}</h2><p>${esc(desc)}</p><a class="btn btn-primary" href="${href}">${esc(label)}</a></section>`;
+  }
+  function errorView(title, msg, retry) {
+    return `<section class="empty-state page-empty"><span>OFFLINE / 线路异常</span><h2>${esc(title)}</h2><p>${esc(msg)}</p><div class="empty-actions"><button class="btn btn-primary" type="button" data-retry="${retry}">重新加载</button><button class="btn btn-ghost" type="button" data-open-sources>切换线路</button></div></section>`;
+  }
+
+  /* ---------------- player ---------------- */
+  async function playItem(item, gi, ei, startTime) {
+    if (!item) return;
+    stopLoadObserver();
+    if (!item.groups || !item.groups.length) {
+      toast('正在获取播放地址…');
+      try {
+        const full = await Api.detail(item.source, item.id);
+        item = full;
+      } catch (_) {
+        toast('暂时无法获取播放地址', '请切换线路或稍后重试');
+        return;
+      }
+    }
+    if (!item.groups || !item.groups.length) { toast('这部片暂时没有播放地址'); return; }
+    if (state.player) return;
+    const root = document.createElement('div');
+    root.id = 'playerRoot';
+    overlayRoot.appendChild(root);
+    state.player = new MJ.Player(root, {
+      item,
+      groupIndex: gi || 0,
+      epIndex: ei || 0,
+      startTime: startTime || 0,
+      onClose: () => {
+        state.player = null;
+        if (state.route === 'history') renderHistory(state.token);
+        if (state.route === 'home') {
+        }
+        if (state.route === 'home') armLoadObserver('home');
+        else if (state.route === 'browse') armLoadObserver('browse');
+      },
+    });
+  }
+  function closePlayer() {
+    if (!state.player) return;
+    const p = state.player;
+    state.player = null;
+    p.close();
+  }
+
+  /* ---------------- source menu ---------------- */
+  function sourceMenuRows() {
+    return SOURCES.map((s) => {
+      const st = Api.status[s.id] || {};
+      let label = '待连接', cls = 'idle';
+      if (st.state === 'ok') { label = st.slow ? Math.round(st.ms / 1000) + 's' : Math.round(st.ms) + 'ms'; cls = st.slow ? 'slow' : 'ok'; }
+      else if (st.state === 'error') { label = '超时'; cls = 'err'; }
+      return `<button class="src-option${s.id === state.source ? ' is-on' : ''}" type="button" role="menuitem" data-source="${s.id}">
+        <i class="dot ${cls}" style="--c:${s.color}"></i>
+        <span class="src-info"><b>${esc(s.name)}</b><small>${esc(s.en)} · ${esc(s.note)}</small></span>
+        <span class="src-lat">${esc(label)}</span>
+        ${s.id === state.source ? '<svg class="src-check"><use href="#i-check"/></svg>' : ''}
+      </button>`;
+    }).join('');
+  }
+
+  function toggleSourceMenu(force) {
+    const menu = $('#sourceMenu');
+    const open = typeof force === 'boolean' ? force : !state.sourceMenuOpen;
+    closeAccountMenu();
+    state.sourceMenuOpen = open;
+    menu.classList.toggle('is-open', open);
+    menu.setAttribute('aria-hidden', String(!open));
+    const pillEl = $('#sourcePill');
+    const railEl = $('#railSource');
+    if (pillEl) pillEl.setAttribute('aria-expanded', String(open));
+    if (railEl) railEl.setAttribute('aria-expanded', String(open));
+    if (open) {
+      paintStatus();
+      const visible = (el) => el && el.offsetParent !== null && el.getBoundingClientRect().width > 0;
+      placeMenu(menu, visible($('#mSource')) ? $('#mSource') : (railEl || pillEl));
+    }
+  }
+  function toggleAccountMenu(force) {
+    const menu = $('#accountMenu');
+    const open = typeof force === 'boolean' ? force : !state.accountOpen;
+    toggleSourceMenu(false);
+    state.accountOpen = open;
+    menu.classList.toggle('is-open', open);
+    menu.setAttribute('aria-hidden', String(!open));
+    if (open) placeMenu(menu, $('#avatarBtn'));
+  }
+  function closeAccountMenu() {
+    state.accountOpen = false;
+    const menu = $('#accountMenu');
+    if (menu) { menu.classList.remove('is-open'); menu.setAttribute('aria-hidden', 'true'); }
+  }
+  function placeMenu(menu, anchor) {
+    if (!anchor) return;
+    const r = anchor.getBoundingClientRect();
+    const w = Math.min(340, innerWidth - 24);
+    menu.style.width = w + 'px';
+    const mh = menu.offsetHeight || 240;
+    let top = r.bottom + 10;
+    if (top + mh > innerHeight - 10) top = Math.max(10, r.top - mh - 10);
+    menu.style.top = top + 'px';
+    menu.style.right = Math.max(12, innerWidth - r.right) + 'px';
+    menu.style.left = 'auto';
+  }
+
+  function changeSource(id) {
+    if (!SOURCE_MAP[id]) return;
+    state.source = id;
+    Store.setSource(id);
+    toggleSourceMenu(false);
+    paintStatus();
+    if (state.route === 'home' || state.route === 'browse') {
+      router();
+    } else {
+      toast('已切换为 ' + SOURCE_MAP[id].name, '返回首页或片库后生效');
+    }
+  }
+
+  /* ---------------- routing ---------------- */
+  function parseRoute() {
+    const raw = location.hash.replace(/^#/, '') || '/home';
+    const [path, qs] = raw.split('?');
+    const parts = path.split('/').filter(Boolean);
+    return { parts, q: new URLSearchParams(qs || '') };
+  }
+  function router() {
+    stopLoadObserver();
+    closePlayer();
+    toggleSourceMenu(false);
+    closeAccountMenu();
+    const r = parseRoute();
+    const t = ++state.token;
+    const seg = r.parts[0] || 'home';
+    state.route = seg;
+    updateNav(seg);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    view.focus({ preventScroll: true });
+
+    if (seg === 'home') { updateCrumb('首页', 'HOME'); renderHome(t); }
+    else if (seg === 'browse') { updateCrumb('片库', 'LIBRARY'); renderBrowse(t, r.parts[1] || 'all', r.parts[2] || ''); }
+    else if (seg === 'search') {
+      updateCrumb('搜索', 'SEARCH');
+      const q = (r.q.get('q') || '').trim();
+      renderSearch(t, q);
+    }
+    else if (seg === 'favorites') { updateCrumb('收藏', 'FAVORITES'); renderFavorites(t); }
+    else if (seg === 'history') { updateCrumb('记录', 'HISTORY'); renderHistory(t); }
+    else if (seg === 'detail') { updateCrumb('影片', 'DETAIL'); renderDetail(t, r.parts[1], r.parts[2]); }
+    else { location.hash = '#/home'; }
+    paintStatus();
+  }
+  function updateNav(seg) {
+    $$('[data-nav]').forEach((a) => a.classList.toggle('is-on', a.dataset.nav === seg));
+  }
+  function updateCrumb(main, sub) {
+    const a = $('#crumbMain'), b = $('#crumbSub');
+    if (a) a.textContent = main;
+    if (b) b.textContent = sub;
+    document.title = main + ' · 逍遥 XIAOYAO';
+  }
+
+  /* ---------------- events ---------------- */
+  function bind() {
+    window.addEventListener('hashchange', router);
+
+    $('#globalSearch').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = $('#globalSearchInput').value.trim();
+      if (q) location.hash = '#/search?q=' + encodeURIComponent(q);
+      else location.hash = '#/search';
+    });
+    $('#globalSearchInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.target.value = ''; e.target.blur(); }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && !e.target.matches('input,textarea')) {
+        e.preventDefault();
+        $('#globalSearchInput').focus();
+      }
+    });
+
+    $('#sourcePill').addEventListener('click', (e) => { e.stopPropagation(); toggleSourceMenu(); });
+    $('#railSource').addEventListener('click', (e) => { e.stopPropagation(); toggleSourceMenu(); });
+    const mSource = $('#mSource');
+    if (mSource) mSource.addEventListener('click', (e) => { e.stopPropagation(); toggleSourceMenu(); });
+    $('#avatarBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleAccountMenu(); });
+    $('#logoutBtn').addEventListener('click', logout);
+    $('#accountLogout').addEventListener('click', logout);
+
+    $('#sourceMenu').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-source]');
+      if (b) changeSource(b.dataset.source);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#sourceMenu, #sourcePill, #railSource')) toggleSourceMenu(false);
+      if (!e.target.closest('#accountMenu, #avatarBtn')) closeAccountMenu();
+    });
+
+    document.addEventListener('click', (e) => {
+      const hdelEarly = e.target.closest('[data-history-del]');
+      if (hdelEarly) {
+        e.preventDefault(); e.stopPropagation();
+        Store.removeHistory(hdelEarly.dataset.historyDel);
+        renderHistory(state.token);
+        return;
+      }
+      const play = e.target.closest('[data-play]');
+      if (play) {
+        e.preventDefault();
+        const item = findItem(play.dataset.play);
+        if (item) playItem(item);
+        return;
+      }
+      const playKey = e.target.closest('[data-play-key]');
+      if (playKey) {
+        e.preventDefault();
+        const d = state.detail;
+        if (!d) return;
+        const hist = Store.history().find((h) => h.key === d.item.key);
+        playItem(d.item, hist ? hist.groupIndex : 0, hist ? hist.epIndex : 0, hist ? hist.time : 0);
+        return;
+      }
+      const resume = e.target.closest('[data-resume]');
+      if (resume) {
+        e.preventDefault();
+        const key = resume.dataset.resume;
+        const entry = Store.history().find((h) => h.key === key);
+        const item = entry && entry.snapshot ? entry.snapshot : findItem(key);
+        if (item) playItem(item, Number(resume.dataset.g) || 0, Number(resume.dataset.e) || 0, Number(resume.dataset.time) || 0);
+        return;
+      }
+      const retry = e.target.closest('[data-retry]');
+      if (retry) { router(); return; }
+      const sources = e.target.closest('[data-open-sources]');
+      if (sources) { toggleSourceMenu(true); return; }
+      const more = e.target.closest('[data-loadmore]');
+      if (more) {
+        if (more.dataset.loadmore === 'browse') loadMoreBrowse(state.token);
+        else if (more.dataset.loadmore === 'home') loadMoreHome();
+        return;
+      }
+      const fav = e.target.closest('[data-fav]');
+      if (fav) {
+        e.preventDefault();
+        const item = state.detail ? state.detail.item : findItem(fav.dataset.fav);
+        if (!item) return;
+        const added = Store.toggleFav(item);
+        fav.classList.toggle('is-fav', added);
+        fav.innerHTML = `<svg><use href="${added ? '#i-heart-fill' : '#i-heart'}"/></svg>`;
+        toast(added ? '已加入收藏' : '已取消收藏');
+        return;
+      }
+      const unfav = e.target.closest('[data-unfav]');
+      if (unfav) {
+        e.preventDefault();
+        Store.removeFav(unfav.dataset.unfav);
+        renderFavorites(state.token);
+        toast('已取消收藏');
+        return;
+      }
+      const copy = e.target.closest('[data-copy]');
+      if (copy) {
+        navigator.clipboard.writeText(location.href).then(() => toast('链接已复制')).catch(() => toast('复制失败'));
+        return;
+      }
+      const enrich = e.target.closest('[data-enrich]');
+      if (enrich) { enrichDetail(state.token); return; }
+      const groupTab = e.target.closest('[data-group-tab]');
+      if (groupTab) { state.detail.active = Number(groupTab.dataset.groupTab); state.detail.range = 0; refreshDetailPlay(); return; }
+      const range = e.target.closest('[data-range]');
+      if (range) { state.detail.range = Number(range.dataset.range); refreshDetailPlay(); return; }
+      const ep = e.target.closest('[data-ep]');
+      if (ep) {
+        const d = state.detail;
+        if (!d) return;
+        const groups = d.groups.map((g) => ({ ...g }));
+        const item = { ...d.item, groups };
+        playItem(item, d.active, Number(ep.dataset.ep), 0);
+        return;
+      }
+      const yr = e.target.closest('[data-year]');
+      if (yr && state.browse) { state.browse.year = yr.dataset.year; renderBrowse(state.token, state.browse.cat, state.browse.sub); return; }
+      const ar = e.target.closest('[data-area]');
+      if (ar && state.browse) { state.browse.area = ar.dataset.area; renderBrowse(state.token, state.browse.cat, state.browse.sub); return; }
+      const order = e.target.closest('[data-order]');
+      if (order && state.browse) {
+        state.browse.order = order.dataset.order;
+        renderBrowse(state.token, state.browse.cat, state.browse.sub);
+        return;
+      }
+      const clearRecent = e.target.closest('[data-clear-recent]');
+      if (clearRecent) { Store.clearRecent(); renderSearch(state.token, ''); return; }
+      const chip = e.target.closest('[data-search-chip]');
+      if (chip) { location.hash = '#/search?q=' + encodeURIComponent(chip.dataset.searchChip); return; }
+      const clearSearch = e.target.closest('[data-clear-search]');
+      if (clearSearch) { location.hash = '#/search'; return; }
+      const clearHistory = e.target.closest('[data-clear-history]');
+      if (clearHistory) {
+        Store.clearHistory();
+        renderHistory(state.token);
+        toast('观看记录已清空');
+        return;
+      }
+      const refresh = e.target.closest('[data-refresh-status]');
+      if (refresh) {
+        paintStatus();
+        Promise.allSettled(SOURCES.map((s) => Api.feed(s.id, 1))).then(() => paintStatus());
+        toast('正在检测线路…');
+        return;
+      }
+    });
+
+    // page search form (delegated submit)
+    document.addEventListener('submit', (e) => {
+      if (e.target.id === 'pageSearchForm') {
+        e.preventDefault();
+        const input = $('#pageSearchInput');
+        const q = input ? input.value.trim() : '';
+        if (q) location.hash = '#/search?q=' + encodeURIComponent(q);
+        else location.hash = '#/search';
+      }
+    });
+
+    // scroll row arrows if any (not used yet)
+    document.addEventListener('click', (e) => {
+      const sc = e.target.closest('[data-scroll]');
+      if (!sc) return;
+      const row = document.getElementById(sc.dataset.scrollTarget);
+      if (row) row.scrollBy({ left: Number(sc.dataset.scroll) * 420, behavior: 'smooth' });
+    });
+  }
+
+  function logout() {
+    MJAuth.logout().finally(() => { location.replace('/'); });
+  }
+
+  function paintClock() {
+    const el = $('#tbDate');
+    if (!el) return;
+    const d = new Date();
+    const wd = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()];
+    el.textContent = pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' / ' + wd;
+  }
+
+  /* ---------------- boot ---------------- */
+  async function boot() {
+    paintClock();
+    setInterval(paintClock, 60e3);
+    const ok = await MJAuth.hasSession();
+    if (!ok) { location.replace('/?access=1'); return; }
+    bind();
+    const shell = $('#shell');
+    if (shell) shell.classList.add('is-ready');
+    const bootEl = $('#boot');
+    if (bootEl) {
+      setTimeout(() => {
+        bootEl.classList.add('is-hidden');
+        setTimeout(() => bootEl.remove(), 700);
+      }, 260);
+    }
+    if (!location.hash) location.hash = '#/home';
+    router();
+    // 线路状态按需检测：默认只显示当前线路，避免启动时请求全部慢接口
+  }
+
+  boot();
+})();

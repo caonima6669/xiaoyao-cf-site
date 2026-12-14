@@ -1,0 +1,4 @@
+data/pages/ry-raw/
+data/pages/*-raw/
+build_ry.log
+__pycache__/
