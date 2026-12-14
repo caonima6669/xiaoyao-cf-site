@@ -280,7 +280,7 @@ PY
 ```
 
 ### 5.10 版本号与发布
-- 版本号三处同步：`index.html`、`app.html`、`version.txt`（当前规则：日期 + 字母递增，如 `20261214by`）。
+- 版本号三处同步：`index.html`、`app.html`、`version.txt`（当前规则：日期 + 字母递增，如 `20261214bz`）。
 - 提交推送：
 ```bash
 git add -A
