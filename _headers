@@ -6,3 +6,12 @@
 
 /data/top-*.json
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/assets/js/*
+  Cache-Control: no-store
+
+/assets/css/*
+  Cache-Control: no-store
+
+/assets/vendor/*
+  Cache-Control: no-store
