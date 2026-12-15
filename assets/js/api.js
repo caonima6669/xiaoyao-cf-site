@@ -14,11 +14,17 @@
 
   function proxyUrl(url) { return PROXY + encodeURIComponent(url); }
 
+  // 这几家图床校验 Referer（无 Referer 直接 418/503），从第一次请求就走代理
+  const IMG_REFERER_HOSTS = /(^|\.)(doubanio\.com|feifeiacc\.vip)$/i;
+
   function imgUrl(pic) {
     if (!pic) return '';
     let u = String(pic).trim();
     if (u.startsWith('//')) u = 'https:' + u;
     if (u.startsWith('http://')) return proxyUrl(u);
+    try {
+      if (IMG_REFERER_HOSTS.test(new URL(u).hostname)) return proxyUrl(u);
+    } catch (_) {}
     return u;
   }
   function imgProxy(pic) {
