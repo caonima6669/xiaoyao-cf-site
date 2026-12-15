@@ -19,7 +19,7 @@
 | CF Pages 项目名 | `xiaoyao` |
 | GitHub 主仓 | `git@github.com:caonima6669/xiaoyao-cf-site.git` |
 | 本地开发分支 | `main`，跟踪 `origin/main`：`git push origin main` |
-| 当前版本号 | `20261215a`（见 `version.txt`，与 `app.html` 静态资源 `?v=` 同步） |
+| 当前版本号 | `20261215b`（见 `version.txt`，与 `app.html` 静态资源 `?v=` 同步） |
 | 已有线路 | `lz` 量子、`ff` 非凡、`yy` 极速、`hy` 虎牙、`ry` 如意、`bd` 豆瓣、`hh` 花花、`sub` 速播、`jy` 金鹰 |
 | 访问门禁口令 | 服务端 Worker 会话，`env.SITE_PASSCODE` 默认 `123456`；本地兜底同口令（见 3.6） |
 | 采集约束 | 单分片 < 25MB；文件总数 < 20000；大分片放独立仓，不进主仓 |
@@ -245,6 +245,7 @@ localStorage.setItem('mj.source.v1', JSON.stringify('bd')); // 可选：默认�
 1. 上游域名 → 源 id 识别：`getText` 末尾的 `status` 识别链（按域名关键字 `lzzyapi / ffzyapi / jyzyapi …` 识别，兜底 `yy`），加上 `xx` 对应关键字。
 2. 聚合排序 `mergeItems` 的 `priority`：`{ lz:5, ff:4, hy:3, ry:3, bd:2, hh:2, jy:2, yy:1, sub:1 }`，给 `xx` 定优先级。
 3. 图片：`imgUrl`（`http://` 走代理，`https://` 直连）与 `imgProxy`（一律代理）已通用，一般无需改；新图床域名若需强制代理，再补规则。
+4. 片库排序：`sortNewest(items)` 按上映年份降序 → 更新时间降序 → id 兜底，空年份沉底；`byType`/`byTypes` 在非热度榜（`order !== 'hits'`）出口应用，热度榜保持上游顺序。选集分组标签：`player.js` 的 `groupLabel(g)` 取 `SOURCE_MAP[g.source].short → g.sourceName → g.from`，抽屉按钮、详情标签、播放器标题三处共用，勿再写死“线路 N”。
 
 ### 5.4 代理白名单 `_worker.js`
 - `API_HOSTS` 集合追加新上游域名（含 `www.` 变体）。
