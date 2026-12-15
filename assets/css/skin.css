@@ -654,3 +654,10 @@ html{scrollbar-width:thin;scrollbar-color:#c3c9d2 transparent}
 @media (max-width:900px){
   .to-top{right:14px;bottom:calc(18px + env(safe-area-inset-bottom));width:42px;height:42px}
 }
+
+/* ===== 导航 LOGO 换成朱印图标 ===== */
+img.brand-mark{display:block;width:27px;height:27px;flex:none;border-radius:19%;object-fit:contain}
+img.boot-mark{display:block;width:56px;height:56px;border-radius:19%;object-fit:contain;animation:bootPulse 1.8s ease-in-out infinite}
+@media (max-width:560px){
+  img.brand-mark{width:24px;height:24px}
+}
