@@ -535,3 +535,29 @@ html{scrollbar-width:thin;scrollbar-color:#c3c9d2 transparent}
   .sec-link{font-size:12px!important}
   .sec-link span{display:none}   /* 小屏只留「查看更多」文字，箭头省略 */
 }
+
+/* ===== MOBILE TABBAR ROUNDED ===== */
+@media (max-width:900px){
+  .tabbar{
+    left:10px!important;right:10px!important;
+    bottom:calc(10px + env(safe-area-inset-bottom))!important;
+    border-radius:20px!important;
+    border:1px solid rgba(255,255,255,.12)!important;
+    padding:6px!important;
+    background:rgba(15,18,22,.9)!important;
+    backdrop-filter:blur(16px) saturate(1.3)!important;
+    box-shadow:0 10px 30px rgba(0,0,0,.38),0 2px 8px rgba(0,0,0,.22)!important;
+    overflow:hidden;
+  }
+  .tabbar a{border-radius:14px}
+  .tabbar a.is-on{
+    background:linear-gradient(180deg,rgba(216,35,42,.28),rgba(216,35,42,.16));
+    box-shadow:inset 0 0 0 1px rgba(216,35,42,.35);
+  }
+  .tabbar a.is-on::after{display:none}
+
+  /* 底部留出悬浮条的空间 */
+  .app-shell{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  .app-foot{padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
+  .toast-root{bottom:calc(86px + env(safe-area-inset-bottom))}
+}
