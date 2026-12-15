@@ -621,8 +621,6 @@
             </div>
             <div class="detail-actions">
               <button class="btn btn-primary" type="button" data-play-key="${item.key}" ${d.groups.length ? '' : 'disabled'}><svg><use href="#i-play"/></svg><span>${hist ? '继续观看' : '立即播放'}</span></button>
-              <button class="btn btn-square ${fav ? 'is-fav' : ''}" type="button" data-fav="${item.key}" aria-label="收藏"><svg><use href="${fav ? '#i-heart-fill' : '#i-heart'}"/></svg></button>
-              <button class="btn btn-square" type="button" data-copy aria-label="复制链接"><svg><use href="#i-share"/></svg></button>
             </div>
             <div class="detail-desc-wrap">
               <p class="detail-desc" id="detailDesc">${esc(desc).replace(/\n/g, '<br>')}</p>

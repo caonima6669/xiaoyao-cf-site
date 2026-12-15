@@ -178,6 +178,11 @@
           else if (act === 'cancelnext') this.cancelNext();
           return;
         }
+        // 选集抽屉：点空白/标题区也能收起（手机上抽屉铺满时尤其需要）
+        if (e.target.closest('.pl-drawer') && !e.target.closest('.pl-eps, .pl-groups')) {
+          this.toggleDrawer();
+          return;
+        }
         if (e.target.closest('[data-ep]')) {
           const b = e.target.closest('[data-ep]');
           this.load(Number(b.dataset.g), Number(b.dataset.e), true);
@@ -285,7 +290,7 @@
       }
       gwrap.innerHTML = groups.map((g, i) => `
         <button type="button" data-group="${i}" class="${i === this.groupIndex ? 'is-on' : ''}">
-          ${esc(g.from || '线路' + (i + 1))}<small>${g.episodes.length} 集</small>
+          线路 ${i + 1}<small>${g.episodes.length} 集</small>
         </button>`).join('');
       this.renderEpisodes();
     }
@@ -299,10 +304,16 @@
         <button type="button" data-g="${this.groupIndex}" data-e="${i}" class="${i === this.epIndex ? 'is-on' : ''}" title="${esc(ep.name)}">
           <span>${esc(ep.name)}</span>
         </button>`).join('');
-      const active = ew.querySelector('.is-on');
-      if (active && this.drawerOpen) {
-        setTimeout(() => active.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
-      }
+      if (this.drawerOpen) this.scrollActiveEp(60);
+    }
+
+    scrollActiveEp(delay) {
+      setTimeout(() => {
+        const list = this.root.querySelector('.pl-eps');
+        const active = list && list.querySelector('.is-on');
+        if (!list || !active) return;
+        list.scrollTop = Math.max(0, active.offsetTop - list.clientHeight / 2 + active.offsetHeight / 2);
+      }, delay || 0);
     }
 
     setGroup(gi) {
@@ -554,8 +565,7 @@
       this.root.classList.toggle('is-drawer', this.drawerOpen);
       if (this.drawerOpen) {
         this.renderEpisodes();
-        const active = this.root.querySelector('.pl-eps .is-on');
-        if (active) setTimeout(() => active.scrollIntoView({ block: 'center' }), 100);
+        this.scrollActiveEp(100);
       }
     }
 
