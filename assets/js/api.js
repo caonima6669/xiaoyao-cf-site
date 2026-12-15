@@ -370,7 +370,10 @@
   let countsPromise = null;
   function localCounts() {
     if (!countsPromise) {
-      countsPromise = localJson('data/topcat/counts.json').catch(() => null);
+      countsPromise = localJson('data/topcat/counts.json').catch(() => {
+        countsPromise = null;
+        return null;
+      });
     }
     return countsPromise;
   }

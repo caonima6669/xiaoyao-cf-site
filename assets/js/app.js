@@ -492,11 +492,14 @@
         : Api.byType(state.source, tids[0] || 0, pg, opts));
       let add = [];
       if (b.staticFirst) {
-        // 首屏是静态 topcat 的最新 120 条（上游 20 条/页 ≈ 前 6 页），
-        // 续页直接从第 7 页起取，并跳过与已有条目重复的页。
-        let page = Math.max(2, Math.floor((b.items.length || 0) / 20) + 1);
+        // 首屏来自 topcat 的全局最新 120 条：
+        // - 单 tid 子分类：本地 120 条 ≈ 上游前 6 页，续页从第 7 页起取；
+        // - 多 tid 合并分类：上游每页是各 tid 各自一段合并，前几页里仍可能有
+        //   本地 120 条之外的条目，必须从第 1 页起逐页补，否则会漏片。
+        const multi = tids.length > 1;
+        let page = multi ? 1 : Math.max(2, Math.floor((b.items.length || 0) / 20) + 1);
         let last = null;
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 8; i++) {
           const d = await fetchPage(page);
           if (t !== state.token) return;
           last = d;
@@ -504,11 +507,14 @@
           add = (d.items || []).filter((x) => !exist.has(x.key));
           b.page = page;
           b.pagecount = d.pagecount || b.pagecount;
+          if (!multi) {
+            // 上游页大小不是 20 时重新对齐，避免跨页漏片
+            const per = Math.max(1, Math.round((d.total || 0) / Math.max(1, d.pagecount || 1)));
+            const ideal = Math.max(2, Math.floor((b.items.length || 0) / per) + 1);
+            if (page > ideal) { page = ideal; b.page = page; continue; }
+          }
           if (add.length || page >= b.pagecount) break;
-          const per = (page < (d.pagecount || 1) && d.items && d.items.length)
-            ? d.items.length
-            : Math.max(1, Math.round((d.total || 0) / Math.max(1, d.pagecount || 1)));
-          page = Math.max(page + 1, Math.floor((b.items.length || 0) / Math.max(1, per)) + 1);
+          page += 1;
         }
         if (!last) return;
         b.staticFirst = false;
