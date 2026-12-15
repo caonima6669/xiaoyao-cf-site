@@ -189,6 +189,8 @@ localStorage.setItem('mj.source.v1', JSON.stringify('bd')); // 可选：默认�
 | `/scripts/*`、`/deploy/*`、`.github/*`、`SETUP.md`、`wrangler.toml`、`_worker.js`、`_headers` 等 | 404 | 404 |
 | 其它不存在的路径 | 404 | 404 |
 
+> 注：`.js/.css/.woff2` 等静态资源受 Cloudflare 边缘缓存影响，登录用户访问过后匿名也可能命中缓存；**敏感数据不要放进脚本/样式**（见第 7 节第 14 条）。
+
 - **不要给 `/app` 再加“跳回 `/app.html`”的 302**：Pages 的 `.html` 规范化会把 `/app.html` 308 到 `/app`，两边对跳会死循环（2026-12-15 踩过）。
 - `/api/proxy` 必须带有效会话，否则 401；`/api/login`、`/api/session`、`/api/health` 例外。
 - 会话 cookie `mj_auth` 为 HttpOnly、7 天；token 是 `exp.HMAC-SHA256`，密钥由 `SESSION_SECRET::SITE_PASSCODE` 派生。改口令或密钥会让所有旧 cookie 立即失效。
