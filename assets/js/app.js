@@ -605,6 +605,14 @@
     const all = [];
     const byKey = new Set();
 
+    // 本会话已加载的本地条目先零请求秒出结果，实时各线路返回后再合并补齐
+    const seed = Api.localSearch(q);
+    if (seed.length) {
+      seed.forEach((x) => { if (!byKey.has(x.key)) { byKey.add(x.key); all.push(x); } });
+      const box = $('#searchResults');
+      if (box) box.innerHTML = Api.mergeItems(all).map((x) => posterCard(x)).join('');
+    }
+
     const updateCounts = () => {
       const status = $('#searchStatus');
       if (!status) return;
@@ -783,22 +791,37 @@
     const btn = $('[data-enrich]');
     if (btn && !silent) { btn.disabled = true; btn.querySelector('span').textContent = '正在匹配…'; }
     let added = 0;
-    for (const src of SOURCES) {
-      if (src.id === d.item.source || src.search === false) continue;
+    const titleK = Api.titleKey(d.item.name);
+    const sameTitle = (x) => Api.titleKey(x.name) === titleK && (!d.item.year || !x.year || x.year === d.item.year);
+    const addGroups = (src, full) => {
+      (full.groups || []).forEach((g) => {
+        const key = src.id + '|' + g.from + '|' + (g.episodes[0] ? g.episodes[0].url : '');
+        if (d.groups.some((x) => x._uid === key)) return;
+        d.groups.push({ ...g, source: src.id, sourceName: src.name, _uid: key });
+        added += 1;
+      });
+    };
+    // 先用本会话本地已加载的条目直接匹配（零请求），其余线路再并发查询
+    const localMatched = new Set();
+    Api.allCached().forEach((x) => {
+      if (x.source === d.item.source || !x.groups || !x.groups.length) return;
+      if (!sameTitle(x)) return;
+      const meta = SOURCE_MAP[x.source] || { id: x.source, name: x.sourceName || x.source };
+      addGroups(meta, x);
+      localMatched.add(x.source);
+    });
+    if (added) refreshDetailPlay();
+    const targets = SOURCES.filter((src) => src.id !== d.item.source && src.search !== false && !localMatched.has(src.id));
+    await Promise.allSettled(targets.map(async (src) => {
       try {
         const r = await Api.search(src.id, d.item.name, 1);
-        const match = (r.items || []).find((x) => Api.titleKey(x.name) === Api.titleKey(d.item.name) && (!d.item.year || !x.year || x.year === d.item.year));
-        if (!match) continue;
+        const match = (r.items || []).find(sameTitle);
+        if (!match) return;
         let full = match;
         if (!full.groups || !full.groups.length) full = await Api.detail(src.id, match.id);
-        (full.groups || []).forEach((g) => {
-          const key = src.id + '|' + g.from + '|' + (g.episodes[0] ? g.episodes[0].url : '');
-          if (d.groups.some((x) => x._uid === key)) return;
-          d.groups.push({ ...g, source: src.id, sourceName: src.name, _uid: key });
-          added += 1;
-        });
+        addGroups(src, full);
       } catch (_) {}
-    }
+    }));
     d.enriching = false;
     if (t !== state.token || !state.detail) return;
     if (added) {

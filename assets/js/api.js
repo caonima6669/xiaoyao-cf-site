@@ -520,6 +520,15 @@
     }).catch(() => []);
   }
 
+  /* 本会话已加载过的条目（来自本地静态数据或先前接口结果）命中关键词，可用于搜索先出结果 */
+  function localSearch(wd, limit) {
+    const q = String(wd || '').trim();
+    if (!q) return [];
+    const out = [];
+    itemCache.forEach((it) => { if (it && matchKeyword(it, q)) out.push(it); });
+    return sortNewest(out).slice(0, limit || 80);
+  }
+
   async function search(sourceId, wd, page) {
     const source = SOURCE_MAP[sourceId];
     if (!source) throw new Error('未知线路');
@@ -583,7 +592,7 @@
   window.MJ.Api = {
     proxyUrl, imgUrl, imgProxy, cleanText, titleKey, parseGroups,
     feed, byType, byTypes, classTree, search, detail, searchAll, mergeItems,
-    localHome, localTopcat, localCounts,
+    localHome, localTopcat, localCounts, localSearch,
     sortNewest,
     getCached: (source, id) => itemCache.get(source + ':' + id) || null,
     allCached: () => [...itemCache.values()],
