@@ -36,18 +36,12 @@ LZ = "https://lzzyapi.com/api.php/provide/vod/from/lzm3u8/at/json/"
 FF = "http://ffzy.tv/api.php/provide/vod/from/ffm3u8/at/json/"
 YY = "https://api.yyzy-tv.vip/inc/ldg_api.php"
 HY = "https://www.huyaapi.com/api.php/provide/vod/from/hym3u8/at/xml/"
-# Ruyi is only reachable from the Cloudflare edge, so the crawler goes
-# through our own Pages Function proxy.
-RY = "https://tv8.us.ci/ry"
-# BDZY reaches the Cloudflare edge; crawler goes through the /bd proxy.
-BD = "https://tv8.us.ci/bd"
-# Huahua is reachable from the runner, but the scheduled job still goes
-# through our own /hh proxy (same pattern as bd/ry) so a runner-side block
-# never silently stops the incremental update.
-HH = "https://tv8.us.ci/hh"
-# SUBO is reachable directly, but keep the same proxy pattern for the
-# scheduled job so a runner-side block never stops the incremental update.
-SUB = "https://tv8.us.ci/sub"
+# 直连上游。旧 /ry /bd /hh /sub 同源代理路径在 2026-12-15 门禁收紧后已 404，
+# 不能再作为采集入口；GitHub Actions runner 在海外，可直连各上游。
+RY = "https://cj.rycjapi.com/api.php/provide/vod/from/rym3u8/at/xml/"
+BD = "https://api.apibdzy.com/api.php/provide/vod/at/xml/"
+HH = "https://hhzyapi.com/api.php/provide/vod/from/hhm3u8/at/xml/"
+SUB = "https://subocj.com/api.php/provide/vod/from/subm3u8/at/xml/"
 # JINYING: direct upstream; the scheduled job still goes through our own /api/proxy
 # pattern (same as hh/sub) so a runner-side block never silently stops updates.
 JY = "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/xml/"
@@ -107,14 +101,14 @@ JY_TYPE_CAT = {
 CATS = ("movie", "tv", "variety", "anime", "short", "doc", "sports")
 
 
-def get(url, timeout=35, retries=2):
+def get(url, timeout=35, retries=2, extra_headers=None):
     last = None
     for attempt in range(retries + 1):
         try:
-            req = urllib.request.Request(url, headers={
-                "User-Agent": UA, "Accept": "*/*",
-                "Referer": "https://www.yyzy-tv.vip/",
-            })
+            headers = {"User-Agent": UA, "Accept": "*/*", "Referer": "https://www.yyzy-tv.vip/"}
+            if extra_headers:
+                headers.update(extra_headers)
+            req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as e:  # noqa: BLE001
@@ -122,6 +116,49 @@ def get(url, timeout=35, retries=2):
             if attempt < retries:
                 time.sleep(1.0 + attempt * 2.0)
     raise last
+
+
+_ry_cookie = None
+
+def ry_cookie():
+    """可选兜底：本地/部分 runner 无法直连 ry 时，用 SITE_PASSCODE 登录取
+    /api/proxy 会话 cookie，把采集请求转到 Cloudflare 边缘。"""
+    global _ry_cookie
+    if _ry_cookie is not None:
+        return _ry_cookie
+    pw = os.environ.get("SITE_PASSCODE") or ""
+    if not pw:
+        _ry_cookie = ""
+        return ""
+    req = urllib.request.Request(
+        "https://tv8.us.ci/api/login",
+        data=json.dumps({"password": pw}).encode(),
+        headers={"content-type": "application/json", "user-agent": UA},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            for k, v in r.headers.items():
+                if k.lower() == "set-cookie" and v.startswith("mj_auth="):
+                    _ry_cookie = v.split(";", 1)[0]
+                    return _ry_cookie
+    except Exception as e:  # noqa: BLE001
+        print(f"ry: site login failed ({e})", file=sys.stderr)
+    _ry_cookie = ""
+    return ""
+
+
+def get_ry(url):
+    try:
+        return get(url)
+    except Exception as direct_err:  # noqa: BLE001
+        cookie = ry_cookie()
+        if not cookie:
+            raise direct_err
+        proxied = "https://tv8.us.ci/api/proxy?u=" + urllib.parse.quote(url, safe="")
+        try:
+            return get(proxied, extra_headers={"Cookie": cookie})
+        except Exception:
+            raise direct_err
 
 
 def s(v, limit):
@@ -280,7 +317,7 @@ def fetch_xml_today(api, source):
     for pg in range(1, MAX_PAGES + 1):
         url = api + "?" + urllib.parse.urlencode({"ac": "videolist", "pg": pg, "pagesize": 100})
         try:
-            root = ET.fromstring(get(url))
+            root = ET.fromstring(get_ry(url) if source == "ry" else get(url))
         except Exception as e:  # noqa: BLE001
             print(f"{source} page {pg} failed: {e}", file=sys.stderr)
             break
