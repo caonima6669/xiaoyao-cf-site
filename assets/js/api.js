@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  const { SOURCES, SOURCE_MAP, BLOCK_WORDS, BLOCK_IDS, classifyType, KEYS } = MJ;
+  const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType, KEYS } = MJ;
   const PROXY = '/api/proxy?u=';
   const mem = new Map();
   const inflight = new Map();
@@ -348,21 +348,61 @@
     return { updated: doc.updated || '', cats };
   }
 
-  /* 分类首屏静态数据：data/topcat/<源>/<主分类>[-<子分类>].json，最新 120 条 + 真实总数 */
+  /* 子分类在某个线路下的 tid 集合；主分类/全部返回 null（不做额外过滤） */
+  function localSubIds(sourceId, catKey, subKey) {
+    if (!subKey) return null;
+    const cat = (CATEGORIES || []).find((c) => c.key === catKey);
+    const sub = cat && (cat.subs || []).find((x) => x.key === subKey);
+    const ids = sub && sub.ids && sub.ids[sourceId];
+    return Array.isArray(ids) && ids.length ? new Set(ids.map(String)) : null;
+  }
+
+  /* 分类首屏静态数据：data/topcat/<源>/<主分类>[-<子分类>].json，最新 120 条 + 真实总数。
+     auto_update 每 12h 只更新 home-<源>.json / latest18-<源>.json，不重写 topcat；
+     这里把 home 中已采集的当日在增量条目合并进首屏（按 vod_time 重新排序取 120），
+     避免首页已经出现的新片在片库第一屏看不到。 */
   async function localTopcat(sourceId, catKey, subKey) {
     const source = SOURCE_MAP[sourceId];
     if (!source) throw new Error('未知线路');
     const started = Date.now();
     const name = String(catKey || 'all') + (subKey ? '-' + subKey : '');
-    const doc = await localJson('data/topcat/' + sourceId + '/' + name + '.json');
+    const [doc, homeDoc] = await Promise.all([
+      localJson('data/topcat/' + sourceId + '/' + name + '.json'),
+      localJson('data/home-' + sourceId + '.json').catch(() => null),
+    ]);
     if (!doc || !Array.isArray(doc.items)) throw new Error('分类静态数据缺失');
-    const items = mapStatic(source, doc.items);
+    let raw = doc.items;
+    if (homeDoc && homeDoc.cats) {
+      let fresh = [];
+      if (catKey === 'all') {
+        Object.keys(homeDoc.cats).forEach((k) => {
+          if (Array.isArray(homeDoc.cats[k])) fresh = fresh.concat(homeDoc.cats[k]);
+        });
+      } else if (Array.isArray(homeDoc.cats[catKey])) {
+        fresh = homeDoc.cats[catKey];
+      }
+      const subIds = localSubIds(sourceId, catKey, subKey);
+      if (subIds) fresh = fresh.filter((v) => subIds.has(String(v.type_id)) || subIds.has(String(v.type_id_1)));
+      if (fresh.length) {
+        const seen = new Set();
+        const mergedRaw = [];
+        [...fresh, ...raw].forEach((v) => {
+          const id = v && v.vod_id;
+          if (id == null || seen.has(id)) return;
+          seen.add(id);
+          mergedRaw.push(v);
+        });
+        mergedRaw.sort((a, b) => String(b.vod_time || '').localeCompare(String(a.vod_time || '')));
+        raw = mergedRaw;
+      }
+    }
+    const items = mapStatic(source, raw).slice(0, 120);
     const total = Number(doc.total);
     status[sourceId] = { state: 'ok', ms: Date.now() - started, at: Date.now(), count: items.length, local: true, slow: false };
     return {
       items,
       total: Number.isFinite(total) && total >= items.length ? total : items.length,
-      updated: doc.updated || '',
+      updated: doc.updated || (homeDoc && homeDoc.updated) || '',
     };
   }
 

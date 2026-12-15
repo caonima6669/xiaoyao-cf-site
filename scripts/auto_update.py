@@ -104,7 +104,7 @@ JY_TYPE_CAT = {
     29: "sports", 32: "sports", 33: "sports", 34: "sports", 35: "sports",
     16: "doc",
 }
-CATS = ("movie", "tv", "variety", "anime", "short")
+CATS = ("movie", "tv", "variety", "anime", "short", "doc", "sports")
 
 
 def get(url, timeout=35, retries=2):
