@@ -84,7 +84,7 @@
         { key: 'docfilm', name: '纪录电影', en: 'DOC FILM', ids: { lz: [20], ff: [20], yy: [20], hy: [16], ry: [20], bd: [], hh: [] } },
         { key: 'trailer', name: '预告片', en: 'TRAILER', ids: { lz: [45], ff: [45], yy: [93], hy: [31], ry: [45], bd: [], hh: [39] } },
         { key: 'animation', name: '动画电影', en: 'ANIMATION', ids: { lz: [49], ff: [49], yy: [41], hy: [23], ry: [47], bd: [39], hh: [23] } },
-        { key: 'ethic', name: '伦理片', en: 'ETHIC', ids: { lz: [34], ff: [34], yy: [], hy: [8], ry: [], bd: [55, 57, 58, 59], hh: [8], sub: [22] } },
+        { key: 'ethic', name: '伦理片', en: 'ETHIC', ids: { lz: [34], ff: [34], yy: [], hy: [8], ry: [], bd: [55], hh: [8], sub: [22] } },
       ],
     },
     {
