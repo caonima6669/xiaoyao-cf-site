@@ -897,6 +897,7 @@
     state.route = seg;
     updateNav(seg, r.parts[1] || 'all');
     window.scrollTo({ top: 0, behavior: 'instant' });
+    if (state.syncToTop) state.syncToTop();
     view.focus({ preventScroll: true });
 
     if (seg === 'home') { updateCrumb('首页', 'HOME'); renderHome(t); }
@@ -938,6 +939,23 @@
   /* ---------------- events ---------------- */
   function bind() {
     window.addEventListener('hashchange', router);
+
+    /* 回到顶部：顶栏滚出屏幕后出现 */
+    const toTop = $('#toTop');
+    if (toTop) {
+      const topH = () => {
+        const tb = $('.topbar');
+        return (tb ? tb.offsetHeight : 64) + 24;
+      };
+      const syncToTop = () => {
+        toTop.classList.toggle('is-on', window.scrollY > topH());
+      };
+      window.addEventListener('scroll', syncToTop, { passive: true });
+      window.addEventListener('resize', syncToTop);
+      toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+      setTimeout(syncToTop, 120);
+      state.syncToTop = syncToTop;
+    }
 
     $('#globalSearch').addEventListener('submit', (e) => {
       e.preventDefault();
