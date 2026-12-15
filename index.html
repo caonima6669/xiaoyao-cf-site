@@ -191,12 +191,28 @@
     18%{transform:translateX(-7px)}38%{transform:translateX(6px)}
     58%{transform:translateX(-4px)}78%{transform:translateX(3px)}
   }
+  /* 通过：面板亮一瞬，背景下沉 */
+  body.granted .card{
+    box-shadow:0 46px 100px rgba(0,0,0,.72),0 0 0 1px rgba(192,34,43,.6),0 0 90px rgba(192,34,43,.5),inset 0 1px 0 rgba(255,255,255,.1);
+    transition:box-shadow .4s ease;
+  }
+  body.granted .vignette{background:rgba(2,3,6,.82);transition:background .6s ease}
+  body.granted .card{transform:scale(1.015);transition:transform .6s cubic-bezier(.2,.7,.2,1),box-shadow .4s ease}
 
   .foot{
     position:fixed;z-index:6;left:clamp(18px,3vw,40px);right:clamp(18px,3vw,40px);bottom:18px;
-    display:flex;justify-content:space-between;font-size:9.5px;letter-spacing:.24em;
+    display:flex;justify-content:space-between;align-items:center;font-size:9.5px;letter-spacing:.24em;
     color:rgba(233,238,247,.3);pointer-events:none;
   }
+  .foot-right{display:flex;align-items:center;gap:14px}
+  .sfx{
+    pointer-events:auto;height:22px;padding:0 9px;cursor:pointer;
+    background:transparent;border:1px solid rgba(160,182,214,.22);border-radius:2px;
+    color:rgba(233,238,247,.42);font:500 8.5px/20px inherit;letter-spacing:.18em;
+    transition:color .2s,border-color .2s,background .2s;
+  }
+  .sfx:hover{color:#fff;border-color:rgba(192,34,43,.7);background:rgba(192,34,43,.12)}
+  .sfx[aria-pressed="true"]{color:rgba(192,34,43,.95);border-color:rgba(192,34,43,.45)}
 
   @media (max-width:560px){
     .brand svg{width:32px;height:32px}
@@ -281,7 +297,10 @@
 
 <footer class="foot">
   <span>© 2026 XIAOYAO ONLINE</span>
-  <span>v1.0.0</span>
+  <span class="foot-right">
+    <button class="sfx" id="sfx" type="button" aria-pressed="true" aria-label="音效开关">SFX ON</button>
+    <span>v1.0.0</span>
+  </span>
 </footer>
 
 <script>
@@ -309,17 +328,116 @@
   }
   tick(); setInterval(tick, 1000);
 
+  /* ---------- 音效：全部用 Web Audio 现场合成，无音频文件 ---------- */
+  var SFX_KEY = 'xy.gate.sfx';
+  var sfxOn = true;
+  try { sfxOn = localStorage.getItem(SFX_KEY) !== '0'; } catch (_) {}
+  var ac = null, master = null;
+
+  function audio() {
+    if (!sfxOn) return null;
+    if (!ac) {
+      var C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return null;
+      ac = new C();
+      master = ac.createGain();
+      master.gain.value = 0.5;
+      master.connect(ac.destination);
+    }
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+
+  /* 单音：频率、时长、音量、波形、起始偏移 */
+  function tone(freq, dur, vol, type, delay) {
+    var c = audio(); if (!c) return;
+    var t0 = c.currentTime + (delay || 0);
+    var osc = c.createOscillator();
+    var g = c.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(master);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+
+  /* 噪声：用于风的质感 */
+  function noise(dur, vol, freq) {
+    var c = audio(); if (!c) return;
+    var len = Math.floor(c.sampleRate * dur);
+    var buf = c.createBuffer(1, len, c.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = c.createBufferSource(); src.buffer = buf;
+    var bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq || 900; bp.Q.value = 1.2;
+    var g = c.createGain(); g.gain.value = vol;
+    src.connect(bp); bp.connect(g); g.connect(master);
+    src.start();
+  }
+
+  var sfx = {
+    /* 聚焦：一声极轻的玻璃质感提示 */
+    focus: function () { tone(1420, 0.045, 0.05, 'sine'); tone(2130, 0.035, 0.02, 'sine', 0.008); },
+    /* 输入：轻微木质点击 */
+    key: function () { tone(320, 0.03, 0.03, 'triangle'); },
+    /* 输错：低频闷响 + 短促气声 */
+    error: function () { tone(96, 0.34, 0.16, 'sine'); tone(62, 0.4, 0.1, 'sine', 0.02); noise(0.18, 0.05, 420); },
+    /* 通过：两级上扬和弦 + 金属泛音，约 1.1 秒 */
+    success: function () {
+      tone(523.25, 0.5, 0.1, 'sine', 0);
+      tone(783.99, 0.5, 0.075, 'sine', 0.1);
+      tone(1046.5, 0.9, 0.06, 'sine', 0.2);
+      tone(1567.98, 0.7, 0.03, 'sine', 0.28);
+      noise(0.5, 0.025, 2600);
+    }
+  };
+
+  var sfxBtn = $('#sfx');
+  function paintSfx() {
+    if (!sfxBtn) return;
+    sfxBtn.setAttribute('aria-pressed', String(sfxOn));
+    sfxBtn.textContent = sfxOn ? 'SFX ON' : 'SFX OFF';
+  }
+  paintSfx();
+  if (sfxBtn) {
+    sfxBtn.addEventListener('click', function () {
+      sfxOn = !sfxOn;
+      try { localStorage.setItem(SFX_KEY, sfxOn ? '1' : '0'); } catch (_) {}
+      paintSfx();
+      if (sfxOn) sfx.focus();
+    });
+  }
+
   var pass = $('#pass'), err = $('#err'), btn = $('#enterBtn');
+
+  /* 首次任意交互时解锁音频（浏览器自动播放策略） */
+  function unlock() {
+    audio();
+    window.removeEventListener('pointerdown', unlock);
+    window.removeEventListener('keydown', unlock);
+  }
+  window.addEventListener('pointerdown', unlock, { once: true });
+  window.addEventListener('keydown', unlock, { once: true });
+
+  pass.addEventListener('focus', function () { if (document.hasFocus()) sfx.focus(); });
+  pass.addEventListener('keydown', function (ev) {
+    if (ev.key.length === 1 || ev.key === 'Backspace') sfx.key();
+    if (ev.key === 'Enter') sfx.key();
+  });
 
   $('#eye').addEventListener('click', function () {
     var on = pass.type === 'password';
     pass.type = on ? 'text' : 'password';
     this.textContent = on ? 'HIDE' : 'SHOW';
+    sfx.key();
     pass.focus();
   });
 
   function fail(msg) {
     err.textContent = msg;
+    sfx.error();
     var card = $('#card');
     card.classList.remove('shake');
     void card.offsetWidth;
@@ -342,7 +460,13 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok && d.ok, d: d }; });
     }).then(function (res) {
-      if (res.ok) { btn.textContent = '进 入 中'; location.replace('/app.html'); return; }
+      if (res.ok) {
+        btn.textContent = '进 入 中';
+        sfx.success();
+        document.body.classList.add('granted');
+        setTimeout(function () { location.replace('/app.html'); }, 950);
+        return;
+      }
       throw new Error('bad');
     }).catch(function (e) {
       btn.disabled = false;
@@ -352,6 +476,7 @@
   });
 
   requestAnimationFrame(function () { document.body.classList.add('ready'); });
+  window.SFX = sfx;
 })();
 </script>
 </body>
