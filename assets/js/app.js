@@ -172,9 +172,22 @@
   async function renderHome(t) {
     clearHero();
     view.innerHTML = homeSkeleton();
+    const ORDER = ['movie', 'tv', 'anime', 'variety', 'short'];
     try {
-      const ORDER = ['movie', 'tv', 'anime', 'variety', 'short'];
-      const sections = await Promise.all(ORDER.map((k) => fetchSection(CAT_MAP[k])));
+      // 优先用 data/home-<源>.json + counts.json 渲染首页，不依赖上游实时接口
+      let sections = null;
+      try {
+        const [local, counts] = await Promise.all([Api.localHome(state.source), Api.localCounts()]);
+        const sc = (counts && counts[state.source]) || {};
+        sections = ORDER.map((k) => {
+          const cat = CAT_MAP[k];
+          const list = (local.cats[k] || []).filter((x) => x.pic).slice(0, 12);
+          return { cat, list, total: Number(sc[k]) || 0, local: true };
+        });
+        if (!sections.some((sec) => sec.list.length)) sections = null;
+      } catch (_) { sections = null; }
+      // 静态数据缺失/为空时回退到原来的上游实时接口
+      if (!sections) sections = await Promise.all(ORDER.map((k) => fetchSection(CAT_MAP[k])));
       if (t !== state.token) return;
       state.home = { items: sections.flatMap((x) => x.list) };
       renderHomeView(sections);
@@ -249,7 +262,7 @@
       const st = Api.status[s.id] || {};
       let label = '待连接';
       let cls = 'idle';
-      if (st.state === 'ok') { label = st.slow ? Math.round(st.ms / 1000) + 's' : Math.round(st.ms) + 'ms'; cls = st.slow ? 'slow' : 'ok'; }
+      if (st.state === 'ok') { label = st.local ? '本地' : (st.slow ? Math.round(st.ms / 1000) + 's' : Math.round(st.ms) + 'ms'); cls = st.slow && !st.local ? 'slow' : 'ok'; }
       else if (st.state === 'error') { label = st.error === 'timeout' ? '超时' : '离线'; cls = 'err'; }
       return `<div class="status-row"><i class="dot ${cls}" style="--c:${s.color}"></i><span>${esc(s.name)}</span><b>${esc(label)}</b></div>`;
     }).join('');
@@ -347,17 +360,39 @@
     b.loading = true;
     try {
       let data;
-      if (cat.key !== 'all' && !tids.length) data = { items: [], page: 1, pagecount: 1, total: 0 };
-      else data = tids.length > 1
-        ? await Api.byTypes(state.source, tids, 1, opts)
-        : await Api.byType(state.source, tids[0] || 0, 1, opts);
+      if (cat.key !== 'all' && !tids.length) {
+        data = { items: [], page: 1, pagecount: 1, total: 0 };
+      } else {
+        // 无筛选、按最新排序时，首屏优先读 data/topcat/<源>/<分类>.json（最新 120 条 + 真实总数）
+        let localOk = false;
+        if (!b.year && !b.area && b.order !== 'hits') {
+          try {
+            const loc = await Api.localTopcat(state.source, cat.key, b.sub);
+            data = {
+              items: loc.items,
+              page: 1,
+              total: loc.total,
+              pagecount: Math.max(1, Math.ceil((loc.total || loc.items.length) / 20)),
+              local: true,
+            };
+            localOk = true;
+          } catch (_) { localOk = false; }
+        }
+        if (!localOk) {
+          data = tids.length > 1
+            ? await Api.byTypes(state.source, tids, 1, opts)
+            : await Api.byType(state.source, tids[0] || 0, 1, opts);
+        }
+      }
       if (t !== state.token) return;
       b.page = 1;
       b.pagecount = data.pagecount || 1;
       b.total = data.total || data.items.length;
       b.items = data.items || [];
+      b.staticFirst = !!data.local;
       remember(b.items);
       renderBrowseView(cat, b);
+      paintStatus();
     } catch (e) {
       if (t !== state.token) return;
       view.innerHTML = errorView('片库加载失败', '当前线路没有响应。切换线路或稍后重试。', 'browse');
@@ -452,15 +487,40 @@
     const btn = $('[data-loadmore="browse"]');
     if (btn) { btn.disabled = true; btn.innerHTML = '正在加载…'; }
     try {
-      const next = b.page + 1;
-      const data = tids.length > 1
-        ? await Api.byTypes(state.source, tids, next, opts)
-        : await Api.byType(state.source, tids[0] || 0, next, opts);
-      if (t !== state.token) return;
-      b.page = next;
-      b.pagecount = data.pagecount || b.pagecount;
-      const exist = new Set(b.items.map((x) => x.key));
-      const add = (data.items || []).filter((x) => !exist.has(x.key));
+      const fetchPage = (pg) => (tids.length > 1
+        ? Api.byTypes(state.source, tids, pg, opts)
+        : Api.byType(state.source, tids[0] || 0, pg, opts));
+      let add = [];
+      if (b.staticFirst) {
+        // 首屏是静态 topcat 的最新 120 条（上游 20 条/页 ≈ 前 6 页），
+        // 续页直接从第 7 页起取，并跳过与已有条目重复的页。
+        let page = Math.max(2, Math.floor((b.items.length || 0) / 20) + 1);
+        let last = null;
+        for (let i = 0; i < 6; i++) {
+          const d = await fetchPage(page);
+          if (t !== state.token) return;
+          last = d;
+          const exist = new Set(b.items.map((x) => x.key));
+          add = (d.items || []).filter((x) => !exist.has(x.key));
+          b.page = page;
+          b.pagecount = d.pagecount || b.pagecount;
+          if (add.length || page >= b.pagecount) break;
+          const per = (page < (d.pagecount || 1) && d.items && d.items.length)
+            ? d.items.length
+            : Math.max(1, Math.round((d.total || 0) / Math.max(1, d.pagecount || 1)));
+          page = Math.max(page + 1, Math.floor((b.items.length || 0) / Math.max(1, per)) + 1);
+        }
+        if (!last) return;
+        b.staticFirst = false;
+      } else {
+        const next = b.page + 1;
+        const data = await fetchPage(next);
+        if (t !== state.token) return;
+        b.page = next;
+        b.pagecount = data.pagecount || b.pagecount;
+        const exist = new Set(b.items.map((x) => x.key));
+        add = (data.items || []).filter((x) => !exist.has(x.key));
+      }
       b.items = b.items.concat(add);
       remember(add);
       const grid = $('#browseGrid');
@@ -473,6 +533,7 @@
           btn.innerHTML = '继续下滑 · 自动加载 <span>↓</span>';
         }
       }
+      paintStatus();
     } catch (e) {
       if (btn) { btn.disabled = false; btn.innerHTML = '加载失败，点一下重试'; }
     } finally {
@@ -833,7 +894,7 @@
     return SOURCES.map((s) => {
       const st = Api.status[s.id] || {};
       let label = '待连接', cls = 'idle';
-      if (st.state === 'ok') { label = st.slow ? Math.round(st.ms / 1000) + 's' : Math.round(st.ms) + 'ms'; cls = st.slow ? 'slow' : 'ok'; }
+      if (st.state === 'ok') { label = st.local ? '本地' : (st.slow ? Math.round(st.ms / 1000) + 's' : Math.round(st.ms) + 'ms'); cls = st.slow && !st.local ? 'slow' : 'ok'; }
       else if (st.state === 'error') { label = '超时'; cls = 'err'; }
       return `<button class="src-option${s.id === state.source ? ' is-on' : ''}" type="button" role="menuitem" data-source="${s.id}">
         <i class="dot ${cls}" style="--c:${s.color}"></i>

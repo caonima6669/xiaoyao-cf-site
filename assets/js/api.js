@@ -292,6 +292,89 @@
     } catch (_) {}
   }
 
+  /* ---------------- 静态数据层 ----------------
+     优先读仓库 data/ 下的本地构建产物（同源、走 CDN 缓存），
+     缺失或解析失败时由调用方回退到上游实时接口。 */
+  const localPromises = new Map();
+
+  function localJson(path, timeout) {
+    if (localPromises.has(path)) return localPromises.get(path);
+    const p = (async () => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeout || 8000);
+      try {
+        const r = await fetch(path, {
+          credentials: 'same-origin',
+          headers: { accept: 'application/json' },
+          signal: ctrl.signal,
+        });
+        if (r.status === 401) {
+          location.replace('/?access=1');
+          throw new Error('登录已过期');
+        }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const ct = (r.headers.get('content-type') || '').toLowerCase();
+        if (ct && ct.indexOf('json') < 0) throw new Error('非 JSON 响应');
+        return await r.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    })();
+    localPromises.set(path, p);
+    p.catch(() => { if (localPromises.get(path) === p) localPromises.delete(path); });
+    return p;
+  }
+
+  function mapStatic(source, rawItems) {
+    return (rawItems || []).map((v) => fromJson(source, v)).filter(Boolean);
+  }
+
+  /* 首页静态数据：data/home-<源>.json，各主分类最新 18 条 */
+  async function localHome(sourceId) {
+    const source = SOURCE_MAP[sourceId];
+    if (!source) throw new Error('未知线路');
+    const started = Date.now();
+    const doc = await localJson('data/home-' + sourceId + '.json');
+    if (!doc || !doc.cats) throw new Error('首页静态数据缺失');
+    const cats = {};
+    let count = 0;
+    Object.keys(doc.cats).forEach((k) => {
+      const list = mapStatic(source, doc.cats[k]);
+      cats[k] = list;
+      count += list.length;
+    });
+    if (!count) throw new Error('首页静态数据为空');
+    status[sourceId] = { state: 'ok', ms: Date.now() - started, at: Date.now(), count, local: true, slow: false };
+    return { updated: doc.updated || '', cats };
+  }
+
+  /* 分类首屏静态数据：data/topcat/<源>/<主分类>[-<子分类>].json，最新 120 条 + 真实总数 */
+  async function localTopcat(sourceId, catKey, subKey) {
+    const source = SOURCE_MAP[sourceId];
+    if (!source) throw new Error('未知线路');
+    const started = Date.now();
+    const name = String(catKey || 'all') + (subKey ? '-' + subKey : '');
+    const doc = await localJson('data/topcat/' + sourceId + '/' + name + '.json');
+    if (!doc || !Array.isArray(doc.items)) throw new Error('分类静态数据缺失');
+    const items = mapStatic(source, doc.items);
+    const total = Number(doc.total);
+    status[sourceId] = { state: 'ok', ms: Date.now() - started, at: Date.now(), count: items.length, local: true, slow: false };
+    return {
+      items,
+      total: Number.isFinite(total) && total >= items.length ? total : items.length,
+      updated: doc.updated || '',
+    };
+  }
+
+  /* 各源/各分类真实总数（data/topcat/counts.json），首页“共 N 部”用，全站只取一次 */
+  let countsPromise = null;
+  function localCounts() {
+    if (!countsPromise) {
+      countsPromise = localJson('data/topcat/counts.json').catch(() => null);
+    }
+    return countsPromise;
+  }
+
   async function getText(url, timeout) {
     const key = checksum(url);
     const cached = cacheGet(key);
@@ -497,6 +580,7 @@
   window.MJ.Api = {
     proxyUrl, imgUrl, imgProxy, cleanText, titleKey, parseGroups,
     feed, byType, byTypes, classTree, search, detail, searchAll, mergeItems,
+    localHome, localTopcat, localCounts,
     sortNewest,
     getCached: (source, id) => itemCache.get(source + ':' + id) || null,
     allCached: () => [...itemCache.values()],
