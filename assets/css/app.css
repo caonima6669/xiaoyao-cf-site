@@ -173,12 +173,18 @@ body:has(.filter-bar) .subbar-links{display:none}
 
 /* ================= mobile tabs ================= */
 .mobile-tabs{
-  display:none;position:fixed;left:0;right:0;bottom:0;z-index:80;height:60px;padding-bottom:env(safe-area-inset-bottom);
-  background:rgba(10,10,12,.95);backdrop-filter:blur(22px);border-top:1px solid var(--line);
+  display:none;position:fixed;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:95;
+  height:58px;padding:4px 6px;align-items:center;border-radius:20px;
+  background:rgba(24,22,19,.94);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  border:1px solid rgba(243,236,224,.12);box-shadow:0 12px 30px rgba(24,22,19,.24);
 }
-.mobile-tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--dim);font-size:10px}
+.mobile-tabs a,.mobile-tabs button{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  height:100%;border-radius:15px;color:rgba(243,236,224,.62);font-size:10px;line-height:1.2;transition:.18s;
+}
 .mobile-tabs svg{width:20px;height:20px}
-.mobile-tabs a.is-on{color:var(--accent)}
+.mobile-tabs a.is-on{color:var(--gold,#e2bd80);background:rgba(255,255,255,.09)}
+.mobile-tabs button:active{color:var(--gold,#e2bd80);background:rgba(255,255,255,.09)}
 
 /* ================= popmenus ================= */
 .popmenu{
@@ -1031,4 +1037,11 @@ body.is-live-playing{overflow:hidden}
   .lp-mode{padding:0 9px;font-size:11px}
   .lp-foot{padding:8px 12px;font-size:10px}
   .lp-foot span:last-child{display:none}
+}
+
+/* 手机端底部圆角导航与悬浮回到顶部按钮修正 */
+@media (max-width:900px){
+  .to-top{display:none!important}
+  #view{padding-bottom:96px!important}
+  body .toast-root{bottom:calc(82px + env(safe-area-inset-bottom))!important}
 }

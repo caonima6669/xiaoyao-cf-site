@@ -1464,7 +1464,7 @@
       else on = a.dataset.nav === seg && seg !== 'browse';
       a.classList.toggle('is-on', on);
     });
-    $$('.mobile-tabs a').forEach((a) => {
+    $$('.mobile-tabs [data-mnav]').forEach((a) => {
       const k = a.dataset.mnav;
       let on = false;
       if (k === 'home') on = seg === 'home';
@@ -1536,7 +1536,10 @@
       }
     });
 
-    /* 回到顶部：顶栏滚出屏幕后出现 */
+    const mobileTop = $('.mobile-tabs [data-mnav="top"]');
+    if (mobileTop) mobileTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+    /* 回到顶部：顶栏滚出屏幕后出现（移动端已改为底部导航「向上」，不再显示悬浮按钮） */
     const toTop = $('#toTop');
     if (toTop) {
       const topH = () => {
@@ -1544,7 +1547,8 @@
         return (tb ? tb.offsetHeight : 64) + 24;
       };
       const syncToTop = () => {
-        toTop.classList.toggle('is-on', window.scrollY > topH());
+        const mobile = window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
+        toTop.classList.toggle('is-on', !mobile && window.scrollY > topH());
       };
       window.addEventListener('scroll', syncToTop, { passive: true });
       window.addEventListener('resize', syncToTop);
