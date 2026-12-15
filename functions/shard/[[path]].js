@@ -4,7 +4,7 @@
 //   /shard/lz/001.json -> https://xiaoyao-lz.pages.dev/data/lz/001.json
 // Cached at the edge for a week; shard files only change when we redeploy
 // that line's shard project.
-const SOURCES = new Set(['lz', 'ff', 'yy', 'hy', 'ry', 'bd', 'hh', 'sub']);
+const SOURCES = new Set(['lz', 'ff', 'yy', 'hy', 'ry', 'bd', 'hh', 'sub', 'jy']);
 
 export async function onRequest(context) {
   const { request, params } = context;

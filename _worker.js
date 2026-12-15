@@ -13,6 +13,7 @@ const API_HOSTS = new Set([
   'api.apibdzy.com',
   'hhzyapi.com',
   'subocj.com',
+  'jyzyapi.com',
 ]);
 
 const MEDIA_RE = /\.(m3u8|ts|m4s|mp4|m4v|key|aac|vtt|srt|jpg|jpeg|png|webp|gif|avif|svg|ico|woff2?|ttf)(\?|$)/i;

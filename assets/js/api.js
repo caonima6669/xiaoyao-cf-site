@@ -297,7 +297,7 @@
         clearTimeout(timer);
         inflight.delete(key);
         const ms = Date.now() - started;
-        const srcId = url.indexOf('lzzyapi') > -1 ? 'lz' : url.indexOf('ffzyapi') > -1 ? 'ff' : 'yy';
+        const srcId = url.indexOf('lzzyapi') > -1 ? 'lz' : url.indexOf('ffzyapi') > -1 ? 'ff' : url.indexOf('jyzyapi') > -1 ? 'jy' : 'yy';
         status[srcId] = {
           state: 'ok', ms,
           at: Date.now(),
@@ -434,7 +434,7 @@
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(item);
     });
-    const priority = { lz: 5, ff: 4, hy: 3, ry: 3, bd: 2, hh: 2, yy: 1, sub: 1 };
+    const priority = { lz: 5, ff: 4, hy: 3, ry: 3, bd: 2, hh: 2, jy: 2, yy: 1, sub: 1 };
     const out = [];
     map.forEach((group) => {
       group.sort((a, b) => (priority[b.source] || 0) - (priority[a.source] || 0));

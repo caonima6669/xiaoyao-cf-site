@@ -16,8 +16,21 @@ from collections import OrderedDict
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 OUT = os.path.join(DATA, "topcat")
+# Dedicated shard repo (large bodies live here, not in the main repo).
+SHARD = os.environ.get("SHARD_DIR") or os.path.join(ROOT, "..", "mujian-shard-04")
 LIMIT = 120
-SOURCES = ("lz", "ff", "yy", "hy", "ry", "bd", "hh", "sub")
+SOURCES = ("lz", "ff", "yy", "hy", "ry", "bd", "hh", "sub", "jy")
+
+
+def shard_path(file, source):
+    """Locate a shard body: main repo data/pages/ by default; the jy shard repo
+    holds the jy bodies, which are not checked into the main repo."""
+    local = os.path.join(DATA, "pages", file)
+    if os.path.exists(local):
+        return local
+    if source == "jy":
+        return os.path.join(SHARD, "data", file)
+    return local
 
 
 def categories():
@@ -42,30 +55,43 @@ def iter_items(source):
         index = json.load(f)
     meta = (index.get("sources") or {}).get(source) or {}
     for page in meta.get("pages", []):
-        with open(os.path.join(DATA, "pages", page["file"]), encoding="utf-8") as f:
+        with open(shard_path(page["file"], source), encoding="utf-8") as f:
             doc = json.load(f)
         for item in doc.get("items", []):
             yield item
 
 
+def _counts_from_top(source, cats):
+    """Aggregate counts from top-<source>.json (tid -> n), used when the full
+    shard bodies are not checked out locally (they live in the shard repo)."""
+    with open(os.path.join(DATA, f"top-{source}.json"), encoding="utf-8") as f:
+        tc = json.load(f).get("counts") or {}
+    counts = {}
+    for cat in cats:
+        key = cat.get("key")
+        ids = source_ids(cat, source)
+        counts[key] = sum(int(tc.get(str(tid), 0)) for tid in ids) if key != "all" else sum(int(v) for v in tc.values())
+        for sub in cat.get("subs") or []:
+            sids = source_ids(sub, source)
+            if sids:
+                counts[f"{key}-{sub.get('key')}"] = sum(int(tc.get(str(tid), 0)) for tid in sids)
+    return counts
+
+
 def build_counts(cats):
-    """Count every title once per category/sub-category from the real shards."""
+    """Count every title once per category/sub-category/sub-category from the real shards."""
     result = {}
     for source in SOURCES:
-        if source == "hy":
-            with open(os.path.join(DATA, "top-hy.json"), encoding="utf-8") as f:
-                tc = json.load(f).get("counts") or {}
-            counts = {}
-            for cat in cats:
-                key = cat.get("key")
-                ids = source_ids(cat, source)
-                counts[key] = sum(int(tc.get(str(tid), 0)) for tid in ids) if key != "all" else sum(int(v) for v in tc.values())
-                for sub in cat.get("subs") or []:
-                    sids = source_ids(sub, source)
-                    if sids:
-                        counts[f"{key}-{sub.get('key')}"] = sum(int(tc.get(str(tid), 0)) for tid in sids)
-            result[source] = counts
-            print(f"hy: counted " + ", ".join(f"{k}={v}" for k, v in counts.items()
+        # If the full shard bodies are not checked out locally (they live in a
+        # dedicated shard repo / Pages project), aggregate counts from the top
+        # file instead of scanning the shards.
+        local_pages = [p["file"] for p in
+                       ((json.load(open(os.path.join(DATA, "pages", "index.json")))
+                         .get("sources") or {}).get(source) or {}).get("pages", [])]
+        bodies_local = all(os.path.exists(os.path.join(DATA, "pages", f)) for f in local_pages)
+        if source == "jy" or not bodies_local:
+            result[source] = _counts_from_top(source, cats)
+            print(f"{source}: counted " + ", ".join(f"{k}={v}" for k, v in result[source].items()
                                                 if k in ("all", "movie", "tv", "variety", "anime")))
             continue
         cat_sets = []

@@ -48,9 +48,12 @@ HH = "https://tv8.us.ci/hh"
 # SUBO is reachable directly, but keep the same proxy pattern for the
 # scheduled job so a runner-side block never stops the incremental update.
 SUB = "https://tv8.us.ci/sub"
+# JINYING: direct upstream; the scheduled job still goes through our own /api/proxy
+# pattern (same as hh/sub) so a runner-side block never silently stops updates.
+JY = "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/xml/"
 
-BLOCK_WORDS = re.compile(r"福利|倫理|伦理|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級", re.I)
-BLOCK_IDS = {"lz": {34}, "ff": {34, 35}, "yy": {19, 61, 118}, "hy": {8, 49}, "ry": {35}, "bd": {55}, "hh": {8}, "sub": {22, 44}}
+BLOCK_WORDS = re.compile(r"福利|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級", re.I)
+BLOCK_IDS = {"lz": {34}, "ff": {34, 35}, "yy": {19, 61, 118}, "hy": {8, 49}, "ry": {35}, "bd": {55}, "hh": {8}, "sub": {22, 44}, "jy": {31, 47}}
 HY_TYPE_CAT = {
     3: "tv", 4: "tv", 5: "tv", 6: "tv", 7: "tv", 20: "tv", 28: "tv",
     9: "movie", 10: "movie", 11: "movie", 12: "movie", 13: "movie",
@@ -89,6 +92,17 @@ RY_TYPE_CAT = {
     29: "anime", 30: "anime", 31: "anime", 32: "anime", 33: "anime",
     37: "sports", 38: "sports", 39: "sports",
     46: "short",
+}
+JY_TYPE_CAT = {
+    2: "movie", 8: "movie", 9: "movie", 10: "movie", 11: "movie", 12: "movie", 13: "movie",
+    14: "movie", 15: "movie",
+    3: "tv", 4: "tv", 5: "tv", 6: "tv", 7: "tv", 20: "tv", 28: "tv",
+    36: "variety", 37: "variety", 38: "variety", 39: "variety",
+    23: "anime", 24: "anime", 25: "anime", 26: "anime", 48: "anime",
+    40: "short", 41: "short", 42: "short", 43: "short", 44: "short",
+    45: "short", 46: "short",
+    29: "sports", 32: "sports", 33: "sports", 34: "sports", 35: "sports",
+    16: "doc",
 }
 CATS = ("movie", "tv", "variety", "anime", "short")
 
@@ -156,8 +170,8 @@ SUB_TYPE_CAT = {
 
 def category(item):
     src = item.get("source")
-    if src in ("hy", "ry", "bd", "hh", "sub"):
-        table = {"hy": HY_TYPE_CAT, "ry": RY_TYPE_CAT, "bd": BD_TYPE_CAT, "hh": HH_TYPE_CAT, "sub": SUB_TYPE_CAT}[src]
+    if src in ("hy", "ry", "bd", "hh", "sub", "jy"):
+        table = {"hy": HY_TYPE_CAT, "ry": RY_TYPE_CAT, "bd": BD_TYPE_CAT, "hh": HH_TYPE_CAT, "sub": SUB_TYPE_CAT, "jy": JY_TYPE_CAT}[src]
         try:
             return table.get(int(item.get("type_id") or 0), "")
         except (TypeError, ValueError):
@@ -360,10 +374,10 @@ def update_home(source, fresh):
 
 def main():
     overall = False
-    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml"}.items():
+    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml"}.items():
         try:
             fresh, total = (fetch_json_today({"lz": LZ, "ff": FF}[source], source)
-                        if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB}[source], source))
+                        if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB, "jy": JY}[source], source))
             if not fresh:
                 print(f"{source}: no updates today ({TODAY}), nothing to do", file=sys.stderr)
                 continue
