@@ -18,7 +18,7 @@
 | 线上主域名 | `https://tv8.us.ci` |
 | CF Pages 项目名 | `xiaoyao` |
 | GitHub 主仓 | `git@github.com:caonima6669/xiaoyao-cf-site.git` |
-| 本地开发分支 | `cf-pages`；推送远端 `main`：`git push origin cf-pages:main` |
+| 本地开发分支 | `main`，跟踪 `origin/main`：`git push origin main` |
 | 当前版本号 | `20261215a`（见 `version.txt`，与 `app.html` 静态资源 `?v=` 同步） |
 | 已有线路 | `lz` 量子、`ff` 非凡、`yy` 极速、`hy` 虎牙、`ry` 如意、`bd` 豆瓣、`hh` 花花、`sub` 速播、`jy` 金鹰 |
 | 访问门禁口令 | 服务端 Worker 会话，`env.SITE_PASSCODE` 默认 `123456`；本地兜底同口令（见 3.6） |
@@ -300,7 +300,7 @@ PY
 ```bash
 git add -A
 git commit -m "新增 xx 线路：全量分片、分类首屏、代理白名单与增量更新"
-git push origin cf-pages:main
+git push origin main
 ```
 - 等 CF 构建完成后按第 8 节核验。
 
@@ -487,5 +487,5 @@ node -e "const fs=require('fs'),vm=require('vm');const c={window:{},console};vm.
 curl -s -c /tmp/cj.txt -X POST "https://tv8.us.ci/api/login" -H "content-type: application/json" -d '{"password":"123456"}'
 
 # 推送发布
-git add -A && git commit -m "..." && git push origin cf-pages:main
+git add -A && git commit -m "..." && git push origin main
 ```
