@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, Store, Api } = MJ;
+  const { SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, LIVE_SOURCES, Store, Api } = MJ;
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
   const view = $('#view');
@@ -25,6 +25,8 @@
     browse: null,
     search: null,
     detail: null,
+    live: null,
+    livePlayer: null,
     sourceMenuOpen: false,
     accountOpen: false,
   };
@@ -918,6 +920,419 @@
     p.close();
   }
 
+  /* ---------------- live tv ---------------- */
+  const liveCache = new Map();
+  const LIVE_GROUP_ORDER = ['央视频道', '央视高清', '央视备用', '卫视频道', '卫视高清', '卫视备用', '地方频道', '数字频道', '电影频道', '儿童频道'];
+
+  function guessLiveGroup(name) {
+    const s = String(name || '');
+    if (/CCTV|CGTN|CETV|央视/i.test(s)) return '央视频道';
+    if (/卫视|TVB|凤凰|翡翠|明珠|本港|澳视/i.test(s)) return '卫视频道';
+    if (/广播|radio|FM\b/i.test(s)) return '电台广播';
+    return '其他频道';
+  }
+
+  function parseLiveAttrs(line) {
+    const attrs = {};
+    const re = /([a-zA-Z0-9_-]+)="([^"]*)"/g;
+    let m;
+    while ((m = re.exec(line))) attrs[m[1]] = m[2];
+    return attrs;
+  }
+
+  function parseLiveTitle(line) {
+    let quote = '';
+    let cut = -1;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quote) { if (ch === quote) quote = ''; continue; }
+      if (ch === '"' || ch === "'") { quote = ch; continue; }
+      if (ch === ',') { cut = i; break; }
+    }
+    return cut > -1 ? line.slice(cut + 1).trim() : '';
+  }
+
+  function sortLiveGroups(entries) {
+    return entries.sort((a, b) => {
+      const ai = LIVE_GROUP_ORDER.indexOf(a.name);
+      const bi = LIVE_GROUP_ORDER.indexOf(b.name);
+      if (ai > -1 || bi > -1) return (ai > -1 ? ai : 999) - (bi > -1 ? bi : 999);
+      return b.count - a.count;
+    });
+  }
+
+  function cleanLiveGroup(g) {
+    return String(g || '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
+
+  function parseLiveM3u(text) {
+    const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+    const items = [];
+    const itemMap = new Map();
+    let cur = null;
+    lines.forEach((raw) => {
+      const line = raw.trim();
+      if (!line) return;
+      if (line.startsWith('#EXTINF')) {
+        const attrs = parseLiveAttrs(line);
+        const title = parseLiveTitle(line) || attrs['tvg-name'] || '未命名频道';
+        cur = {
+          name: title.replace(/\s+/g, ' ').trim().slice(0, 80),
+          group: cleanLiveGroup(attrs['group-title']),
+          logo: attrs['tvg-logo'] || '',
+        };
+        return;
+      }
+      if (line.startsWith('#')) return;
+      if (!cur) return;
+      if (/^https?:\/\//i.test(line)) {
+        const group = cur.group || guessLiveGroup(cur.name);
+        // 某些优选源会把「更新时间」伪造成一个频道条目，跳过它
+        if (group !== '更新时间' && !/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(cur.name)) {
+          const key = group + '|' + cur.name;
+          let item = itemMap.get(key);
+          if (!item) {
+            item = {
+              name: cur.name,
+              group,
+              logo: /^https?:\/\//i.test(cur.logo) ? cur.logo : '',
+              urls: [],
+            };
+            itemMap.set(key, item);
+            items.push(item);
+          }
+          if (!item.urls.includes(line)) item.urls.push(line);
+          if (!item.logo && /^https?:\/\//i.test(cur.logo)) item.logo = cur.logo;
+        }
+      }
+      cur = null;
+    });
+    const counts = new Map();
+    items.forEach((x) => counts.set(x.group, (counts.get(x.group) || 0) + 1));
+    const groups = sortLiveGroups([...counts.entries()].map(([name, count]) => ({ name, count })));
+    return { items, groups };
+  }
+
+  async function fetchLiveText(src, force) {
+    let firstErr = null;
+    try {
+      const proxy = Api.proxyUrl(src.url) + (force ? '&_=' + Date.now() : '');
+      const r = await fetch(proxy, { credentials: 'same-origin', headers: { accept: '*/*' } });
+      if (r.status === 401) { location.replace('/?access=1'); throw new Error('登录已过期'); }
+      if (r.ok) return await r.text();
+      firstErr = new Error('HTTP ' + r.status);
+    } catch (e) { firstErr = e; }
+    try {
+      const r = await fetch(src.url + (force ? '?_=' + Date.now() : ''), { headers: { accept: '*/*' } });
+      if (r.ok) return await r.text();
+      throw new Error('HTTP ' + r.status);
+    } catch (e) { throw firstErr || e; }
+  }
+
+  function liveProxyUrl(url) {
+    const binary = /\.(ts|m4s|mp4|m4v|aac|vtt|srt|jpg|jpeg|png|webp|gif|avif|svg|ico)(\?|$)/i.test(url);
+    return binary ? Api.proxyUrl(url) : '/api/proxy?live=1&u=' + encodeURIComponent(url);
+  }
+
+  function liveSourceGridHtml(activeId) {
+    return LIVE_SOURCES.map((s) => {
+      const c = liveCache.get(s.id);
+      return `<button class="live-src${s.id === activeId ? ' is-on' : ''}" type="button" data-live-source="${s.id}" style="--c:${s.color}">
+        <i class="live-src-dot"></i>
+        <span class="live-src-main"><b>${esc(s.name)}</b><small>${esc(s.note)}</small></span>
+        <em>${c ? num(c.items.length) + ' 频道' : esc(s.en)}</em>
+      </button>`;
+    }).join('');
+  }
+
+  function liveGridSkeleton() {
+    return `<div class="live-grid">${Array.from({ length: 12 }).map(() => `<div class="live-sk"><i></i><span><b></b><em></em></span></div>`).join('')}</div>`;
+  }
+
+  function livePageHtml(src) {
+    return `<section class="live-page">
+      <div class="page-head">
+        <div class="page-kicker"><span>LIVE TV / 直播</span><span>GITHUB M3U SOURCES</span></div>
+        <div class="page-title-row"><h1>电视<em>直播</em></h1><p id="liveMeta">正在读取直播源…</p></div>
+      </div>
+      <div class="live-src-grid" id="liveSrcGrid">${liveSourceGridHtml(src.id)}</div>
+      <div class="live-tools">
+        <label class="live-search"><svg><use href="#i-search"/></svg><input id="liveSearchInput" type="search" placeholder="搜索频道 / 分类" autocomplete="off" spellcheck="false" aria-label="搜索频道"></label>
+        <button class="live-refresh" type="button" data-live-refresh><svg><use href="#i-refresh"/></svg><span>刷新源</span></button>
+      </div>
+      <div class="live-groups" id="liveGroupBar"></div>
+      <div class="live-grid-wrap" id="liveGridWrap">${liveGridSkeleton()}</div>
+    </section>`;
+  }
+
+  function renderLive(t, srcParam) {
+    const wanted = srcParam || Store.read(MJ.KEYS.liveSource, '');
+    const src = LIVE_SOURCES.find((x) => x.id === wanted) || LIVE_SOURCES[0];
+    state.live = { sourceId: src.id, data: null, group: 'all', query: '', limit: 120, loading: true, error: '', viewList: [] };
+    Store.write(MJ.KEYS.liveSource, src.id);
+    view.innerHTML = livePageHtml(src);
+    loadLiveSource(t, src.id, false);
+  }
+
+  async function loadLiveSource(t, sourceId, force) {
+    const src = LIVE_SOURCES.find((x) => x.id === sourceId) || LIVE_SOURCES[0];
+    if (!state.live || state.live.sourceId !== src.id) return;
+    state.live.loading = true;
+    state.live.error = '';
+    if (force) {
+      liveCache.delete(src.id);
+      const wrap = $('#liveGridWrap');
+      if (wrap) wrap.innerHTML = liveGridSkeleton();
+      const meta = $('#liveMeta');
+      if (meta) meta.textContent = '正在刷新直播源…';
+    }
+    try {
+      let data = liveCache.get(src.id);
+      if (!data) {
+        const text = await fetchLiveText(src, force);
+        data = parseLiveM3u(text);
+        if (!data.items.length) throw new Error('直播源里没有可用频道');
+        data.loadedAt = Date.now();
+        liveCache.set(src.id, data);
+      }
+      if (t !== state.token || !state.live || state.live.sourceId !== src.id) return;
+      state.live.data = data;
+      state.live.loading = false;
+      state.live.group = 'all';
+      state.live.limit = 120;
+      renderLiveBody();
+    } catch (e) {
+      if (t !== state.token || !state.live || state.live.sourceId !== src.id) return;
+      state.live.loading = false;
+      state.live.error = String(e && e.message || e);
+      const meta = $('#liveMeta');
+      if (meta) meta.textContent = '直播源读取失败';
+      const wrap = $('#liveGridWrap');
+      if (wrap) wrap.innerHTML = `<div class="live-error"><span>SOURCE OFFLINE</span><h2>直播源暂时读取失败</h2><p>${esc(state.live.error)} · 可重新加载或切换上方其它直播源。</p><button class="btn btn-primary" type="button" data-live-retry>重新加载</button></div>`;
+    }
+  }
+
+  function liveCardHtml(ch, i) {
+    const logo = ch.logo ? Api.imgUrl(ch.logo) : '';
+    const n = ch.urls ? ch.urls.length : 0;
+    return `<button class="live-card" type="button" data-live-channel="${i}">
+      <span class="live-logo"><b>${esc(firstChar(ch.name))}</b>${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}</span>
+      <span class="live-card-main"><b>${esc(ch.name)}</b><small>${esc(ch.group)}</small></span>
+      ${n > 1 ? `<em class="live-alt" title="该频道有 ${n} 条可用线路">${n} 路</em>` : ''}
+      <span class="live-play"><svg><use href="#i-play"/></svg></span>
+    </button>`;
+  }
+
+  function renderLiveBody() {
+    const live = state.live;
+    if (!live || !live.data) return;
+    const data = live.data;
+    const src = LIVE_SOURCES.find((x) => x.id === live.sourceId) || LIVE_SOURCES[0];
+    const srcGrid = $('#liveSrcGrid');
+    if (srcGrid) srcGrid.innerHTML = liveSourceGridHtml(src.id);
+    const meta = $('#liveMeta');
+    if (meta) meta.textContent = `${num(data.items.length)} 个频道 · ${num(data.groups.length)} 个分类 · ${src.name}`;
+    const q = String(live.query || '').trim().toLowerCase();
+    const byQuery = data.items.filter((x) => !q || x.name.toLowerCase().includes(q) || x.group.toLowerCase().includes(q));
+    const counts = new Map();
+    byQuery.forEach((x) => counts.set(x.group, (counts.get(x.group) || 0) + 1));
+    const groups = sortLiveGroups([...counts.entries()].map(([name, count]) => ({ name, count })));
+    const groupBar = $('#liveGroupBar');
+    if (groupBar) {
+      groupBar.innerHTML = `<button type="button" class="live-chip${live.group === 'all' ? ' is-on' : ''}" data-live-group="all">全部 <em>${num(byQuery.length)}</em></button>` +
+        groups.map((g) => `<button type="button" class="live-chip${live.group === g.name ? ' is-on' : ''}" data-live-group="${esc(g.name)}">${esc(g.name)} <em>${num(g.count)}</em></button>`).join('');
+    }
+    const list = byQuery.filter((x) => live.group === 'all' || x.group === live.group);
+    live.viewList = list;
+    const wrap = $('#liveGridWrap');
+    if (!wrap) return;
+    if (!list.length) {
+      wrap.innerHTML = `<div class="live-empty"><span>NO CHANNEL</span><h2>没有找到匹配的频道</h2><p>换个关键词，或者切换分类 / 直播源试试。</p><button type="button" class="btn btn-ghost" data-live-clearfilter>清空筛选</button></div>`;
+      return;
+    }
+    const shown = list.slice(0, live.limit);
+    wrap.innerHTML = `<div class="live-count">当前显示 <b>${num(shown.length)}</b> / ${num(list.length)} 个频道${live.group !== 'all' ? ' · ' + esc(live.group) : ''}</div>
+      <div class="live-grid">${shown.map((ch, i) => liveCardHtml(ch, i)).join('')}</div>
+      ${list.length > shown.length ? `<div class="live-more-wrap"><button type="button" class="btn btn-ghost" data-live-more>加载更多频道 <span>↓</span></button></div>` : ''}`;
+  }
+
+  function syncLiveModeBtn(lp) {
+    const top = lp.root.querySelector('.lp-top [data-lp="toggle"]');
+    if (top) {
+      top.textContent = lp.usingProxy ? '代理' : '直连';
+      top.classList.toggle('is-on', lp.usingProxy);
+      top.title = lp.usingProxy ? '当前通过本站代理播放，点击切回直连' : '当前直连播放，点击切换代理';
+    }
+    const errBtn = lp.root.querySelector('.lp-error [data-lp="toggle"]');
+    if (errBtn) errBtn.textContent = lp.usingProxy ? '切换直连' : '切换代理';
+  }
+
+  function destroyLiveHls(lp) {
+    if (!lp) return;
+    clearTimeout(lp.watchdog);
+    lp.watchdog = 0;
+    if (lp.nativeCleanup) { try { lp.nativeCleanup(); } catch (_) {} lp.nativeCleanup = null; }
+    if (lp.hls) { try { lp.hls.destroy(); } catch (_) {} lp.hls = null; }
+  }
+
+  function liveError(lp, msg) {
+    if (state.livePlayer !== lp) return;
+    destroyLiveHls(lp);
+    lp.root.classList.remove('is-loading');
+    lp.root.classList.add('is-error');
+    const em = lp.root.querySelector('.lp-error-msg');
+    if (em) em.textContent = msg || '可能已失效或被网络限制';
+    syncLiveModeBtn(lp);
+  }
+
+  async function playLiveStream(lp, useProxy) {
+    if (state.livePlayer !== lp) return;
+    destroyLiveHls(lp);
+    lp.usingProxy = !!useProxy || /^http:\/\//i.test(lp.url);
+    syncLiveModeBtn(lp);
+    const video = lp.video;
+    try { video.pause(); } catch (_) {}
+    video.removeAttribute('src');
+    try { video.load(); } catch (_) {}
+    lp.root.classList.remove('is-error');
+    lp.root.classList.add('is-loading');
+    const st = lp.root.querySelector('.lp-status span');
+    if (st) st.textContent = lp.usingProxy ? '正在通过代理连接直播源…' : '正在连接直播源…';
+    const target = lp.usingProxy ? liveProxyUrl(lp.url) : lp.url;
+    let done = false;
+    const ok = () => {
+      if (state.livePlayer !== lp || done) return;
+      done = true;
+      clearTimeout(lp.watchdog);
+      lp.root.classList.remove('is-loading', 'is-error');
+      video.play().catch(() => {});
+    };
+    const fail = () => {
+      if (state.livePlayer !== lp || done) return;
+      if (!lp.usingProxy) { playLiveStream(lp, true); return; }
+      liveError(lp, '直播流加载失败，可重试或切换模式');
+    };
+    lp.watchdog = setTimeout(() => { if (state.livePlayer === lp && !done) fail(); }, 15000);
+    const isHls = /m3u8/i.test(lp.url) || !/\.(mp4|webm|flv)(\?|$)/i.test(lp.url);
+    if (isHls) {
+      try { await MJ.loadHls(); } catch (_) { if (state.livePlayer === lp && !done) liveError(lp, '播放内核加载失败'); return; }
+      if (state.livePlayer !== lp) return;
+      const Hls = window.Hls;
+      if (Hls && Hls.isSupported()) {
+        const hls = new Hls({
+          enableWorker: true, lowLatencyMode: false, backBufferLength: 30,
+          maxBufferLength: 20, maxMaxBufferLength: 40,
+          manifestLoadingTimeOut: 15000, levelLoadingTimeOut: 15000, fragLoadingTimeOut: 20000,
+        });
+        lp.hls = hls;
+        let parsed = false;
+        hls.on(Hls.Events.MANIFEST_PARSED, () => { if (lp.hls === hls) { parsed = true; ok(); } });
+        hls.on(Hls.Events.ERROR, (ev, d) => {
+          if (!d || !d.fatal || lp.hls !== hls) return;
+          if (!parsed && !lp.usingProxy) { playLiveStream(lp, true); return; }
+          if (state.livePlayer === lp) liveError(lp, '直播流加载失败，可重试或切换模式');
+        });
+        hls.loadSource(target);
+        hls.attachMedia(video);
+        return;
+      }
+    }
+    const onMeta = () => { video.removeEventListener('loadedmetadata', onMeta); ok(); };
+    const onErr = () => { video.removeEventListener('error', onErr); fail(); };
+    video.addEventListener('loadedmetadata', onMeta);
+    video.addEventListener('error', onErr);
+    lp.nativeCleanup = () => {
+      video.removeEventListener('loadedmetadata', onMeta);
+      video.removeEventListener('error', onErr);
+    };
+    video.src = target;
+    video.play().catch(() => {});
+  }
+
+  function closeLivePlayer() {
+    const lp = state.livePlayer;
+    if (!lp) return;
+    state.livePlayer = null;
+    destroyLiveHls(lp);
+    try { lp.video.pause(); } catch (_) {}
+    try { lp.video.removeAttribute('src'); lp.video.load(); } catch (_) {}
+    if (lp.root) lp.root.remove();
+    if (lp.keyHandler) document.removeEventListener('keydown', lp.keyHandler);
+    document.body.classList.remove('is-live-playing');
+  }
+
+  function openLivePlayer(channel, src) {
+    const urls = ((channel && channel.urls && channel.urls.length) ? channel.urls : [channel && channel.url]).filter(Boolean);
+    if (!urls.length) return;
+    closeLivePlayer();
+    const multi = urls.length > 1;
+    const root = document.createElement('div');
+    root.id = 'livePlayerRoot';
+    root.className = 'lp-root';
+    root.innerHTML = `<div class="lp-top">
+        <button type="button" class="pl-icon pl-back" data-lp="close" aria-label="关闭直播"><svg><use href="#i-arrow-left"/></svg><span>返回</span></button>
+        <div class="pl-heading"><h2>${esc(channel.name)}</h2><p><span class="pl-src">${esc(src.name)}</span><span> · ${esc(channel.group)}</span></p></div>
+        <div class="lp-actions">
+          ${multi ? `<button type="button" class="lp-mode lp-switch" data-lp="next" title="切换该频道的备用直播线路">换源 1/${urls.length}</button>` : ''}
+          <button type="button" class="lp-mode" data-lp="toggle">直连</button>
+          <button type="button" class="lp-mode" data-lp="retry">重试</button>
+          <button type="button" class="pl-icon" data-lp="full" aria-label="全屏"><svg><use href="#i-full"/></svg></button>
+        </div>
+      </div>
+      <div class="lp-stage">
+        <video playsinline webkit-playsinline controls preload="metadata"></video>
+        <div class="lp-status"><i></i><span>正在连接直播源…</span></div>
+        <div class="lp-error"><svg><use href="#i-info"/></svg><h3>直播源暂时无法播放</h3><p class="lp-error-msg">可能已失效或被网络限制</p><div><button type="button" data-lp="retry">重试</button><button type="button" data-lp="toggle">切换代理</button>${multi ? '<button type="button" data-lp="next">换源</button>' : ''}</div></div>
+      </div>
+      <div class="lp-foot"><span><i class="lp-live-dot"></i> LIVE</span><span>${esc(channel.name)}</span><span>卡顿时可切换顶部「代理」或「换源」</span></div>`;
+    overlayRoot.appendChild(root);
+    const lp = {
+      root,
+      video: root.querySelector('video'),
+      channel,
+      src,
+      urls,
+      idx: 0,
+      url: urls[0],
+      usingProxy: false,
+      hls: null,
+      watchdog: 0,
+      nativeCleanup: null,
+      keyHandler: null,
+    };
+    state.livePlayer = lp;
+    document.body.classList.add('is-live-playing');
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lp]');
+      if (!b) return;
+      const act = b.dataset.lp;
+      if (act === 'close') closeLivePlayer();
+      else if (act === 'retry') playLiveStream(lp, lp.usingProxy);
+      else if (act === 'toggle') playLiveStream(lp, !lp.usingProxy);
+      else if (act === 'next') {
+        lp.idx = (lp.idx + 1) % lp.urls.length;
+        lp.url = lp.urls[lp.idx];
+        const sw = root.querySelector('.lp-switch');
+        if (sw) sw.textContent = `换源 ${lp.idx + 1}/${lp.urls.length}`;
+        playLiveStream(lp, false);
+      }
+      else if (act === 'full') {
+        if (!document.fullscreenElement) {
+          const req = root.requestFullscreen ? root.requestFullscreen() : null;
+          if (req && req.catch) req.catch(() => {});
+        } else document.exitFullscreen().catch(() => {});
+      }
+    });
+    lp.keyHandler = (e) => {
+      if (e.key === 'Escape') {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else closeLivePlayer();
+      }
+    };
+    document.addEventListener('keydown', lp.keyHandler);
+    playLiveStream(lp, false);
+  }
+
   /* ---------------- source menu ---------------- */
   function sourceMenuRows() {
     return SOURCES.map((s) => {
@@ -1014,6 +1429,7 @@
   }
   function router() {
     closePlayer();
+    closeLivePlayer();
     toggleSourceMenu(false);
     closeAccountMenu();
     clearHero();
@@ -1036,6 +1452,7 @@
     else if (seg === 'favorites') { updateCrumb('收藏', 'FAVORITES'); renderFavorites(t); }
     else if (seg === 'history') { updateCrumb('记录', 'HISTORY'); renderHistory(t); }
     else if (seg === 'detail') { updateCrumb('影片', 'DETAIL'); renderDetail(t, r.parts[1], r.parts[2]); }
+    else if (seg === 'live') { updateCrumb('电视', 'LIVE'); renderLive(t, (r.q.get('src') || '').trim()); }
     else { location.hash = '#/home'; }
     paintStatus();
   }
@@ -1045,6 +1462,14 @@
       let on = false;
       if (a.dataset.nav === 'cat') on = seg === 'browse' && a.dataset.cat === cat;
       else on = a.dataset.nav === seg && seg !== 'browse';
+      a.classList.toggle('is-on', on);
+    });
+    $$('.mobile-tabs a').forEach((a) => {
+      const k = a.dataset.mnav;
+      let on = false;
+      if (k === 'home') on = seg === 'home';
+      else if (k === 'browse') on = seg === 'browse';
+      else on = k === seg;
       a.classList.toggle('is-on', on);
     });
     $$('.subbar-links a').forEach((a) => {
@@ -1065,6 +1490,51 @@
   /* ---------------- events ---------------- */
   function bind() {
     window.addEventListener('hashchange', router);
+
+    /* 电视直播页事件委托 */
+    document.addEventListener('click', (e) => {
+      const lsrc = e.target.closest('[data-live-source]');
+      if (lsrc) {
+        const id = lsrc.dataset.liveSource;
+        const href = '#/live?src=' + id;
+        if (location.hash === href) { if (state.live) loadLiveSource(state.token, id, true); }
+        else location.hash = href;
+        return;
+      }
+      const lgroup = e.target.closest('[data-live-group]');
+      if (lgroup && state.live) { state.live.group = lgroup.dataset.liveGroup; state.live.limit = 120; renderLiveBody(); return; }
+      const lch = e.target.closest('[data-live-channel]');
+      if (lch && state.live && state.live.viewList) {
+        const ch = state.live.viewList[Number(lch.dataset.liveChannel)];
+        const src = LIVE_SOURCES.find((x) => x.id === state.live.sourceId);
+        if (ch && src) openLivePlayer(ch, src);
+        return;
+      }
+      const lmore = e.target.closest('[data-live-more]');
+      if (lmore && state.live) { state.live.limit += 120; renderLiveBody(); return; }
+      const lref = e.target.closest('[data-live-refresh]');
+      if (lref && state.live) { loadLiveSource(state.token, state.live.sourceId, true); toast('正在刷新直播源'); return; }
+      const lretry = e.target.closest('[data-live-retry]');
+      if (lretry && state.live) { loadLiveSource(state.token, state.live.sourceId, true); return; }
+      const lclear = e.target.closest('[data-live-clearfilter]');
+      if (lclear && state.live) {
+        state.live.query = '';
+        state.live.group = 'all';
+        state.live.limit = 120;
+        const inp = $('#liveSearchInput');
+        if (inp) inp.value = '';
+        renderLiveBody();
+        return;
+      }
+    });
+    document.addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'liveSearchInput' && state.live) {
+        state.live.query = e.target.value || '';
+        state.live.group = 'all';
+        state.live.limit = 120;
+        renderLiveBody();
+      }
+    });
 
     /* 回到顶部：顶栏滚出屏幕后出现 */
     const toTop = $('#toTop');

@@ -185,6 +185,46 @@
   };
 
 
+  /* 直播电视：GitHub 上常维护的公开 M3U 直播源（通过同源 /api/proxy 读取） */
+  const LIVE_SOURCES = [
+    {
+      id: 'fmml', name: '风鸣精选', short: '央视卫视', en: 'FMML',
+      note: 'fanmingming/live · 央视 / 卫视高清',
+      url: 'https://raw.githubusercontent.com/fanmingming/live/main/tv/m3u/index.m3u',
+      color: '#c8ff3e',
+    },
+    {
+      id: 'vbsky', name: '双栈高清', short: '双栈', en: 'VBSKY',
+      note: 'vbskycn/iptv · 每 6 小时更新',
+      url: 'https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u',
+      color: '#7dd3fc',
+    },
+    {
+      id: 'guovin', name: '每日优选', short: '海量', en: 'GUOVIN',
+      note: 'Guovin/iptv-api · 每日两次更新',
+      url: 'https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u',
+      color: '#ff7a45',
+    },
+    {
+      id: 'yang', name: '轮播赛事', short: '轮播', en: 'YANG',
+      note: 'YanG-1989/m3u · 影视轮播 / 咪咕 / 赛事',
+      url: 'https://raw.githubusercontent.com/YanG-1989/m3u/main/Gather.m3u',
+      color: '#ffb020',
+    },
+    {
+      id: 'iptvorg', name: '国际华语', short: '国际', en: 'IPTV-ORG',
+      note: 'iptv-org/iptv · 中国区频道',
+      url: 'https://raw.githubusercontent.com/iptv-org/iptv/master/streams/cn.m3u',
+      color: '#8ee6c8',
+    },
+    {
+      id: 'fmml6', name: 'IPv6 专线', short: 'IPv6', en: 'IPV6',
+      note: 'fanmingming/live · 需要 IPv6 网络',
+      url: 'https://raw.githubusercontent.com/fanmingming/live/main/tv/m3u/ipv6.m3u',
+      color: '#f0abfc',
+    },
+  ];
+
   /* 片库筛选：年份 / 地区（苹果CMS 通用参数） */
   const YEARS = ['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019'];
   const AREAS = ['大陆', '香港', '台湾', '美国', '韩国', '日本', '泰国', '印度', '英国', '法国', '其它'];
@@ -198,6 +238,7 @@
     muted: 'mj.muted.v1',
     speed: 'mj.speed.v1',
     cache: 'mj.cache.v1.',
+    liveSource: 'mj.live.source.v1',
   };
 
   function classifyType(name = '') {
@@ -215,6 +256,6 @@
   window.MJ = window.MJ || {};
   Object.assign(window.MJ, {
     SITE, SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, DATA_BASE, YEARS, AREAS,
-    BLOCK_WORDS, BLOCK_IDS, KEYS, classifyType,
+    LIVE_SOURCES, BLOCK_WORDS, BLOCK_IDS, KEYS, classifyType,
   });
 })();

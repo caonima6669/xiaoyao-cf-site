@@ -14,6 +14,7 @@ const API_HOSTS = new Set([
   'hhzyapi.com',
   'subocj.com',
   'jyzyapi.com',
+  'raw.githubusercontent.com',
 ]);
 
 const MEDIA_RE = /\.(m3u8|ts|m4s|mp4|m4v|key|aac|vtt|srt|jpg|jpeg|png|webp|gif|avif|svg|ico|woff2?|ttf)(\?|$)/i;
@@ -219,9 +220,10 @@ async function handleProxy(request, url, ctx) {
   try { target = new URL(raw); } catch (_) { return json({ error: 'bad url' }, 400); }
   if (!/^https?:$/.test(target.protocol)) return json({ error: 'bad protocol' }, 400);
 
+  const liveMode = url.searchParams.get('live') === '1';
   const isApi = API_HOSTS.has(target.hostname);
   const looksMedia = MEDIA_RE.test(target.pathname) || MEDIA_RE.test(target.search);
-  if (!isApi && !looksMedia) return json({ error: 'host not allowed' }, 403);
+  if (!isApi && !looksMedia && !(liveMode && request.method === 'GET')) return json({ error: 'host not allowed' }, 403);
 
   const secFetch = request.headers.get('sec-fetch-site');
   if (secFetch && secFetch !== 'same-origin' && secFetch !== 'none') {
@@ -284,12 +286,18 @@ async function handleProxy(request, url, ctx) {
 
   const finalUrl = upstream.url || target.toString();
   const ct = (upstream.headers.get('content-type') || '').toLowerCase();
-  const needRewrite = isPlaylist || ct.includes('mpegurl') || ct.includes('m3u8');
+  let needRewrite = isPlaylist || ct.includes('mpegurl') || ct.includes('m3u8');
+  let preText = null;
+  // 直播源里有些 HLS 地址不带 .m3u8 后缀：live=1 时按内容判断是否需要重写子资源
+  if (!needRewrite && liveMode && request.method === 'GET') {
+    preText = await upstream.text();
+    needRewrite = /^\s*#EXTM3U/i.test(preText);
+  }
 
   if (needRewrite) {
-    let text = await upstream.text();
+    let text = preText != null ? preText : await upstream.text();
     const base = new URL(finalUrl);
-    const proxyAbs = `${url.origin}/api/proxy?u=`;
+    const proxyAbs = liveMode ? `${url.origin}/api/proxy?live=1&u=` : `${url.origin}/api/proxy?u=`;
     const toProxy = (u) => {
       try { return proxyAbs + encodeURIComponent(new URL(u, base).toString()); }
       catch (_) { return u; }
@@ -310,6 +318,17 @@ async function handleProxy(request, url, ctx) {
         'content-type': 'application/vnd.apple.mpegurl; charset=utf-8',
         'cache-control': 'no-store, no-cache, must-revalidate',
         'x-proxy': 'rewrite',
+      },
+    });
+  }
+
+  if (preText != null) {
+    return new Response(request.method === 'HEAD' ? null : preText, {
+      status: upstream.status,
+      headers: {
+        ...CORS,
+        'content-type': upstream.headers.get('content-type') || 'application/octet-stream',
+        'cache-control': 'no-store',
       },
     });
   }

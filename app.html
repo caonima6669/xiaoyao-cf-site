@@ -11,8 +11,8 @@
 <link rel="icon" type="image/png" sizes="512x512" href="assets/img/favicon-512.png?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/favicon-180.png?v=1">
-<link rel="stylesheet" href="assets/css/app.css?v=20261216f">
-<link rel="stylesheet" href="assets/css/skin.css?v=20261216f">
+<link rel="stylesheet" href="assets/css/app.css?v=20261216g">
+<link rel="stylesheet" href="assets/css/skin.css?v=20261216g">
 </head>
 <body>
 
@@ -52,6 +52,7 @@
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9 7V4.5h6V7M7 7l1 12.5h8L17 7M10 10.5v6M14 10.5v6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="18" cy="18.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m8.2 10.8 7.6-4M8.2 13.2l7.6 4" stroke="currentColor" stroke-width="1.5"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.6 4.7 3.3 7.4 8 8-4.7.6-7.4 3.3-8 8-.6-4.7-3.3-7.4-8-8 4.7-.6 7.4-3.3 8-8z" fill="currentColor"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="12" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 3.4 12 6.8l4-3.4M8.5 14.5h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
 
@@ -78,6 +79,7 @@
       <a href="#/browse/anime" data-nav="cat" data-cat="anime">动漫</a>
       <a href="#/browse/variety" data-nav="cat" data-cat="variety">综艺</a>
       <a href="#/browse/short" data-nav="cat" data-cat="short">短剧</a>
+      <a href="#/live" data-nav="live">电视</a>
     </nav>
 
     <form class="searchbar" id="globalSearch" autocomplete="off">
@@ -123,6 +125,14 @@
   </footer>
 </div>
 
+  <nav class="mobile-tabs" aria-label="移动端导航">
+    <a href="#/home" data-mnav="home"><svg><use href="#i-home"/></svg><span>首页</span></a>
+    <a href="#/browse/all" data-mnav="browse"><svg><use href="#i-library"/></svg><span>片库</span></a>
+    <a href="#/live" data-mnav="live"><svg><use href="#i-tv"/></svg><span>电视</span></a>
+    <a href="#/favorites" data-mnav="favorites"><svg><use href="#i-heart"/></svg><span>收藏</span></a>
+    <a href="#/history" data-mnav="history"><svg><use href="#i-clock"/></svg><span>记录</span></a>
+  </nav>
+
 <div class="pop-menu" id="sourceMenu" aria-hidden="true">
   <div class="pop-menu-in">
     <div class="pop-menu-head"><span>线路</span><em>SOURCE</em></div>
@@ -143,11 +153,11 @@
 <div id="overlayRoot"></div>
 <div id="toastRoot" class="toast-root"></div>
 
-<script src="assets/js/auth.js?v=20261216f"></script>
-<script src="assets/js/config.js?v=20261216f"></script>
-<script src="assets/js/store.js?v=20261216f"></script>
-<script src="assets/js/api.js?v=20261216f"></script>
-<script src="assets/js/player.js?v=20261216f"></script>
-<script src="assets/js/app.js?v=20261216f"></script>
+<script src="assets/js/auth.js?v=20261216g"></script>
+<script src="assets/js/config.js?v=20261216g"></script>
+<script src="assets/js/store.js?v=20261216g"></script>
+<script src="assets/js/api.js?v=20261216g"></script>
+<script src="assets/js/player.js?v=20261216g"></script>
+<script src="assets/js/app.js?v=20261216g"></script>
 </body>
 </html>

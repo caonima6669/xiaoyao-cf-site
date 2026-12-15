@@ -696,4 +696,5 @@
   }
 
   MJ.Player = Player;
+  MJ.loadHls = loadHls;
 })();
