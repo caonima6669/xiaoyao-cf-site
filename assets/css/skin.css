@@ -583,3 +583,52 @@ html{scrollbar-width:thin;scrollbar-color:#c3c9d2 transparent}
   .pop-item:hover{background:rgba(255,255,255,.08)!important}
   .pop-item svg{color:rgba(255,255,255,.5)!important}
 }
+/* ===== MOBILE PLAYER DRAWER ===== */
+@media (max-width:900px){
+  .pl-top{z-index:16}
+  .pl-drawer-veil{z-index:12}
+  .pl-drawer{
+    top:auto!important;bottom:0!important;left:0!important;right:0!important;
+    width:100%!important;max-height:74vh;height:auto!important;
+    border-left:0!important;border-top:1px solid rgba(255,255,255,.12);
+    border-radius:20px 20px 0 0;
+    transform:translateY(103%)!important;
+    box-shadow:0 -24px 60px rgba(0,0,0,.6);
+  }
+  .pl-root.is-drawer .pl-drawer{transform:none!important}
+  .pl-drawer-head{padding:16px 16px 10px!important}
+  .pl-drawer-head::before{
+    content:'';position:absolute;top:7px;left:50%;transform:translateX(-50%);
+    width:38px;height:4px;border-radius:3px;background:rgba(255,255,255,.22);
+  }
+  .pl-drawer-head{position:relative}
+  .pl-eps{
+    grid-template-columns:repeat(auto-fill,minmax(66px,1fr))!important;
+    padding:12px 14px calc(26px + env(safe-area-inset-bottom))!important;
+    gap:8px!important;
+  }
+  .pl-eps button{height:40px!important;font-size:12.5px!important}
+  .pl-root.is-drawer .pl-controls{opacity:0!important;pointer-events:none!important}
+}
+/* ===== MOBILE PLAYER BACK ===== */
+@media (max-width:900px){
+  .pl-back{
+    width:auto!important;min-width:0!important;height:32px;
+    padding:0 12px!important;border:1px solid rgba(255,255,255,.14);
+    border-radius:30px;background:rgba(0,0,0,.4);
+    white-space:nowrap;font-size:12px!important;color:rgba(255,255,255,.8)!important;
+  }
+  .pl-back span{display:none!important}
+  .pl-back{width:34px!important;height:34px!important;padding:0!important;border-radius:50%!important;justify-content:center}
+  .pl-back svg{width:14px;height:14px}
+}
+/* ===== TABBAR HIDE ON DETAIL / HOME ===== */
+@media (max-width:900px){
+  html:has(#view .detail) .tabbar,
+  html:has(#view .mq-sec) .tabbar,
+  html:has(#view .home-rows) .tabbar{display:none!important}
+  html:has(#view .detail) .app-shell,
+  html:has(#view .mq-sec) .app-shell{padding-bottom:0!important}
+  html:has(#view .detail) .toast-root,
+  html:has(#view .mq-sec) .toast-root{bottom:24px!important}
+}
