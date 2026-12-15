@@ -417,9 +417,29 @@
       ${list.length
         ? `<div class="poster-grid" id="browseGrid">${list.map((x) => posterCard(x)).join('')}</div>
            <div class="load-wrap">${b.page < b.pagecount
-            ? `<button class="loadmore" type="button" data-loadmore="browse">加载更多 <span>↓</span></button>`
+            ? `<button class="loadmore is-auto" type="button" data-loadmore="browse">继续下滑 · 自动加载 <span>↓</span></button>`
             : `<span class="end-note">— 已到达片库尽头 —</span>`}</div>`
         : `<div class="empty-state page-empty"><span>NO RESULT</span><h2>这个筛选下没有片</h2><p>换个类型、年份或地区试试，也可以清空筛选条件。</p><button type="button" data-reset-filter>清空筛选</button></div>`}`;
+
+    watchLoadMore();
+  }
+
+  /* 滑到底自动续页：观察加载位，进入视口下方 900px 就预取下一页 */
+  let loadWatch = null;
+  function watchLoadMore() {
+    if (loadWatch) { loadWatch.disconnect(); loadWatch = null; }
+    const wrap = document.querySelector('.load-wrap');
+    const b = state.browse;
+    if (!wrap || !b || !('IntersectionObserver' in window)) return;
+    loadWatch = new IntersectionObserver((entries) => {
+      for (const en of entries) {
+        if (!en.isIntersecting) continue;
+        const cur = state.browse;
+        if (!cur || cur.loading || cur.page >= cur.pagecount) continue;
+        loadMoreBrowse(state.token);
+      }
+    }, { rootMargin: '0px 0px 900px 0px', threshold: 0 });
+    loadWatch.observe(wrap);
   }
 
   async function loadMoreBrowse(t) {
@@ -450,13 +470,21 @@
           $('.load-wrap').innerHTML = '<span class="end-note">— 已到达片库尽头 —</span>';
         } else {
           btn.disabled = false;
-          btn.innerHTML = '加载更多 <span>↓</span>';
+          btn.innerHTML = '继续下滑 · 自动加载 <span>↓</span>';
         }
       }
     } catch (e) {
-      if (btn) { btn.disabled = false; btn.innerHTML = '加载失败，点击重试'; }
+      if (btn) { btn.disabled = false; btn.innerHTML = '加载失败，点一下重试'; }
     } finally {
       b.loading = false;
+      /* 一屏没填满就继续补，直到填满或到底 */
+      const wrap = document.querySelector('.load-wrap');
+      if (wrap && b.page < b.pagecount) {
+        const r = wrap.getBoundingClientRect();
+        if (r.top < window.innerHeight + 700) {
+          setTimeout(() => { if (!b.loading && b.page < b.pagecount) loadMoreBrowse(t); }, 140);
+        }
+      }
     }
   }
 
