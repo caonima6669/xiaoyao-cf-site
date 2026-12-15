@@ -104,11 +104,10 @@
     return { 1: 'movie', 2: 'tv', 3: 'variety', 4: 'anime' }[Number(typeId1)] || '';
   }
 
-  function blocked(sourceId, typeId, typeName) {
+  function blocked(sourceId, typeId, typeName, name) {
     const ids = BLOCK_IDS[sourceId] || [];
     if (ids.includes(Number(typeId))) return true;
-    if (BLOCK_WORDS.test(String(typeName || ''))) return true;
-    return false;
+    return BLOCK_WORDS.test(String(typeName || '') + ' ' + String(name || ''));
   }
 
   function yearNum(y) {
@@ -135,7 +134,7 @@
   function baseItem(source, o) {
     const id = Number(o.id);
     if (!id || !o.name) return null;
-    if (blocked(source.id, o.typeId, o.typeName)) return null;
+    if (blocked(source.id, o.typeId, o.typeName, o.name)) return null;
     const item = {
       key: source.id + ':' + id,
       source: source.id,

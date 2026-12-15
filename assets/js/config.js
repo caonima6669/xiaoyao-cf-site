@@ -170,7 +170,7 @@
     });
   });
 
-  const BLOCK_WORDS = /福利|擦边|擦邊|里番|写真|約炮|约炮|色情|电影解说|解说/i;
+  const BLOCK_WORDS = /福利|擦边|擦邊|里番|写真|約炮|约炮|色情|电影解说|解说|预告/i;
   const BLOCK_IDS = {
     lz: [],
     ff: [35],
