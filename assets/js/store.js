@@ -1,5 +1,5 @@
 /* =========================================================
-   逍遥 XIAOYAO — local store
+   幕间 MUJIAN — local store
    ========================================================= */
 (function () {
   'use strict';
@@ -92,7 +92,7 @@
       year: item.year || '', area: item.area || '', lang: item.lang || '',
       typeName: item.typeName || '', cat: item.cat || '', remarks: item.remarks || '',
       score: item.score || '', actor: item.actor || '', director: item.director || '',
-      groups: item.groups || [], variants: item.variants || [],
+      desc: item.desc || '', groups: item.groups || [], variants: item.variants || [],
       updatedAt: item.updatedAt || '',
     };
   }

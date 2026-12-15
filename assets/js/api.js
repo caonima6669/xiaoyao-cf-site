@@ -1,53 +1,21 @@
 /* =========================================================
-   逍遥 XIAOYAO — API adapters (JSON + XML / maccms)
+   幕间 MUJIAN — API adapters (JSON + XML / maccms)
    ========================================================= */
 (function () {
   'use strict';
 
   const { SOURCES, SOURCE_MAP, BLOCK_WORDS, BLOCK_IDS, classifyType, KEYS } = MJ;
-  const DATA = MJ.DATA_BASE || 'data/';
-  const CDN = 'https://fastly.jsdelivr.net/gh/caonima6669/mujian-cinema@main/site/data/';
-  function getJson(url, cache, timeout) {
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeout || 8000) : null;
-    return fetch(url, { cache: cache || 'default', signal: ctrl ? ctrl.signal : undefined })
-      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .finally(() => { if (timer) clearTimeout(timer); });
-  }
   const PROXY = '/api/proxy?u=';
-  const STATIC = /\.github\.io$/i.test(location.hostname) ||
-    /(^|\.)(0tv|6tv)\.cc\.cd$/i.test(location.hostname) ||
-    /(^|\.)tv8\.us\.ci$/i.test(location.hostname) ||
-    /(^|\.)workers\.dev$/i.test(location.hostname) ||
-    /(^|\.)pages\.dev$/i.test(location.hostname) ||
-    location.protocol === 'file:' ||
-    new URLSearchParams(location.search).has('static');
   const mem = new Map();
   const inflight = new Map();
-  MJ.IS_STATIC = STATIC;
   const itemCache = new Map();
   const status = {};
   SOURCES.forEach((s) => { status[s.id] = { state: 'idle', ms: 0, at: 0, count: 0 }; });
 
-  function proxyUrl(url) {
-    if (STATIC) return url;
-    return PROXY + encodeURIComponent(url);
-  }
+  function proxyUrl(url) { return PROXY + encodeURIComponent(url); }
 
-  const NEED_IMG_PROXY = /feifeiacc|yzzyimg|ffzy|yzzy|jinyingimg|huyajs|ry-pic|ryzypics|liangzipic|doubanio|bdzyimg|hhmage|xltupian/i;
-  function proxiedImage(u, retry) {
-    return '/img?u=' + encodeURIComponent(u) + (retry ? '&fb=1' : '');
-  }
-  function staticImage(pic) {
-    if (!pic) return '';
-    let u = String(pic).trim();
-    if (u.startsWith('//')) u = 'https:' + u;
-    if (u.startsWith('http://') || NEED_IMG_PROXY.test(u)) return proxiedImage(u, false);
-    return u;
-  }
   function imgUrl(pic) {
     if (!pic) return '';
-    if (STATIC) return staticImage(pic);
     let u = String(pic).trim();
     if (u.startsWith('//')) u = 'https:' + u;
     if (u.startsWith('http://')) return proxyUrl(u);
@@ -55,11 +23,6 @@
   }
   function imgProxy(pic) {
     if (!pic) return '';
-    if (STATIC) {
-      let u = String(pic).trim();
-      if (u.startsWith('//')) u = 'https:' + u;
-      return proxiedImage(u, true);
-    }
     let u = String(pic).trim();
     if (u.startsWith('//')) u = 'https:' + u;
     return proxyUrl(u);
@@ -176,7 +139,9 @@
       remarks: v.vod_remarks,
       actor: v.vod_actor,
       director: v.vod_director,
-      score: v.vod_douban_score || v.vod_score,
+      desc: v.vod_content || v.vod_blurb,
+      score: v.vod_douban_score && Number(v.vod_douban_score) > 0 ? Number(v.vod_douban_score).toFixed(1)
+           : (v.vod_score && Number(v.vod_score) > 0 ? Number(v.vod_score).toFixed(1) : ''),
       hits: v.vod_hits,
       updatedAt: v.vod_time,
       playFrom: v.vod_play_from,
@@ -332,7 +297,7 @@
         clearTimeout(timer);
         inflight.delete(key);
         const ms = Date.now() - started;
-        const srcId = url.indexOf('lzzyapi') > -1 ? 'lz' : url.indexOf('ffzyapi') > -1 ? 'ff' : url.indexOf('huyaapi') > -1 ? 'hy' : url.indexOf('rycjapi') > -1 ? 'ry' : url.indexOf('apibdzy') > -1 ? 'bd' : url.indexOf('hhzyapi') > -1 ? 'hh' : url.indexOf('subocj') > -1 ? 'sub' : 'yy';
+        const srcId = url.indexOf('lzzyapi') > -1 ? 'lz' : url.indexOf('ffzyapi') > -1 ? 'ff' : 'yy';
         status[srcId] = {
           state: 'ok', ms,
           at: Date.now(),
@@ -345,230 +310,15 @@
     return p;
   }
 
-
-  const staticCatalogPromises = {};
-  const staticSmallPromises = {};
-  let booksPromise = null;
-  function getBooks() {
-    if (!booksPromise) {
-      booksPromise = fetch(DATA + 'books.json', { cache: 'no-store' })
-        .then((r) => { if (!r.ok) throw new Error('no books'); return r.json(); })
-        .catch(() => ({ repos: {} }));
-    }
-    return booksPromise;
-  }
-  // Each source can live in its own data repo so no repo hits the Pages cap.
-  function getJsonRetry(url, tries, cache) {
-    return fetch(url, { cache: cache || 'no-store' })
-      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .catch((err) => {
-        if (tries > 1) return new Promise((ok) => setTimeout(ok, 800)).then(() => getJsonRetry(url, tries - 1, cache));
-        throw err;
-      });
-  }
-  function baseFor(sourceId) {
-    return getBooks().then((b) => {
-      const base = (b && b.repos && b.repos[sourceId]) || DATA;
-      return base.endsWith('/') ? base : base + '/';
-    });
-  }
-  function getStaticSmall(name, sourceId) {
-    const key = sourceId + ':' + name;
-    if (!staticSmallPromises[key]) {
-      staticSmallPromises[key] = baseFor(sourceId)
-        .then((base) => getJsonRetry(base + name + '.json', 3, 'default'));
-    }
-    return staticSmallPromises[key];
-  }
-  const pagesIndexPromises = {};
-  function getPagesIndex(sourceId) {
-    if (!pagesIndexPromises[sourceId]) {
-      pagesIndexPromises[sourceId] = baseFor(sourceId)
-        .then((base) => getJsonRetry(base + 'pages/index.json', 3, 'no-store'));
-    }
-    return pagesIndexPromises[sourceId];
-  }
-  function getStaticCatalog(sourceId) {
-    if (!staticCatalogPromises[sourceId]) {
-      staticCatalogPromises[sourceId] = Promise.all([getPagesIndex(sourceId), baseFor(sourceId)])
-        .then(([idx, base]) => {
-          const meta = (idx.sources || {})[sourceId];
-          if (!meta || !meta.pages || !meta.pages.length) throw new Error('片库尚未生成');
-          // Pages are ordered; fetch a few at a time so mobile browsers are happy.
-          const files = meta.pages.map((p) => {
-            const pb = p.base ? (String(p.base).endsWith('/') ? String(p.base) : String(p.base) + '/') : '';
-            return { url: pb ? pb + p.file : base + 'pages/' + p.file };
-          });
-          const out = [];
-          let i = 0;
-          const fetchPage = (url, tries) => fetch(url, { cache: 'default' })
-            .then((r) => { if (!r.ok) throw new Error('页缺失'); return r.text(); })
-            .then((text) => JSON.parse(text))
-            .catch((err) => {
-              if (tries > 1) return new Promise((ok) => setTimeout(ok, 900)).then(() => fetchPage(url, tries - 1));
-              throw err;
-            });
-          const worker = () => {
-            if (i >= files.length) return Promise.resolve();
-            const entry = files[i++];
-            return fetchPage(entry.url, 3)
-              .then((page) => { (page.items || []).forEach((v) => out.push(v)); return worker(); })
-              .catch(() => worker()); // a failed page must not break the whole library
-          };
-          return Promise.all(Array.from({ length: Math.min(3, files.length) }, worker)).then(() => out);
-        })
-        .catch(() => baseFor(sourceId).then((base) => getJsonRetry(base + 'catalog-' + sourceId + '.json', 3, 'default')
-          .then((cat) => cat.items || [])));
-    }
-    return staticCatalogPromises[sourceId];
-  }
-
-  async function staticRequest(sourceId, params) {
-    const source = SOURCE_MAP[sourceId];
-    const pg = Math.max(1, Number(params.pg) || 1);
-    // First screen: only the newest 300 titles. The full catalog is not
-    // downloaded until the user actually opens a category or searches.
-    if (!params.ids && !params.tids && !params.t && !params.wd && !params.cat && pg === 1) {
-      try {
-        const d = await getStaticSmall('latest-' + sourceId, sourceId);
-        if (d) {
-          const arr = Array.isArray(d) ? d : (d.items || []);
-          return {
-            items: arr.map((v) => fromJson(source, v)).filter(Boolean),
-            page: 1,
-            pagecount: 1,
-            total: Number(d.total) || arr.length,
-          };
-        }
-      } catch (_) {}
-    }
-    const topTids = params.tids ? String(params.tids).split(',').map((x) => x.trim()).filter(Boolean) : [];
-    // Category first screens: load a small per-category file instead of the
-    // whole 5–13 MB top-<source>.json. This is the main mobile speed win.
-    if (!params.ids && !params.wd && pg <= 6 && (topTids.length || params.cat)) {
-      if (params.cat && !params.year && !params.area &&
-          (!params.sort || params.sort === 'new')) {
-        try {
-          const key = params.cat + (params.sub ? '-' + params.sub : '');
-          const d = await getStaticSmall('topcat/' + sourceId + '/' + key, sourceId);
-          if (d && Array.isArray(d.items) && d.items.length) {
-            const list = d.items;
-            const total = Number(d.total) || list.length;
-            const offset = (pg - 1) * 20;
-            const pages = Math.max(1, Math.ceil(total / 20));
-            return {
-              items: list.slice(offset, offset + 20).map((v) => fromJson(source, v)).filter(Boolean),
-              page: pg,
-              pagecount: pages,
-              total,
-            };
-          }
-        } catch (_) {}
-      }
-      if (topTids.length) {
-      try {
-        const d = await getStaticSmall('top-' + sourceId, sourceId);
-        if (d) {
-          const groups = d.items || {};
-          const counts = d.counts || {};
-          const merged = [];
-          let total = 0;
-          topTids.forEach((tid) => {
-            total += Number(counts[tid] || 0);
-            (groups[tid] || []).forEach((v) => merged.push(v));
-          });
-          let list = merged.filter((v) => matchYear(v, params.year) && matchArea(v, params.area));
-          list = sortByYear(list, params.sort || 'new');
-          const offset = (pg - 1) * 20;
-          const filtered = !!(params.year || params.area);
-          const shown = filtered ? list.length : total;
-          return {
-            items: list.slice(offset, offset + 20).map((v) => fromJson(source, v)).filter(Boolean),
-            page: pg,
-            pagecount: Math.max(1, Math.ceil(shown / 20)),
-            total: shown,
-          };
-        }
-      } catch (_) {}
-      }
-    }
-    if (params.ids) {
-      const ids = String(params.ids).split(',').map((x) => x.trim());
-      // Detail lookups should never download the whole multi-hundred-MB catalog.
-      // Check the small freshly-built files first.
-      for (const name of ['latest-' + sourceId, 'latest18-' + sourceId]) {
-        try {
-          const d = await getStaticSmall(name, sourceId);
-          const arr = Array.isArray(d) ? d : (d.items || []);
-          const hit = arr.map((v) => fromJson(source, v)).filter(Boolean).find((v) => ids.includes(String(v.id)));
-          if (hit) return { items: [hit], page: 1, pagecount: 1, total: 1 };
-        } catch (_) {}
-      }
-      try {
-        const cats = await home(sourceId);
-        for (const cat of Object.keys(cats)) {
-          const hit = (cats[cat] || []).find((v) => ids.includes(String(v.id)));
-          if (hit) {
-            if (!hit.groups || !hit.groups.length) throw new Error('summary only');
-            return { items: [hit], page: 1, pagecount: 1, total: 1 };
-          }
-        }
-      } catch (_) {}
-    }
-    let items = await getStaticCatalog(sourceId);
-    if (params.ids) {
-      const ids = String(params.ids).split(',').map((x) => x.trim());
-      items = items.filter((v) => ids.includes(String(v.vod_id)));
-    }
-    const tids = params.tids ? String(params.tids).split(',').map((x) => x.trim()).filter(Boolean) : [];
-    if (tids.length) {
-      items = items.filter((v) => tids.includes(String(v.type_id)) || tids.includes(String(v.type_id_1)));
-    } else if (params.t) {
-      const t = String(params.t);
-      items = items.filter((v) => String(v.type_id) === t || String(v.type_id_1) === t);
-    }
-    if (params.wd) {
-      const wd = String(params.wd).trim().toLowerCase();
-      items = items.filter((v) => [v.vod_name, v.vod_actor, v.vod_director]
-        .join(' ').toLowerCase().includes(wd));
-    }
-    items = items.filter((v) => matchYear(v, params.year) && matchArea(v, params.area));
-    items = sortByYear(items, params.sort || 'new');
-    const per = 20;
-    const page = Math.max(1, Number(params.pg) || 1);
-    const total = items.length;
-    const pageItems = items.slice((page - 1) * per, page * per);
-    return {
-      items: pageItems.map((v) => fromJson(source, v)).filter(Boolean),
-      page,
-      pagecount: Math.max(1, Math.ceil(total / per)),
-      total,
-    };
-  }
-
-  const PROXY_SOURCES = { hy: '/hy', ry: '/ry', bd: '/bd', hh: '/hh', sub: '/sub' };
-  async function proxyApi(sourceId, params) {
-    const q = new URLSearchParams();
-    ['ac', 'pg', 't', 'ids', 'wd', 'pagesize'].forEach((k) => {
-      if (params[k] !== undefined && params[k] !== null && params[k] !== '') q.set(k, params[k]);
-    });
-    return parse(SOURCE_MAP[sourceId], await getText(PROXY_SOURCES[sourceId] + '?' + q.toString(), 15000));
-  }
-  async function hyApi(params) {
-    return proxyApi('hy', params);
-  }
-
   async function request(sourceId, params, opts) {
     const source = SOURCE_MAP[sourceId];
     if (!source) throw new Error('未知线路');
     const options = opts || {};
+    const url = buildUrl(source, params);
     const started = Date.now();
     try {
-      const data = STATIC
-        ? (PROXY_SOURCES[sourceId] && (params.wd || params.ids)
-            ? await proxyApi(sourceId, params)
-            : await staticRequest(sourceId, params))
-        : parse(source, await getText(buildUrl(source, params), options.timeout || source.timeout || 13000));
+      const text = await getText(url, options.timeout || source.timeout || 13000);
+      const data = parse(source, text);
       status[sourceId] = {
         state: 'ok', ms: Date.now() - started, at: Date.now(),
         count: data.items.length, slow: Date.now() - started > 5000,
@@ -587,15 +337,64 @@
     return request(sourceId, { ac: 'videolist', pg: page || 1 });
   }
 
-  function byType(sourceId, tid, page, extra) {
-    const p = { ac: 'videolist', pg: page || 1, ...(extra || {}) };
-    if (Array.isArray(tid)) {
-      const ids = tid.map(String).filter(Boolean);
-      if (ids.length) { p.t = ids[0]; p.tids = ids.join(','); }
-    } else if (tid) {
-      p.t = tid;
-    }
+  function byType(sourceId, tid, page, opts) {
+    const o = opts || {};
+    const p = { ac: 'videolist', pg: page || 1 };
+    if (tid) p.t = tid;
+    if (o.year) p.year = o.year;
+    if (o.area) p.area = o.area;
+    if (o.order) p.order = o.order;
     return request(sourceId, p);
+  }
+
+  /* 多个分类合并（父分类没有内容时，按子分类并发拉取后合并） */
+  function byTypes(sourceId, tids, page, opts) {
+    const list = (tids || []).filter(Boolean);
+    if (list.length <= 1) return byType(sourceId, list[0], page, opts);
+    return Promise.allSettled(list.map((tid) => byType(sourceId, tid, page, opts))).then((rs) => {
+      const ok = rs.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+      if (!ok.length) throw new Error('子分类全部请求失败');
+      const seen = new Set();
+      const items = [];
+      ok.forEach((r) => (r.items || []).forEach((it) => {
+        if (!seen.has(it.key)) { seen.add(it.key); items.push(it); }
+      }));
+      items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      return {
+        items,
+        page: page || 1,
+        pagecount: Math.max.apply(null, ok.map((r) => r.pagecount || 1)),
+        total: ok.reduce((s, r) => s + (r.total || 0), 0),
+        source: sourceId,
+      };
+    });
+  }
+
+  /* 上游分类树：一次请求缓存 30 分钟，用于二级分类 */
+  function classTree(sourceId) {
+    const source = SOURCE_MAP[sourceId];
+    if (!source) return Promise.resolve([]);
+    const key = 'cls:' + sourceId;
+    const hit = cacheGet(key);
+    if (hit) return Promise.resolve(hit);
+    return getText(buildUrl(source, { ac: 'list' }), 15000).then((text) => {
+      let out = [];
+      if (source.format === 'json') {
+        const d = JSON.parse(text);
+        const arr = Array.isArray(d.class) ? d.class : [];
+        out = arr.map((x) => ({ id: +x.type_id, pid: +x.type_pid || 0, name: String(x.type_name || '') }));
+      } else {
+        const doc = new DOMParser().parseFromString(text, 'text/xml');
+        out = [...doc.getElementsByTagName('ty')].map((n) => ({
+          id: +n.getAttribute('id'),
+          pid: +n.getAttribute('pid') || 0,
+          name: (n.textContent || '').trim(),
+        }));
+      }
+      out = out.filter((x) => x.id && x.name);
+      cacheSet(key, out, 30 * 60e3);
+      return out;
+    }).catch(() => []);
   }
 
   function search(sourceId, wd, page) {
@@ -635,7 +434,7 @@
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(item);
     });
-    const priority = { lz: 3, bd: 2, ry: 2, hy: 2, hh: 2, sub: 2, ff: 2, yy: 1 };
+    const priority = { lz: 5, ff: 4, hy: 3, ry: 3, bd: 2, hh: 2, yy: 1, sub: 1 };
     const out = [];
     map.forEach((group) => {
       group.sort((a, b) => (priority[b.source] || 0) - (priority[a.source] || 0));
@@ -650,74 +449,9 @@
     status[id] = { ...(status[id] || {}), ...s };
   }
 
-  const firstPromises = {};
-  function homeFeed(sourceId) {
-    if (!firstPromises[sourceId]) {
-      firstPromises[sourceId] = getJson('data/latest18-' + sourceId + '.json', 'default', 8000)
-        .catch(() => getJson(CDN + 'latest18-' + sourceId + '.json', 'default', 6000))
-        .then((d) => {
-          const arr = Array.isArray(d) ? d : (d.items || []);
-          return {
-            items: arr.map((v) => fromJson(SOURCE_MAP[sourceId], v)).filter(Boolean),
-            page: 1, pagecount: 1, total: Number(d.total) || arr.length,
-          };
-        })
-        .catch((e) => { firstPromises[sourceId] = null; throw e; });
-    }
-    return firstPromises[sourceId];
-  }
-
-  const homePromises = {};
-  function home(sourceId) {
-    const sid = sourceId || 'lz';
-    if (!homePromises[sid]) {
-      homePromises[sid] = getJson('data/home-' + sid + '.json', 'default', 8000)
-        .catch(() => getJson(CDN + 'home-' + sid + '.json', 'default', 6000))
-        .then((d) => {
-          const out = {};
-          const source = SOURCE_MAP[sid] || SOURCES[0];
-          Object.keys(d.cats || {}).forEach((cat) => {
-            out[cat] = (d.cats[cat] || []).map((v) => fromJson(source, v)).filter(Boolean);
-          });
-          return out;
-        })
-        .catch((e) => { homePromises[sid] = null; throw e; });
-    }
-    return homePromises[sid];
-  }
-  const AREA_RE = {
-    mainland: /大陆|内地/,
-    hk: /香港|港/,
-    tw: /台湾|台/,
-    us: /美国|美/,
-    jp: /日本|日/,
-    kr: /韩国|韩/,
-    th: /泰国|泰/,
-  };
-  function matchYear(v, y) {
-    if (!y) return true;
-    const n = Number(v.vod_year) || 0;
-    if (y === 'older') return n > 0 && n <= 2019;
-    return String(n) === String(y);
-  }
-  function matchArea(v, a) {
-    if (!a) return true;
-    const s = String(v.vod_area || '');
-    if (a === 'other') return !Object.values(AREA_RE).some((re) => re.test(s));
-    return (AREA_RE[a] || /never/).test(s);
-  }
-  function sortByYear(items, order) {
-    if (order === 'hot') return items;
-    return items.sort((a, b) => {
-      const ya = Number(a.vod_year) || 0, yb = Number(b.vod_year) || 0;
-      if (yb !== ya) return yb - ya;
-      return String(b.vod_time || '').localeCompare(String(a.vod_time || ''));
-    });
-  }
-
   window.MJ.Api = {
     proxyUrl, imgUrl, imgProxy, cleanText, titleKey, parseGroups,
-    feed, byType, search, detail, searchAll, mergeItems, home, homeFeed,
+    feed, byType, byTypes, classTree, search, detail, searchAll, mergeItems,
     getCached: (source, id) => itemCache.get(source + ':' + id) || null,
     allCached: () => [...itemCache.values()],
     status, setStatus,

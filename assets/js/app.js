@@ -1,6 +1,3 @@
-/* =========================================================
-   逍遥 XIAOYAO — application
-   ========================================================= */
 (function () {
   'use strict';
 
@@ -16,23 +13,6 @@
   const pad2 = (n) => String(n).padStart(2, '0');
   const num = (n) => Number(n || 0).toLocaleString('zh-CN');
 
-  let loadObserver = null;
-  function stopLoadObserver() {
-    if (loadObserver) { loadObserver.disconnect(); loadObserver = null; }
-  }
-  function armLoadObserver(kind) {
-    stopLoadObserver();
-    const id = kind === 'home' ? 'homeLoadSentinel' : 'browseLoadSentinel';
-    const el = document.getElementById(id);
-    if (!el || !('IntersectionObserver' in window)) return;
-    loadObserver = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting) || document.body.classList.contains('is-playing')) return;
-      if (kind === 'home' && state.route === 'home') loadMoreHome();
-      else if (kind === 'browse' && state.route === 'browse') loadMoreBrowse(state.token);
-    }, { root: null, rootMargin: '800px 0px', threshold: 0.01 });
-    loadObserver.observe(el);
-  }
-
   const state = {
     source: Store.getSource(),
     route: 'home',
@@ -40,6 +20,8 @@
     itemMap: new Map(),
     player: null,
     home: null,
+    hero: 0,
+    heroTimer: 0,
     browse: null,
     search: null,
     detail: null,
@@ -110,7 +92,7 @@
     const pic = Api.imgUrl(item.pic);
     return `<div class="img-box">
       <span class="img-ph">${esc(firstChar(item.name))}</span>
-      ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" ${eager ? '' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
+      ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" ${eager ? '' : 'loading="eager"'} decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
     </div>`;
   }
 
@@ -125,7 +107,7 @@
       <a class="pcard-media" href="#/detail/${item.source}/${item.id}" aria-label="${esc(item.name)}">
         <div class="img-box">
           <span class="img-ph">${esc(firstChar(item.name))}</span>
-          ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
+          ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
         </div>
         <span class="pcard-src" style="--c:${SOURCE_MAP[item.source] ? SOURCE_MAP[item.source].color : '#c8ff3e'}">${esc(SOURCE_MAP[item.source] ? SOURCE_MAP[item.source].short : item.sourceName)}</span>
         ${item.remarks ? `<span class="pcard-note">${esc(item.remarks)}</span>` : ''}
@@ -138,6 +120,19 @@
     </article>`;
   }
 
+  function marqueeCard(item) {
+    const pic = Api.imgUrl(item.pic);
+    const src = SOURCE_MAP[item.source] ? SOURCE_MAP[item.source].short : '';
+    return `<a class="mq-card" href="#/detail/${item.source}/${item.id}" aria-label="${esc(item.name)}">
+      <div class="img-box">
+        <span class="img-ph">${esc(firstChar(item.name))}</span>
+        ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
+      </div>
+      <span class="mq-badge">${esc(src)}</span>
+      <span class="mq-name">${esc(item.name)}</span>
+    </a>`;
+  }
+
   function continueCard(entry) {
     const item = entry.snapshot || entry;
     const use = entry.snapshot || entry;
@@ -146,7 +141,7 @@
       <div class="ccard-media">
         <div class="img-box">
           <span class="img-ph">${esc(firstChar(item.name))}</span>
-          ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
+          ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="eager" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
         </div>
         <span class="ccard-play"><svg><use href="#i-play"/></svg></span>
         <span class="ccard-prog"><i style="width:${pct(entry.time, entry.duration)}%"></i></span>
@@ -161,127 +156,92 @@
 
   /* ---------------- home ---------------- */
   function homeSkeleton() {
-    return `<div class="home-body">
+    return `<section class="mq-sec">
+        <div class="sec-head"><div><span class="sk sk-kicker"></span><span class="sk sk-line" style="width:160px"></span></div></div>
+        <div class="sk sk-marquee"></div>
+      </section>
+      <div class="home-body">
         <section class="home-main">
-          <div class="sec-head"><div><span class="sec-k">FRESH TODAY</span><h2>今日上新</h2></div></div>
-          <div class="poster-grid">${Array.from({ length: 8 }).map(() => `<div class="sk-card"><div class="sk sk-poster"></div><div class="sk sk-line"></div><div class="sk sk-line short"></div></div>`).join('')}</div>
+          <div class="sec-head"><div><span class="sk sk-kicker"></span><span class="sk sk-line" style="width:120px"></span></div></div>
+          <div class="poster-grid">${Array.from({ length: 12 }).map(() => `<div class="sk-card"><div class="sk sk-poster"></div><div class="sk sk-line"></div></div>`).join('')}</div>
         </section>
         <aside class="home-side"><div class="sk sk-side"></div></aside>
       </div>`;
   }
 
   async function renderHome(t) {
+    clearHero();
     view.innerHTML = homeSkeleton();
-    const order = [state.source].concat(SOURCES.map((s) => s.id).filter((id) => id !== state.source));
-    let lastError = null;
-    for (const sid of order) {
-      try {
-        const data = await Api.homeFeed(sid);
-        if (t !== state.token) return;
-        const items = (data.items || []).filter((x) => x.name);
-        if (!items.length) throw new Error('empty');
-        if (sid !== state.source) {
-          state.source = sid;
-          Store.setSource(sid);
-          toast('已自动切换到' + SOURCE_MAP[sid].name, '原线路暂时没有响应');
-          paintStatus();
-        }
-        remember(items);
-        state.home = { data, items, page: 1, pagecount: 1, loading: false, error: false };
-        renderHomeView(data, items);
-        return;
-      } catch (e) {
-        lastError = e;
-        if (t !== state.token) return;
-      }
+    try {
+      const ORDER = ['movie', 'tv', 'anime', 'variety', 'short'];
+      const sections = await Promise.all(ORDER.map((k) => fetchSection(CAT_MAP[k])));
+      if (t !== state.token) return;
+      state.home = { items: sections.flatMap((x) => x.list) };
+      renderHomeView(sections);
+    } catch (e) {
+      if (t !== state.token) return;
+      view.innerHTML = errorView('线路暂时没有响应', '第三方接口可能正在维护，或当前网络无法访问。可以切换线路，或稍后重试。', 'home');
+      paintStatus();
     }
-    view.innerHTML = errorView('线路暂时没有响应', '第三方接口可能正在维护，或当前网络无法访问。可以切换线路，或稍后重试。', 'home');
-    paintStatus();
   }
 
-  function renderHomeView(data, items) {
-    // Home shows exactly two rows: 7 per row on desktop.
-    const latest = items.slice(0, 14);
-    const ranked = [...items].sort((a, b) => (b.hits || 0) - (a.hits || 0)).slice(0, 8);
+  // 首页单个分类区块：按配置里该主分类的 tid 列表聚合，取前 12 张有海报的
+  async function fetchSection(cat) {
+    const tids = tidsFor(cat);
+    try {
+      const data = tids.length > 1
+        ? await Api.byTypes(state.source, tids, 1, {})
+        : await Api.byType(state.source, tids[0] || 0, 1, {});
+      const list = (data.items || []).filter((x) => x.pic).slice(0, 12);
+      return { cat, list, total: Number(data.total) || 0 };
+    } catch (_) {
+      return { cat, list: [], total: 0 };
+    }
+  }
+
+  function sectionRow(sec) {
+    const cat = sec.cat;
+    return `<section class="home-row">
+      <div class="sec-head">
+        <div><span class="sec-k">${cat.en}</span><h2>${cat.name}</h2></div>
+        <div class="sec-tools">${sec.total ? `<span class="sec-count">共 <b>${sec.total.toLocaleString('en-US')}</b> 部</span>` : ''}<a class="sec-link" href="#/browse/${cat.key}">查看更多 <span>→</span></a></div>
+      </div>
+      <div class="poster-grid">${sec.list.map((x) => posterCard(x)).join('')}</div>
+    </section>`;
+  }
+
+  function renderHomeView(sections) {
+    const pool = sections.flatMap((x) => x.list);
+    const picks = pool.slice(0, 14);
+    const setHtml = picks.map(marqueeCard).join('');
+
     view.innerHTML = `
-      <div class="home-body">
-        <section class="home-main">
-          <div class="sec-head">
-            <div><span class="sec-k">${state.source === 'lz' ? '最新上线' : SOURCE_MAP[state.source].name + ' · 最新'}</span><h2>最新上架</h2></div>
-            <div class="sec-tools">
-              <span class="sec-count">共 ${num(data.total)} 部</span>
-              <a class="sec-link" href="#/browse/all">进入片库 <span>→</span></a>
-            </div>
+      <section class="mq-sec">
+        <div class="sec-head">
+          <div><span class="sec-k">正在热映</span><h2>推荐片单</h2></div>
+          <div class="sec-tools"><a class="sec-link" href="#/browse/all">全部影片 <span>→</span></a></div>
+        </div>
+        <div class="mq">
+          <div class="mq-track">
+            <div class="mq-set">${setHtml}</div>
+            <div class="mq-set" aria-hidden="true">${setHtml}</div>
           </div>
-          <div class="poster-grid" id="latestGrid">${latest.map((x) => posterCard(x)).join('')}</div>
-          <div class="load-wrap" id="homeLoadWrap">${homeLoadHtml()}</div>
-        </section>
-
-              </div>
-      <div class="cat-sections" id="catSections"></div>`;
+        </div>
+      </section>
+      <div class="home-rows">
+        ${(sections || []).map((sec) => sec.list.length ? sectionRow(sec) : '').join('')}
+      </div>`;
 
     paintStatus();
-    loadHomeSections();
-  }
-
-  function loadHomeSections() {
-    const box = $('#catSections');
-    if (!box) return;
-    const defs = [['movie', '电影'], ['tv', '电视剧'], ['anime', '动漫'], ['variety', '综艺'], ['short', '短剧']];
-    Api.home(state.source).then((cats) => {
-      if (!$('#catSections')) return;
-      box.innerHTML = defs.map(([k, label]) => {
-        const arr = (cats[k] || []).slice(0, 14);
-        if (!arr.length) return '';
-        return `<section class="rail-block cat-block">
-          <div class="sec-head">
-            <div><span class="sec-k">${CAT_MAP[k].en}</span><h2>${label}</h2></div>
-            <a class="sec-link" href="#/browse/${k}">全部${label} <span>→</span></a>
-          </div>
-          <div class="poster-grid cat-grid">${arr.map((x) => posterCard(x)).join('')}</div>
-        </section>`;
-      }).join('');
-    }).catch(() => { box.remove(); });
-  }
-
-  function homeLoadHtml() {
-    const h = state.home;
-    if (!h) return '';
-    if (h.error) return '<button class="loadmore" type="button" data-loadmore="home">加载失败，点击重试</button>';
-    if (h.page >= h.pagecount) return '<span class="end-note">— 已到达片库尽头 —</span>';
-    return '<div class="load-sentinel" id="homeLoadSentinel"><span class="load-spinner"></span><em>继续加载</em></div>';
   }
 
   function appendHomeGrid(more) {
     const grid = $('#latestGrid');
-    if (!grid || !more.length) return;
-    grid.insertAdjacentHTML('beforeend', more.map((x) => posterCard(x)).join(''));
-  }
-
-  async function loadMoreHome() {
-    const h = state.home;
-    if (!h || h.loading || h.page >= h.pagecount) return;
-    h.loading = true; h.error = false;
-    const wrap = $('#homeLoadWrap');
-    if (wrap) wrap.innerHTML = '<span class="load-sentinel is-loading"><span class="load-spinner"></span><em>继续加载</em></span>';
-    try {
-      const next = h.page + 1;
-      const d = await Api.feed(state.source, next);
-      if (state.home !== h) return;
-      h.page = next; h.pagecount = d.pagecount || h.pagecount;
-      const exist = new Set(h.items.map((x) => x.key));
-      const add = (d.items || []).filter((x) => !exist.has(x.key));
-      h.items = h.items.concat(add);
-      remember(add);
-      appendHomeGrid(add);
-      if (wrap) wrap.innerHTML = homeLoadHtml();
-    } catch (e) {
-      h.error = true;
-      if (wrap) wrap.innerHTML = homeLoadHtml();
-    } finally {
-      h.loading = false;
-      if (state.home === h && !h.error) armLoadObserver('home');
-    }
+    if (!grid) return;
+    const html = more.slice(0, 18).map((x) => posterCard(x)).join('');
+    grid.insertAdjacentHTML('beforeend', html);
+    const btn = $('[data-loadmore="home"]');
+    if (btn && more.length < 18) btn.textContent = '已加载全部';
   }
 
   function sourceStatusRows() {
@@ -298,8 +258,6 @@
     const pill = $('#sourcePillName');
     const dot = $('#sourceDot');
     if (pill) pill.textContent = SOURCE_MAP[state.source].name;
-    const railName = document.querySelector('#railSource span');
-    if (railName) railName.textContent = SOURCE_MAP[state.source].name;
     if (dot) {
       const st = Api.status[state.source] || {};
       dot.className = 'status-dot ' + (st.state === 'ok' ? (st.slow ? 'slow' : 'ok') : st.state === 'error' ? 'err' : 'idle');
@@ -310,7 +268,54 @@
     if (srcMenu) srcMenu.innerHTML = sourceMenuRows();
   }
 
+  /* ---------------- hero ---------------- */
+  function setHero(i) {
+    const slides = $$('.hero-slide');
+    if (!slides.length) return;
+    state.hero = (i + slides.length) % slides.length;
+    slides.forEach((s, idx) => s.classList.toggle('is-active', idx === state.hero));
+    $$('[data-hero-dot]').forEach((d, idx) => d.classList.toggle('is-on', idx === state.hero));
+    const count = $('.hero-count b');
+    if (count) count.textContent = pad2(state.hero + 1);
+    const prog = $('.hero-progress i');
+    if (prog) {
+      prog.style.animation = 'none';
+      void prog.offsetWidth;
+      prog.style.animation = '';
+    }
+  }
+  function startHero(count) {
+    clearHeroTimer();
+    startHeroTimer(count);
+  }
+  function startHeroTimer(count) {
+    clearHeroTimer();
+    if (count < 2) return;
+    state.heroTimer = setInterval(() => setHero(state.hero + 1), 7600);
+  }
+  function clearHeroTimer() { clearInterval(state.heroTimer); state.heroTimer = 0; }
+  function clearHero() { clearHeroTimer(); state.hero = 0; }
+
   /* ---------------- browse ---------------- */
+  function ensureBrowse() {
+    if (!state.browse) {
+      state.browse = {
+        cat: 'all', sub: '', order: 'time', year: '', area: '',
+        page: 0, pagecount: 1, items: [], total: 0, loading: false,
+      };
+    }
+    return state.browse;
+  }
+
+  function subFor(cat, subKey) {
+    return (cat.subs || []).find((x) => x.key === subKey) || null;
+  }
+  function tidsFor(cat, subKey) {
+    const sub = subFor(cat, subKey);
+    const ids = (sub ? sub.ids : cat.ids)[state.source] || [];
+    return ids.map(Number).filter(Boolean);
+  }
+
   function browseSkeleton() {
     return `<section class="page-head"><div class="sk sk-kicker"></div><div class="sk sk-title"></div></section>
       <div class="filter-bar"><div class="sk sk-pill"></div><div class="sk sk-pill"></div><div class="sk sk-pill"></div></div>
@@ -319,111 +324,139 @@
 
   async function renderBrowse(t, catKey, subKey) {
     const cat = CAT_MAP[catKey] || CAT_MAP.all;
-    const sub = (cat.subs || []).find((x) => x.key === subKey) || null;
-    const sk = sub ? sub.key : '';
-    if (!state.browse || state.browse.cat !== cat.key || state.browse.sub !== sk) {
-      state.browse = { cat: cat.key, sub: sk, page: 0, pagecount: 1, items: [], total: 0, loading: false, order: 'new', year: '', area: '' };
+    const b = ensureBrowse();
+    const sk = subKey || '';
+    if (b.cat !== cat.key || b.sub !== sk) {
+      state.browse = { cat: cat.key, sub: sk, order: b.order || 'time', year: b.year || '', area: b.area || '',
+        page: 0, pagecount: 1, items: [], total: 0, loading: false };
     }
-    const b = state.browse;
     view.innerHTML = browseSkeleton();
+    await loadBrowse(t);
+  }
+
+  /* 实际请求的类型 id：选了二级就只查二级，否则查该主分类下全部配置 tid */
+  function queryTids(cat) {
+    return tidsFor(cat, ensureBrowse().sub);
+  }
+
+  async function loadBrowse(t) {
+    const b = ensureBrowse();
+    const cat = CAT_MAP[b.cat] || CAT_MAP.all;
+    const tids = queryTids(cat);
+    const opts = { year: b.year, area: b.area, order: b.order };
+    b.loading = true;
     try {
-      const ids = (sub ? sub.ids[state.source] : cat.ids[state.source]) || [];
       let data;
-      if (cat.key !== 'all' && !ids.length) {
-        data = { items: [], page: 1, pagecount: 1, total: 0 };
-      } else {
-        data = await Api.byType(state.source, ids, 1, { year: b.year, area: b.area, sort: b.order, cat: cat.key, sub: sk });
-      }
+      if (cat.key !== 'all' && !tids.length) data = { items: [], page: 1, pagecount: 1, total: 0 };
+      else data = tids.length > 1
+        ? await Api.byTypes(state.source, tids, 1, opts)
+        : await Api.byType(state.source, tids[0] || 0, 1, opts);
       if (t !== state.token) return;
-      b.page = 1; b.pagecount = data.pagecount || 1; b.total = data.total || data.items.length;
+      b.page = 1;
+      b.pagecount = data.pagecount || 1;
+      b.total = data.total || data.items.length;
       b.items = data.items || [];
       remember(b.items);
-      renderBrowseView(cat, sub, b);
+      renderBrowseView(cat, b);
     } catch (e) {
       if (t !== state.token) return;
       view.innerHTML = errorView('片库加载失败', '当前线路没有响应。切换线路或稍后重试。', 'browse');
       paintStatus();
+    } finally {
+      b.loading = false;
     }
   }
 
-  function renderBrowseView(cat, sub, b) {
-    const list = sortItems(b.items, b.order);
+  function chip(label, attr, value, active) {
+    return `<button type="button" ${attr}="${value}" class="${active ? 'is-on' : ''}">${esc(label)}</button>`;
+  }
+
+  // 片库顶部只显示与主导航一致的分类
+  const LIB_CATS = ['all', 'movie', 'tv', 'variety', 'anime', 'short'].map((k) => CAT_MAP[k]).filter(Boolean);
+
+  function renderBrowseView(cat, b) {
+    const sub = subFor(cat, b.sub);
+    const subs = cat.subs || [];
     const title = sub ? sub.name : cat.name;
     const en = sub ? `${cat.en} / ${sub.en}` : cat.en;
-    const subs = cat.subs || [];
+    const years = MJ.YEARS || [];
+    const areas = MJ.AREAS || [];
+    const list = b.items;
+
     view.innerHTML = `
       <section class="page-head">
-        <div class="page-kicker"><span>LIBRARY / ${esc(en)}</span><span>${esc(SOURCE_MAP[state.source].name)}</span></div>
-        <div class="page-title-row"><h1>${esc(title)}${sub ? '' : '<em>片库</em>'}</h1><p>共 <b>${num(b.total)}</b> 部作品</p></div>
+        <div class="page-kicker"><span>LIBRARY / ${esc(en)}</span></div>
+        <div class="page-title-row"><h1>${esc(title)}<em>片库</em></h1><p>共 <b>${num(b.total)}</b> 部作品</p></div>
       </section>
+
       <div class="filter-bar">
         <div class="cat-tabs">
-          ${CATEGORIES.map((c) => `<a href="#/browse/${c.key}" class="${c.key === cat.key ? 'is-on' : ''}">${esc(c.name)}<small>${esc(c.en)}</small></a>`).join('')}
+          ${LIB_CATS.map((c) => `<a href="#/browse/${c.key}" class="${c.key === cat.key ? 'is-on' : ''}">${esc(c.name)}<small>${esc(c.en)}</small></a>`).join('')}
         </div>
         <div class="sort-tabs">
-          <button type="button" data-order="new" class="${b.order === 'new' ? 'is-on' : ''}">最新</button>
-          <button type="button" data-order="hot" class="${b.order === 'hot' ? 'is-on' : ''}">最热</button>
+          <button type="button" data-order="time" class="${b.order === 'time' ? 'is-on' : ''}">最新</button>
+          <button type="button" data-order="hits" class="${b.order === 'hits' ? 'is-on' : ''}">最热</button>
         </div>
       </div>
-      ${subs.length ? `<div class="subcat-bar"><div class="subcat-tabs">
-        <a href="#/browse/${cat.key}" class="${!sub ? 'is-on' : ''}">全部${esc(cat.name)}</a>
-        ${subs.map((x) => `<a href="#/browse/${cat.key}/${x.key}" class="${sub && sub.key === x.key ? 'is-on' : ''}">${esc(x.name)}</a>`).join('')}
-      </div></div>` : ''}
-      ${cat.key !== 'all' ? `<div class="filter-rows">
-        <div class="filter-row"><b>时间</b><div class="fr-tabs">
-          <button type="button" data-year="" class="${!b.year ? 'is-on' : ''}">全部</button>
-          ${[2026,2025,2024,2023,2022,2021,2020].map((y) => `<button type="button" data-year="${y}" class="${String(b.year) === String(y) ? 'is-on' : ''}">${y}</button>`).join('')}
-          <button type="button" data-year="older" class="${b.year === 'older' ? 'is-on' : ''}">2019及更早</button>
-        </div></div>
-        <div class="filter-row"><b>地区</b><div class="fr-tabs">
-          <button type="button" data-area="" class="${!b.area ? 'is-on' : ''}">全部</button>
-          ${[['mainland','大陆'],['hk','香港'],['tw','台湾'],['us','美国'],['jp','日本'],['kr','韩国'],['th','泰国'],['other','其他']].map(([k, label]) => `<button type="button" data-area="${k}" class="${b.area === k ? 'is-on' : ''}">${label}</button>`).join('')}
-        </div></div>
-      </div>` : ''}
-      ${list.length ? `<div class="poster-grid" id="browseGrid">${list.map((x) => posterCard(x)).join('')}</div>` : `<div class="empty-state page-empty"><span>NO TITLES</span><h2>该分类暂无内容</h2><p>当前线路这个分类还没有作品，切换线路或稍后再看。</p></div>`}
-      <div class="load-wrap" id="browseLoadWrap">${browseLoadHtml(b, list.length)}</div>`;
-    armLoadObserver('browse');
-  }
 
-  function browseLoadHtml(b, hasItems) {
-    if (b.loadError) return '<button class="loadmore" type="button" data-loadmore="browse">加载失败，点击重试</button>';
-    if (b.page >= b.pagecount) return hasItems ? '<span class="end-note">— 已到达片库尽头 —</span>' : '';
-    return '<div class="load-sentinel" id="browseLoadSentinel"><span class="load-spinner"></span><em>继续加载</em></div>';
-  }
+      <div class="filter-rows">
+        ${subs.length ? `<div class="filter-row"><span class="filter-key">类型</span><div class="chips">
+          <a class="chip ${!b.sub ? 'is-on' : ''}" href="#/browse/${cat.key}">全部${esc(cat.name)}</a>
+          ${subs.map((s) => `<a class="chip ${b.sub === s.key ? 'is-on' : ''}" href="#/browse/${cat.key}/${s.key}">${esc(s.name)}</a>`).join('')}
+        </div></div>` : ''}
+        <div class="filter-row"><span class="filter-key">年份</span><div class="chips">
+          ${chip('全部', 'data-year', '', !b.year)}
+          ${years.map((y) => chip(y, 'data-year', y, b.year === y)).join('')}
+        </div></div>
+        <div class="filter-row"><span class="filter-key">地区</span><div class="chips">
+          ${chip('全部', 'data-area', '', !b.area)}
+          ${areas.map((a) => chip(a, 'data-area', a, b.area === a)).join('')}
+        </div></div>
+      </div>
 
-  function sortItems(items, order) {
-    if (order === 'hot') return [...items].sort((a, b) => (b.hits || 0) - (a.hits || 0) || (b.score || 0) - (a.score || 0));
-    return [...items].sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      ${list.length
+        ? `<div class="poster-grid" id="browseGrid">${list.map((x) => posterCard(x)).join('')}</div>
+           <div class="load-wrap">${b.page < b.pagecount
+            ? `<button class="loadmore" type="button" data-loadmore="browse">加载更多 <span>↓</span></button>`
+            : `<span class="end-note">— 已到达片库尽头 —</span>`}</div>`
+        : `<div class="empty-state page-empty"><span>NO RESULT</span><h2>这个筛选下没有片</h2><p>换个类型、年份或地区试试，也可以清空筛选条件。</p><button type="button" data-reset-filter>清空筛选</button></div>`}`;
   }
 
   async function loadMoreBrowse(t) {
     const b = state.browse;
     if (!b || b.loading || b.page >= b.pagecount) return;
-    b.loading = true; b.loadError = false;
-    const wrap = $('#browseLoadWrap');
-    if (wrap) wrap.innerHTML = '<span class="load-sentinel is-loading"><span class="load-spinner"></span><em>继续加载</em></span>';
+    const cat = CAT_MAP[b.cat] || CAT_MAP.all;
+    const tids = queryTids(cat);
+    const opts = { year: b.year, area: b.area, order: b.order };
+    b.loading = true;
+    const btn = $('[data-loadmore="browse"]');
+    if (btn) { btn.disabled = true; btn.innerHTML = '正在加载…'; }
     try {
-      const cat = CAT_MAP[b.cat] || CAT_MAP.all;
-      const sub = (cat.subs || []).find((x) => x.key === b.sub) || null;
-      const ids = (sub ? sub.ids[state.source] : cat.ids[state.source]) || [];
-      if (cat.key !== 'all' && !ids.length) return;
       const next = b.page + 1;
-      const data = await Api.byType(state.source, ids, next, { year: b.year, area: b.area, sort: b.order, cat: cat.key, sub: b.sub });
+      const data = tids.length > 1
+        ? await Api.byTypes(state.source, tids, next, opts)
+        : await Api.byType(state.source, tids[0] || 0, next, opts);
       if (t !== state.token) return;
-      b.page = next; b.pagecount = data.pagecount || b.pagecount;
+      b.page = next;
+      b.pagecount = data.pagecount || b.pagecount;
       const exist = new Set(b.items.map((x) => x.key));
       const add = (data.items || []).filter((x) => !exist.has(x.key));
       b.items = b.items.concat(add);
       remember(add);
       const grid = $('#browseGrid');
       if (grid) grid.insertAdjacentHTML('beforeend', add.map((x) => posterCard(x)).join(''));
-      if (wrap) wrap.innerHTML = browseLoadHtml(b, b.items.length);
+      if (btn) {
+        if (b.page >= b.pagecount) {
+          $('.load-wrap').innerHTML = '<span class="end-note">— 已到达片库尽头 —</span>';
+        } else {
+          btn.disabled = false;
+          btn.innerHTML = '加载更多 <span>↓</span>';
+        }
+      }
     } catch (e) {
-      b.loadError = true;
-      if (wrap) wrap.innerHTML = browseLoadHtml(b, b.items.length);
+      if (btn) { btn.disabled = false; btn.innerHTML = '加载失败，点击重试'; }
     } finally {
       b.loading = false;
-      if (!b.loadError) armLoadObserver('browse');
     }
   }
 
@@ -433,7 +466,7 @@
     const hot = (state.home ? state.home.items : []).slice(0, 8);
     return `<section class="search-page">
       <div class="search-head">
-        <span class="page-kicker">SEARCH / 三线聚合</span>
+        <span class="page-kicker">SEARCH / 全线路聚合</span>
         <h1>找一部<br><em>想看的。</em></h1>
         <form class="big-search" id="pageSearchForm">
           <svg><use href="#i-search"/></svg>
@@ -442,7 +475,7 @@
         </form>
         ${recent.length ? `<div class="search-block"><span class="search-label">最近搜索</span><div class="chips">${recent.map((q) => `<button type="button" data-search-chip="${esc(q)}">${esc(q)}</button>`).join('')}</div><button class="text-btn" data-clear-recent>清空</button></div>` : ''}
         ${hot.length ? `<div class="search-block"><span class="search-label">正在热播</span><div class="chips">${hot.map((x) => `<button type="button" data-search-chip="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div></div>` : ''}
-        <div class="search-note"><svg><use href="#i-spark"/></svg><p>同时搜索量子、非凡、极速三条线路，结果会陆续出现。片库由定时任务自动更新。</p></div>
+        <div class="search-note"><svg><use href="#i-spark"/></svg><p>同时检索全部在线线路，结果会陆续出现。接口由第三方提供，搜索速度取决于线路状态。</p></div>
       </div>
     </section>`;
   }
@@ -450,14 +483,14 @@
   function searchSkeleton(q) {
     return `<section class="search-page">
       <div class="search-head compact">
-        <span class="page-kicker">SEARCH / 三线聚合</span>
+        <span class="page-kicker">SEARCH / 全线路聚合</span>
         <h1 class="search-title">“${esc(q)}”</h1>
         <form class="big-search" id="pageSearchForm">
           <svg><use href="#i-search"/></svg>
           <input type="search" id="pageSearchInput" value="${esc(q)}" autocomplete="off" spellcheck="false" aria-label="搜索">
           <button type="submit">搜索 <span>→</span></button>
         </form>
-        <div class="search-status" id="searchStatus">正在连接三条线路…</div>
+        <div class="search-status" id="searchStatus">正在连接全部线路…</div>
       </div>
       <div class="poster-grid" id="searchResults">${Array.from({ length: 10 }).map(() => `<div class="sk-card"><div class="sk sk-poster"></div><div class="sk sk-line"></div></div>`).join('')}</div>
     </section>`;
@@ -509,9 +542,9 @@
 
     if (t !== state.token || state.search !== s) return;
     if (!all.length) {
-      view.innerHTML = `<section class="search-page"><div class="search-head compact"><span class="page-kicker">SEARCH / 三线聚合</span><h1 class="search-title">“${esc(q)}”</h1>
+      view.innerHTML = `<section class="search-page"><div class="search-head compact"><span class="page-kicker">SEARCH / 全线路聚合</span><h1 class="search-title">“${esc(q)}”</h1>
         <form class="big-search" id="pageSearchForm"><svg><use href="#i-search"/></svg><input type="search" id="pageSearchInput" value="${esc(q)}" aria-label="搜索"><button type="submit">搜索</button></form></div>
-        <div class="empty-state"><span>NO RESULT</span><h2>没有找到这部片</h2><p>换一个关键词，或试试更短的片名。三条线路都查过了。</p><button type="button" data-clear-search>重新搜索</button></div></section>`;
+        <div class="empty-state"><span>NO RESULT</span><h2>没有找到这部片</h2><p>换一个关键词，或试试更短的片名。全部线路都查过了。</p><button type="button" data-clear-search>重新搜索</button></div></section>`;
     }
   }
 
@@ -549,6 +582,15 @@
       range: 0,
     };
     renderDetailView(item);
+    autoEnrich(t);
+  }
+
+  // 自动匹配其它线路（多线路选集）
+  function autoEnrich(t) {
+    const d = state.detail;
+    if (!d || d.autoEnriched) return;
+    d.autoEnriched = true;
+    setTimeout(() => enrichDetail(t, true), 80);
   }
 
   function renderDetailView(item) {
@@ -557,15 +599,19 @@
     const meta = [item.year, item.area, item.lang, item.typeName].filter(Boolean);
     const fav = Store.isFav(item.key);
     const hist = Store.history().find((h) => h.key === item.key);
+    const descRaw = (item.desc || '').trim();
+    const desc = descRaw.replace(/[.。…·\s]+/g, '').length > 2
+      ? descRaw
+      : '暂无简介，播放信息以片源为准。';
     view.innerHTML = `<section class="detail">
       <div class="detail-bg" style="${pic ? `background-image:url(&quot;${esc(cssUrl(pic))}&quot;)` : ''}"></div>
       <div class="detail-veil"></div>
       <div class="detail-wrap">
-        <div class="detail-topbar"><a class="detail-back" href="#/home"><svg><use href="#i-arrow-left"/></svg><span>返回</span></a><span class="detail-source">${esc(item.sourceName)} / ${esc(item.typeName || '影片')}</span></div>
+        <div class="detail-topbar"><a class="detail-back" href="#/home"><svg><use href="#i-arrow-left"/></svg><span>返回</span></a></div>
         <div class="detail-grid">
           <div class="detail-poster">${imgBox(item, true)}<span class="detail-poster-note">${esc(item.remarks || 'XIAOYAO ARCHIVE')}</span></div>
           <div class="detail-main">
-            <div class="detail-kicker"><span>XIAOYAO ARCHIVE</span><span>${esc(item.sourceName)}</span></div>
+            <div class="detail-kicker"><span>XIAOYAO ARCHIVE</span><span>${esc(item.typeName || '影片')}</span></div>
             <h1>${esc(item.name)}</h1>
             ${item.sub ? `<p class="detail-sub">${esc(item.sub)}</p>` : ''}
             <div class="detail-meta">
@@ -578,6 +624,10 @@
               <button class="btn btn-square ${fav ? 'is-fav' : ''}" type="button" data-fav="${item.key}" aria-label="收藏"><svg><use href="${fav ? '#i-heart-fill' : '#i-heart'}"/></svg></button>
               <button class="btn btn-square" type="button" data-copy aria-label="复制链接"><svg><use href="#i-share"/></svg></button>
             </div>
+            <div class="detail-desc-wrap">
+              <p class="detail-desc" id="detailDesc">${esc(desc).replace(/\n/g, '<br>')}</p>
+              ${desc.length > 90 ? `<button type="button" class="desc-toggle" data-desc-toggle>展开简介 <span>＋</span></button>` : ''}
+            </div>
             <dl class="detail-credits">
               ${item.director ? `<div><dt>导演</dt><dd>${esc(item.director)}</dd></div>` : ''}
               ${item.actor ? `<div><dt>主演</dt><dd>${esc(item.actor)}</dd></div>` : ''}
@@ -585,9 +635,10 @@
             </dl>
           </div>
         </div>
-        <div class="detail-play" id="detailPlay">${detailPlayHtml()}</div>
+        </div>
       </div>
-    </section>`;
+    </section>
+    <div class="detail-body"><div class="detail-play" id="detailPlay">${detailPlayHtml()}</div></div>`;
   }
 
   function detailPlayHtml() {
@@ -608,7 +659,7 @@
         <button class="enrich-btn" type="button" data-enrich><svg><use href="#i-spark"/></svg><span>匹配其它线路</span></button>
       </div>
       <div class="group-tabs">
-        ${d.groups.map((x, i) => `<button type="button" data-group-tab="${i}" class="${i === d.active ? 'is-on' : ''}"><span>${esc(x.sourceName ? x.sourceName.replace('线路', '') : '线路')}</span><small>${esc(x.from || '')} · ${x.episodes.length} 集</small></button>`).join('')}
+        ${d.groups.map((x, i) => `<button type="button" data-group-tab="${i}" class="${i === d.active ? 'is-on' : ''}"><span>${esc(x.sourceName ? x.sourceName.replace('线路', '') : '线路')}</span><small>共 ${x.episodes.length} 集</small></button>`).join('')}
       </div>
       ${ranges.length > 1 ? `<div class="range-tabs">${ranges.map((r, i) => `<button type="button" data-range="${i}" class="${i === d.range ? 'is-on' : ''}">${r.start + 1}–${r.end}</button>`).join('')}</div>` : ''}
       <div class="ep-grid">
@@ -626,12 +677,12 @@
     if (box) box.innerHTML = detailPlayHtml();
   }
 
-  async function enrichDetail(t) {
+  async function enrichDetail(t, silent) {
     const d = state.detail;
     if (!d || d.enriching) return;
     d.enriching = true;
     const btn = $('[data-enrich]');
-    if (btn) { btn.disabled = true; btn.querySelector('span').textContent = '正在匹配…'; }
+    if (btn && !silent) { btn.disabled = true; btn.querySelector('span').textContent = '正在匹配…'; }
     let added = 0;
     for (const src of SOURCES) {
       if (src.id === d.item.source) continue;
@@ -653,8 +704,8 @@
     if (t !== state.token || !state.detail) return;
     if (added) {
       refreshDetailPlay();
-      toast('已找到 ' + added + ' 条备用线路', '可在播放列表上方切换');
-    } else {
+      toast((silent ? '已自动匹配 ' : '已找到 ') + added + ' 条线路', '选集上方可直接切换');
+    } else if (!silent) {
       if (btn) { btn.disabled = false; btn.querySelector('span').textContent = '匹配其它线路'; }
       toast('没有找到其它线路', '当前片源可能只在一条线路上有');
     }
@@ -686,7 +737,7 @@
           const item = h.snapshot || {};
           const pic = Api.imgUrl(item.pic);
           return `<article class="hrow" data-resume="${esc(h.key)}" data-g="${h.groupIndex || 0}" data-e="${h.epIndex || 0}" data-time="${h.time || 0}">
-            <div class="hrow-img img-box"><span class="img-ph">${esc(firstChar(item.name))}</span>${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}</div>
+            <div class="hrow-img img-box"><span class="img-ph">${esc(firstChar(item.name))}</span>${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="eager" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}</div>
             <div class="hrow-main"><h3>${esc(item.name || h.name)}</h3><p>${esc(h.epName || '')} · ${esc(item.typeName || '')} ${item.year ? '· ' + esc(item.year) : ''}</p><div class="hrow-bar"><i style="width:${pct(h.time, h.duration)}%"></i></div><small>${Math.round(pct(h.time, h.duration))}% · ${ago(h.updatedAt)}</small></div>
             <button class="hrow-play" type="button" aria-label="继续观看"><svg><use href="#i-play"/></svg></button>
             <button class="hrow-del" type="button" data-history-del="${esc(h.key)}" aria-label="删除记录"><svg><use href="#i-close"/></svg></button>
@@ -706,7 +757,6 @@
   /* ---------------- player ---------------- */
   async function playItem(item, gi, ei, startTime) {
     if (!item) return;
-    stopLoadObserver();
     if (!item.groups || !item.groups.length) {
       toast('正在获取播放地址…');
       try {
@@ -731,9 +781,9 @@
         state.player = null;
         if (state.route === 'history') renderHistory(state.token);
         if (state.route === 'home') {
+          const row = $('#continueRow');
+          if (row && Store.history().length) row.innerHTML = Store.history().slice(0, 8).map(continueCard).join('');
         }
-        if (state.route === 'home') armLoadObserver('home');
-        else if (state.route === 'browse') armLoadObserver('browse');
       },
     });
   }
@@ -767,14 +817,10 @@
     state.sourceMenuOpen = open;
     menu.classList.toggle('is-open', open);
     menu.setAttribute('aria-hidden', String(!open));
-    const pillEl = $('#sourcePill');
-    const railEl = $('#railSource');
-    if (pillEl) pillEl.setAttribute('aria-expanded', String(open));
-    if (railEl) railEl.setAttribute('aria-expanded', String(open));
+    $('#sourcePill').setAttribute('aria-expanded', String(open));
     if (open) {
       paintStatus();
-      const visible = (el) => el && el.offsetParent !== null && el.getBoundingClientRect().width > 0;
-      placeMenu(menu, visible($('#mSource')) ? $('#mSource') : (railEl || pillEl));
+      placeMenu(menu, $('#sourcePill'));
     }
   }
   function toggleAccountMenu(force) {
@@ -784,7 +830,8 @@
     state.accountOpen = open;
     menu.classList.toggle('is-open', open);
     menu.setAttribute('aria-hidden', String(!open));
-    if (open) placeMenu(menu, $('#avatarBtn'));
+    const anchor = $('#avatarBtn');
+    if (open && anchor) placeMenu(menu, anchor);
   }
   function closeAccountMenu() {
     state.accountOpen = false;
@@ -796,10 +843,7 @@
     const r = anchor.getBoundingClientRect();
     const w = Math.min(340, innerWidth - 24);
     menu.style.width = w + 'px';
-    const mh = menu.offsetHeight || 240;
-    let top = r.bottom + 10;
-    if (top + mh > innerHeight - 10) top = Math.max(10, r.top - mh - 10);
-    menu.style.top = top + 'px';
+    menu.style.top = Math.min(innerHeight - 80, r.bottom + 10) + 'px';
     menu.style.right = Math.max(12, innerWidth - r.right) + 'px';
     menu.style.left = 'auto';
   }
@@ -825,15 +869,15 @@
     return { parts, q: new URLSearchParams(qs || '') };
   }
   function router() {
-    stopLoadObserver();
     closePlayer();
     toggleSourceMenu(false);
     closeAccountMenu();
+    clearHero();
     const r = parseRoute();
     const t = ++state.token;
     const seg = r.parts[0] || 'home';
     state.route = seg;
-    updateNav(seg);
+    updateNav(seg, r.parts[1] || 'all');
     window.scrollTo({ top: 0, behavior: 'instant' });
     view.focus({ preventScroll: true });
 
@@ -850,8 +894,21 @@
     else { location.hash = '#/home'; }
     paintStatus();
   }
-  function updateNav(seg) {
-    $$('[data-nav]').forEach((a) => a.classList.toggle('is-on', a.dataset.nav === seg));
+  function updateNav(seg, cat) {
+    const NAV_CATS = ['movie', 'tv', 'anime', 'variety', 'short'];
+    $$('[data-nav]').forEach((a) => {
+      let on = false;
+      if (a.dataset.nav === 'cat') on = seg === 'browse' && a.dataset.cat === cat;
+      else on = a.dataset.nav === seg && seg !== 'browse';
+      a.classList.toggle('is-on', on);
+    });
+    $$('.subbar-links a').forEach((a) => {
+      const h = (a.getAttribute('href') || '').replace('#', '');
+      let on;
+      if (h === '/browse/all') on = seg === 'browse' && NAV_CATS.indexOf(cat) < 0;
+      else on = ('/' + seg) === h;
+      a.classList.toggle('is-on', on);
+    });
   }
   function updateCrumb(main, sub) {
     const a = $('#crumbMain'), b = $('#crumbSub');
@@ -883,9 +940,8 @@
 
     $('#sourcePill').addEventListener('click', (e) => { e.stopPropagation(); toggleSourceMenu(); });
     $('#railSource').addEventListener('click', (e) => { e.stopPropagation(); toggleSourceMenu(); });
-    const mSource = $('#mSource');
-    if (mSource) mSource.addEventListener('click', (e) => { e.stopPropagation(); toggleSourceMenu(); });
-    $('#avatarBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleAccountMenu(); });
+    const avatarBtn = $('#avatarBtn');
+    if (avatarBtn) avatarBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleAccountMenu(); });
     $('#logoutBtn').addEventListener('click', logout);
     $('#accountLogout').addEventListener('click', logout);
 
@@ -932,6 +988,10 @@
         if (item) playItem(item, Number(resume.dataset.g) || 0, Number(resume.dataset.e) || 0, Number(resume.dataset.time) || 0);
         return;
       }
+      const heroDir = e.target.closest('[data-hero-dir]');
+      if (heroDir) { setHero(state.hero + Number(heroDir.dataset.heroDir)); startHeroTimer($$('.hero-slide').length); return; }
+      const heroDot = e.target.closest('[data-hero-dot]');
+      if (heroDot) { setHero(Number(heroDot.dataset.heroDot)); startHeroTimer($$('.hero-slide').length); return; }
       const retry = e.target.closest('[data-retry]');
       if (retry) { router(); return; }
       const sources = e.target.closest('[data-open-sources]');
@@ -939,7 +999,18 @@
       const more = e.target.closest('[data-loadmore]');
       if (more) {
         if (more.dataset.loadmore === 'browse') loadMoreBrowse(state.token);
-        else if (more.dataset.loadmore === 'home') loadMoreHome();
+        else if (more.dataset.loadmore === 'home') {
+          const h = state.home;
+          if (!h) return;
+          more.disabled = true; more.innerHTML = '正在加载…';
+          Api.feed(state.source, 3).then((d) => {
+            const add = (d.items || []).filter((x) => !h.items.some((i) => i.key === x.key));
+            remember(add);
+            h.items = h.items.concat(add);
+            appendHomeGrid(add);
+            more.disabled = false; more.innerHTML = '加载更多 <span>↓</span>';
+          }).catch(() => { more.disabled = false; more.innerHTML = '加载失败，点击重试'; });
+        }
         return;
       }
       const fav = e.target.closest('[data-fav]');
@@ -981,14 +1052,47 @@
         playItem(item, d.active, Number(ep.dataset.ep), 0);
         return;
       }
-      const yr = e.target.closest('[data-year]');
-      if (yr && state.browse) { state.browse.year = yr.dataset.year; renderBrowse(state.token, state.browse.cat, state.browse.sub); return; }
-      const ar = e.target.closest('[data-area]');
-      if (ar && state.browse) { state.browse.area = ar.dataset.area; renderBrowse(state.token, state.browse.cat, state.browse.sub); return; }
+      const descToggle = e.target.closest('[data-desc-toggle]');
+      if (descToggle) {
+        const wrap = $('.detail-desc-wrap');
+        wrap.classList.toggle('is-open');
+        descToggle.innerHTML = wrap.classList.contains('is-open') ? '收起简介 <span>－</span>' : '展开简介 <span>＋</span>';
+        return;
+      }
       const order = e.target.closest('[data-order]');
-      if (order && state.browse) {
-        state.browse.order = order.dataset.order;
-        renderBrowse(state.token, state.browse.cat, state.browse.sub);
+      if (order) {
+        ensureBrowse().order = order.dataset.order;
+        loadBrowse(state.token);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        return;
+      }
+      const sub = e.target.closest('[data-sub]');
+      if (sub) {
+        ensureBrowse().sub = Number(sub.dataset.sub) || 0;
+        loadBrowse(state.token);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        return;
+      }
+      const yr = e.target.closest('[data-year]');
+      if (yr) {
+        ensureBrowse().year = yr.dataset.year || '';
+        loadBrowse(state.token);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        return;
+      }
+      const ar = e.target.closest('[data-area]');
+      if (ar) {
+        ensureBrowse().area = ar.dataset.area || '';
+        loadBrowse(state.token);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        return;
+      }
+      const reset = e.target.closest('[data-reset-filter]');
+      if (reset) {
+        const b = ensureBrowse();
+        b.sub = ''; b.year = ''; b.area = '';
+        loadBrowse(state.token);
+        window.scrollTo({ top: 0, behavior: 'instant' });
         return;
       }
       const clearRecent = e.target.closest('[data-clear-recent]');
@@ -1041,8 +1145,8 @@
     const el = $('#tbDate');
     if (!el) return;
     const d = new Date();
-    const wd = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()];
-    el.textContent = pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' / ' + wd;
+    const wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+    el.textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wd;
   }
 
   /* ---------------- boot ---------------- */
