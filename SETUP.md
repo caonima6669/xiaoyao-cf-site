@@ -19,9 +19,9 @@
 | CF Pages 项目名 | `xiaoyao` |
 | GitHub 主仓 | `git@github.com:caonima6669/xiaoyao-cf-site.git` |
 | 本地开发分支 | `main`，跟踪 `origin/main`：`git push origin main` |
-| 当前版本号 | `20261215d`（见 `version.txt`，与 `app.html` 静态资源 `?v=` 同步） |
+| 当前版本号 | `20261215f`（见 `version.txt`，与 `app.html` 静态资源 `?v=` 同步；2026-12-15 安全修复后的版本） |
 | 已有线路 | `lz` 量子、`ff` 非凡、`yy` 极速、`hy` 虎牙、`ry` 如意、`bd` 豆瓣、`hh` 花花、`sub` 速播、`jy` 金鹰 |
-| 访问门禁口令 | 服务端 Worker 会话，`env.SITE_PASSCODE` 默认 `123456`；本地兜底同口令（见 3.6） |
+| 访问门禁口令 | 服务端 Worker 会话，口令取自 CF Pages 环境变量 `SITE_PASSCODE`（Production/Preview 均已设置，**不在仓库内**）；本地静态兜底另有一套，仅用于无 Worker 预览（见 3.6） |
 | 采集约束 | 单分片 < 25MB；文件总数 < 20000；大分片放独立仓，不进主仓 |
 
 > 历史上 `6tv.cc.cd` 被 SNI 拦截不可用，`0tv.cc.cd` 是旧 GitHub Pages 未更新；主推 `tv8.us.ci`。
@@ -37,7 +37,7 @@
   │  播放流：m3u8 播放列表被 Worker 重写，key 与分片也改写走 /api/proxy
   ▼
 Cloudflare Pages（项目 xiaoyao），advanced mode 入口 _worker.js
-  ├── 静态资源：HTML / CSS / JS / data/ 全部在仓库内
+  ├── 静态资源：HTML / CSS / JS / data/ 全部在仓库内（线上按白名单放行，见 3.6、第 7 节）
   ├── _worker.js（唯一运行时 Worker）
   │     ├── /api/login  /api/logout  /api/session  /api/health  会话门禁
   │     ├── /api/proxy?u=  统一代理：API 白名单 + 媒体扩展名放行 + m3u8 重写 + 边缘缓存
@@ -59,12 +59,13 @@ Cloudflare Pages（项目 xiaoyao），advanced mode 入口 _worker.js
 
 - 当前线上入口是根目录 `_worker.js`（advanced mode Worker），运行时代理统一走 `/api/proxy`。
 - `functions/` 这些文件属于**备用/历史实现**，保留以备切回 Functions 模式；新增线路时**不要**再去新建 `functions/xx.js`，代理白名单改 `_worker.js` 的 `API_HOSTS`。
-- 实测：线上 `/shard/<源>/00N.json`、`/img`、`/<源>` 这些旧路径在 advanced mode 下回退到门禁页 HTML（171401B），并不能取到 JSON；不要据此判断分片是否在线。
+- 实测：线上 `/shard/<源>/00N.json`、`/img`、`/<源>` 这些旧路径现在统一返回 **404 纯文本**（2026-12-15 之前是回退成 200 门禁页 HTML，容易误判），不要据此判断分片是否在线。
 
 ### 1.2 静态 JSON 与运行时的关系
 
 - `assets/js/api.js` 里唯一的数据请求是 `fetch(proxyUrl(url))`，即 `/api/proxy`；代码中**没有**读取 `/data/*.json`、`index.json`、`/shard/` 的逻辑。
 - `data/` 下的 `latest-<源>.json / latest18-<源>.json / home-<源>.json / top-<源>.json / topcat/<源>/` 以及 `data/pages/index.json` 分片元数据，是全量采集的产物，作为首屏加速/降级层预留；当前前端不依赖它们，缺文件不影响线上浏览。
+- **2026-12-15 起 `/data/*` 需要登录**：Worker 对 `/data/` 做会话校验，匿名请求返回 404；前端仍不读这些文件，登录用户/采集脚本不受影响。
 - 全量大分片按线路拆到独立仓 + 独立 Pages 项目（见第 10 节分仓）。
 
 ---
@@ -77,8 +78,8 @@ cf-site/
 ├── app.html                主应用（SPA，hash 路由 #/home #/browse/... #/detail/...）
 ├── version.txt             当前版本号（与 app.html 内 css/js ?v= 同步）
 ├── robots.txt              全站禁爬
-├── _headers                data/ 静态文件的 CDN 缓存头
-├── wrangler.toml           Pages 资源目录与 SPA 回退配置
+├── _headers                data/ 与 js/css/vendor 的 CDN 缓存头（js/css/vendor 为 private）
+├── wrangler.toml           Pages 资源目录与 SPA 回退配置（回退仍开着，Worker 已把非页面 HTML 改成 404）
 ├── _worker.js              advanced mode Worker：门禁 + 统一 /api/proxy 代理 + 静态回源
 ├── assets/
 │   └── js/
@@ -122,7 +123,7 @@ cf-site/
 ## 3. 从零搭建（新机器 / 新仓复现）
 
 ### 3.1 前置条件
-- 一个 GitHub 账号；仓库可私有。
+- 一个 GitHub 账号；**仓库必须设为私有**。当前 `caonima6669/xiaoyao-cf-site` 是公开仓，`data/*.json`、本文档、采集脚本都能被匿名下载，站点侧门禁拦不住（见第 7 节）。
 - 一个 Cloudflare 账号；Pages 可绑定自定义域名。
 - 本地：Python 3.12（采集脚本仅用标准库）、可选 Node（仅用于本地校验 JS 语法/配置）、git。
 
@@ -149,6 +150,10 @@ localStorage.setItem('mj.source.v1', JSON.stringify('bd')); // 可选：默认�
 1. CF 控制台 → Workers & Pages → 创建 Pages 项目 → 连接 GitHub 仓 `caonima6669/xiaoyao-cf-site`。
 2. 构建配置：框架预设 `None`；构建命令留空；输出目录 `/`（仓库根）。
 3. 生产分支 `main`。之后每次 push 到 `main` 自动构建发布。
+4. **Settings → Environment variables**（Production 和 Preview 都加）：
+   - `SITE_PASSCODE`：访问口令，必填；不填会落到代码兜底口令。
+   - `SESSION_SECRET`：会话签名密钥，建议 32 字节以上随机串；不填会用代码默认值。
+   改完环境变量必须**重新部署一次**才生效。
 
 **方式 B：Wrangler / Actions Token 部署（备用，见 `.github/workflows/cf-pages.yml`）**
 - 需要 GitHub Secret：`CLOUDFLARE_API_TOKEN`（有 Pages 编辑权限）。
@@ -166,11 +171,31 @@ localStorage.setItem('mj.source.v1', JSON.stringify('bd')); // 可选：默认�
 | `AUTO_UPDATE_TOKEN` | `auto-update.yml` 增量采集后 `git push` 的凭证（缺省回退 `github.token`） |
 | `CF_PAGES_DEPLOY_HOOK` | 可选：采集提交后主动触发一次 Pages 部署；不设则靠 GitHub 集成自动构建 |
 
-### 3.6 访问门禁与会话
-- **线上（有 Worker）**：`POST /api/login`，body `{"password":"..."}`；口令取 `env.SITE_PASSCODE`，**未设置时默认 `123456`**。校验通过后下发 HttpOnly cookie `mj_auth`，有效期 7 天；token 为 `exp.HMAC-SHA256`，签名密钥由 `SESSION_SECRET`（内置默认值）+ `SITE_PASSCODE` 派生。
-- **静态/本地兜底（无 Worker，`/api/session` 返回 404）**：`auth.js` 内 `LOCAL_PASS = 'MTIzNDU2'`（base64，即 `123456`），写入 `localStorage` 键 `lc.session.v1` 即视为已登录。
-- 会话判定顺序：先问服务端 `/api/session`；404（静态环境）才回退本地 `lc.session.v1`。
-- `/api/proxy` 必须带有效会话，否则 401；`app.html` 未登录会 302 回 `/`。
+### 3.6 访问门禁、静态资源放行与会话
+
+**口令来源**
+- 线上口令取 CF Pages 环境变量 `SITE_PASSCODE`（Production/Preview 各一份），仓库里不写真实口令。
+- `SESSION_SECRET` 同理，建议随机 32 字节以上；改这两个变量后要重新部署。
+- 代码里的 `123456` 只是“没配环境变量”时的兜底，线上不要依赖它。
+
+**静态资源放行规则（`_worker.js` 顶部白名单）**
+
+| 路径 | 匿名 | 登录后 |
+|---|---|---|
+| `/`、`/index.html`、`/favicon.ico`、`/robots.txt`、`/version.txt` | 200 | 200 |
+| `/assets/gate/*`、`/assets/img/*`、`/assets/fonts/*` | 200 | 200 |
+| `/app.html`、`/app` | 302 → `/?access=1` | 200（Pages 会把 `/app.html` 308 到 `/app`） |
+| `/data/*`、`/assets/js/*`、`/assets/css/*`、`/assets/vendor/*` | 404 | 200 |
+| `/scripts/*`、`/deploy/*`、`.github/*`、`SETUP.md`、`wrangler.toml`、`_worker.js`、`_headers` 等 | 404 | 404 |
+| 其它不存在的路径 | 404 | 404 |
+
+- **不要给 `/app` 再加“跳回 `/app.html`”的 302**：Pages 的 `.html` 规范化会把 `/app.html` 308 到 `/app`，两边对跳会死循环（2026-12-15 踩过）。
+- `/api/proxy` 必须带有效会话，否则 401；`/api/login`、`/api/session`、`/api/health` 例外。
+- 会话 cookie `mj_auth` 为 HttpOnly、7 天；token 是 `exp.HMAC-SHA256`，密钥由 `SESSION_SECRET::SITE_PASSCODE` 派生。改口令或密钥会让所有旧 cookie 立即失效。
+
+**静态/本地兜底（无 Worker）**
+- `auth.js` 的 `LOCAL_PASS` 是 base64 形式的口令（`MTIzNDU2`），写入 `localStorage` 键 `lc.session.v1` 即视为登录；只在 `/api/session` 返回 404 的纯静态预览下生效。
+- 线上不要用这个兜底；它和 CF 环境变量里的口令无关。
 
 ---
 
@@ -237,21 +262,22 @@ localStorage.setItem('mj.source.v1', JSON.stringify('bd')); // 可选：默认�
    - 直连可达 → 采集可直连；浏览器端搜索/详情仍经 `/api/proxy` 绕 CORS。
 
 ### 5.2 前端配置 `assets/js/config.js`
-1. `SOURCES` 数组追加对象：`id/name/short/en/api/format/detail/timeout/color/note`。
+1. `SOURCES` 数组追加对象：`id/name/short/en/api/format/detail/timeout/color/note`；上游不支持关键词搜索（忽略 `wd`）时加 `search: false`，前端会显示“无搜索”并跳过。
 2. `CATEGORIES` 每个主分类与子分类的 `ids` 里补 `xx: [...]`；没有的子分类写空数组 `[]`。
 3. `BLOCK_IDS.xx = [屏蔽 tid]`；`BLOCK_WORDS` 已含通用成人/擦边/解说关键词，按需补充。
 
 ### 5.3 前端适配 `assets/js/api.js`
-1. 上游域名 → 源 id 识别：`getText` 末尾的 `status` 识别链（按域名关键字 `lzzyapi / ffzyapi / jyzyapi …` 识别，兜底 `yy`），加上 `xx` 对应关键字。
+1. 线路状态由 `request()` 按 `sourceId` 统一写入 `status`；**不要**再在 `getText` 里按域名猜源写状态（旧实现会把 hy/ry/bd/hh/sub 全记到 yy，失败也标 ok，已删除）。新增线路只需保证 `SOURCES` 里有对应对象。
 2. 聚合排序 `mergeItems` 的 `priority`：`{ lz:5, ff:4, hy:3, ry:3, bd:2, hh:2, jy:2, yy:1, sub:1 }`，给 `xx` 定优先级。
-3. 图片：`imgUrl`（`http://` 走代理，`https://` 直连）与 `imgProxy`（一律代理）已通用，一般无需改；新图床域名若需强制代理，再补规则。
+3. 图片：`imgUrl`（`http://` 走代理；`https://` 直连，但 `doubanio.com`、`feifeiacc.vip` 因校验 Referer 会直接走代理）与 `imgProxy`（一律代理）。新图床若返回 418/503，把它补进 `IMG_REFERER_HOSTS`。
 4. 片库排序：`sortNewest(items)` 按上映年份降序 → 更新时间降序 → id 兜底，空年份沉底；`byType`/`byTypes` 在非热度榜（`order !== 'hits'`）出口应用，热度榜保持上游顺序。选集分组标签：`player.js` 的 `groupLabel(g)` 取 `SOURCE_MAP[g.source].short → g.sourceName → g.from`，抽屉按钮、详情标签、播放器标题三处共用，勿再写死“线路 N”。
-5. 搜索相关性：`matchKeyword(item, wd)` 在片名 / 副名 / 主演 / 导演文本中命中关键词（空格分词 AND）才保留，剔除上游松匹配联想片与默认片库；`search()` 出口过滤，超时对齐源 `timeout`，避免慢源被 12s 硬超时丢掉。
+5. 搜索相关性：`matchKeyword(item, wd)` 在片名 / 副名 / 主演 / 导演文本中命中关键词（空格分词 AND）才保留，剔除上游松匹配联想片与默认片库；`search()` 出口过滤，超时对齐源 `timeout`，避免慢源被 12s 硬超时丢掉。`search: false` 的源直接返回 `unsupported`，搜索面板显示“无搜索”，`enrichDetail` 也会跳过。
 
 ### 5.4 代理白名单 `_worker.js`
 - `API_HOSTS` 集合追加新上游域名（含 `www.` 变体）。
 - 图床/媒体文件按扩展名自动放行（`MEDIA_RE` / `IMAGE_RE`），无需逐个加域名；m3u8 会被自动重写。
 - 注意：**不要再新建 `functions/xx.js`**（1.1）；旧 `functions/img.js` 的 `HOST_OK` 仅作备用，可同步补图床域名。
+- 新增静态目录时同步更新 `_worker.js` 顶部的 `PUBLIC_PATHS / PUBLIC_PREFIXES / INTERNAL_RE`：默认全部要登录，只有门禁页资源才放行。
 
 ### 5.5 静态数据兜底
 - `data/books.json` 的 `repos` 加 `"xx": "data/"`。
@@ -348,6 +374,10 @@ git push origin main
 8. **不要把原始缓存 `pages/*-raw/` 提交入库**（已 gitignore）。
 9. **版本号必须同步**：`version.txt` 与 `app.html` 的 `?v=` 一致，否则浏览器缓存旧 JS/CSS，改动不生效。
 10. **播放流不做服务端转码**：浏览器直连播放 CDN；采集只存播放地址，m3u8/ts 经代理透传 + 列表重写，不转码。
+11. **静态资源默认不公开**：只有 `PUBLIC_PATHS/PUBLIC_PREFIXES` 里的门禁页资源可匿名访问；`/data/*`、`/assets/js|css|vendor` 需登录；`scripts/`、`.github/`、`deploy/`、`SETUP.md`、`wrangler.toml` 等内部文件永远 404。新增目录先想清楚放不放行。
+12. **口令/密钥只放 CF 环境变量**：`SITE_PASSCODE`、`SESSION_SECRET` 不写进仓库、不写进本文档；`123456` 只是本地静态兜底。
+13. **不要给 `/app` 加反向跳转**：Pages 会把 `/app.html` 308 到 `/app`，反向 302 会死循环。
+14. **Pages 的 JS/CSS 边缘缓存会绕过 Worker**：Cloudflare 会把 `.js/.css` 以约 4 小时边缘缓存，登录用户访问后匿名也可能取到；所以**不要把敏感数据放进 js/css**，片目数据只放 `/data/*.json`（JSON 不参与该缓存）。
 
 ---
 
@@ -358,10 +388,17 @@ git push origin main
 - 查线上版本：`curl -s https://tv8.us.ci/version.txt` 应等于新版本号。
 
 ### 8.2 线上核验（新增线路必做）
-先登录取会话 cookie：
+先做门禁回归（不带 cookie）：
+- `curl -s -o /dev/null -w "%{http_code}" https://tv8.us.ci/SETUP.md` → **404**
+- `curl -s -o /dev/null -w "%{http_code}" https://tv8.us.ci/data/latest-jy.json` → **404**
+- `curl -s -o /dev/null -w "%{http_code}" https://tv8.us.ci/nope` → **404**
+- `curl -s -o /dev/null -w "%{http_code}" https://tv8.us.ci/app.html` → **302**
+- `curl -s -o /dev/null -w "%{http_code}" https://tv8.us.ci/` → **200**
+
+再登录取会话 cookie（口令用 CF 环境变量里的 `SITE_PASSCODE`）：
 ```bash
 curl -s -c /tmp/cj.txt -X POST "https://tv8.us.ci/api/login" \
-  -H "content-type: application/json" -d '{"password":"123456"}'
+  -H "content-type: application/json" -d "{\"password\":\"$SITE_PASSCODE\"}"
 ```
 然后带 cookie 逐项验：
 - 代理探活：`/api/proxy?u=<编码后的上游列表接口>` 返回上游 XML/JSON，HTTP 200。
@@ -376,6 +413,8 @@ curl -s -c /tmp/cj.txt -X POST "https://tv8.us.ci/api/login" \
 ### 8.3 常用探活命令
 ```bash
 curl -s https://tv8.us.ci/version.txt
+curl -s -o /dev/null -w "%{http_code}\n" https://tv8.us.ci/SETUP.md   # 应为 404
+curl -s -o /dev/null -w "%{http_code}\n" https://tv8.us.ci/nope       # 应为 404
 curl -s -b /tmp/cj.txt "https://tv8.us.ci/api/proxy?u=$(python3 -c "import urllib.parse;print(urllib.parse.quote('https://<上游列表接口>'))")" | head -c 300
 curl -s -b /tmp/cj.txt -o /dev/null -w "%{http_code} %{content_type}\n" \
   "https://tv8.us.ci/api/proxy?u=$(python3 -c "import urllib.parse;print(urllib.parse.quote('https://<封面地址>'))")"
@@ -398,6 +437,9 @@ curl -s -b /tmp/cj.txt -o /dev/null -w "%{http_code} %{content_type}\n" \
 | 手机打不开、电脑能开 | 移动网络直连源站/图床被拦；图片未走代理 | 确认图片走 `/api/proxy`；API 走同源代理；PC 能开不能证明手机通 |
 | 分类计数不对 / 某分类空 | `config.js` ids 与采集脚本 `TYPE_CAT` 不一致；counts 未重算 | 三处映射对齐（config/build/auto_update）；重跑 split 脚本 `--counts`；空分类计数置 0 |
 | 改动上线后看不到 | 版本号没 bump，浏览器缓存旧资源 | 同步 `version.txt` 与 `app.html ?v=` 再发一次；强制刷新 |
+| 登录后一直跳转/白屏 | `/app` 与 `/app.html` 互相 302 | 只让 `/app` 放行，不要再跳回 `/app.html`（3.6） |
+| 匿名能下 `data/*.json` / `SETUP.md` | Worker 白名单漏了路径 | 核对 `_worker.js` 的 `PUBLIC_* / INTERNAL_RE`；用 8.2 门禁回归 |
+| 海报 418/503 空白 | 豆瓣/非凡图床校验 Referer | 确认 `IMG_REFERER_HOSTS` 包含该域名，首次即走 `/api/proxy` |
 | Actions 采集报错 | 海外 runner 直连上游不通；Token 无推送权限 | 采集改走同源代理；检查 `AUTO_UPDATE_TOKEN`；看 Actions 日志 |
 
 ### 已知死路 / 实测限制（避免重复踩坑）
@@ -436,7 +478,7 @@ CLOUDFLARE_API_TOKEN=xxx npx wrangler@3 pages deploy <分片仓目录> \
   --project-name=xiaoyao-<线路> --branch=main
 ```
 - 分片项目里的 `_headers` 带 `Access-Control-Allow-Origin: *`，便于以后直接跨域取。
-- 环境约束：当前 VM 无 GitHub API token、无 `CLOUDFLARE_API_TOKEN`，无法自动建仓或建 Pages 项目；需要在 CF 控制台手动创建，或在具备 token 时执行上述部署。
+- 环境约束：当前 VM **没有 GitHub API token**，不能自动改仓库可见性或建仓；CF 侧可用具备 Pages 编辑权限的 API Token 设置环境变量/部署（Token 不入库）。`xiaoyao-jy` 仍需手动创建。
 
 ---
 
@@ -460,6 +502,7 @@ CLOUDFLARE_API_TOKEN=xxx npx wrangler@3 pages deploy <分片仓目录> \
 ---
 
 ## 12. 接手第一步建议
+0. 先读第 7 节红线与 3.6 门禁表，确认没有把内部文件或 `data/` 放成公开。
 1. 读 `assets/js/config.js`（线路/分类/屏蔽）与 `assets/js/api.js`（代理解析 + 优先级），这两处决定全站行为。
 2. 对照第 4 节数据字典，抽查 `data/pages/index.json`、`data/topcat/counts.json`、`home-<源>.json` 结构。
 3. 新需求先判断属于哪一类：前端展示 / 数据采集 / 代理转发 / 部署配置，再按对应章节改。
@@ -485,9 +528,28 @@ python3 scripts/auto_update.py
 node --check assets/js/api.js
 node -e "const fs=require('fs'),vm=require('vm');const c={window:{},console};vm.createContext(c);vm.runInContext(fs.readFileSync('assets/js/config.js','utf8'),c);console.log(c.window.MJ.SOURCES.map(x=>x.id));"
 
-# 登录取会话 cookie
-curl -s -c /tmp/cj.txt -X POST "https://tv8.us.ci/api/login" -H "content-type: application/json" -d '{"password":"123456"}'
+# 登录取会话 cookie（口令用环境变量 SITE_PASSCODE）
+curl -s -c /tmp/cj.txt -X POST "https://tv8.us.ci/api/login" -H "content-type: application/json" -d "{\"password\":\"$SITE_PASSCODE\"}"
 
 # 推送发布
 git add -A && git commit -m "..." && git push origin main
 ```
+
+---
+
+## 13. 2026-12-15 修复记录（版本 20261215f）
+
+本轮修复围绕「门禁只拦入口页」展开，均已上线：
+
+1. **静态资源门禁收紧**：`/data/*`、`/assets/js|css|vendor` 需登录；`scripts/`、`.github/`、`deploy/`、`SETUP.md`、`wrangler.toml` 等内部文件永远 404；不存在的路径统一 404（不再回退成 200 门禁页）。
+2. **轮换口令与会话密钥**：Pages 的 Production/Preview 已设置 `SITE_PASSCODE`、`SESSION_SECRET`；旧口令 401、旧 cookie 全部失效。口令值不在仓库/本文档里。
+3. **修复 `/app` 重定向死循环**：Pages 把 `/app.html` 308 到 `/app`，Worker 不再反向跳。
+4. **线路状态归属**：删除 `getText` 里按域名猜源写 `status` 的逻辑，状态只由 `request()` 按真实 `sourceId` 写。
+5. **合并线路起播**：详情页「匹配其它线路」后，播放按钮改用合并后的 `groups`，匹配到的线路能在播放器里看到；匹配成功自动启用按钮。
+6. **极速线路无搜索**：`config.js` 的 `yy` 标记 `search:false`，搜索面板显示「无搜索」，搜索/自动匹配跳过。
+7. **分类映射补全**：`anime/ai` 补 `ff`，`sports` 四个子类补 `ff/yy` 空数组。
+8. **图床 Referer**：豆瓣 `doubanio.com`、非凡 `feifeiacc.vip` 首次即走 `/api/proxy`，解决 418/503 空白海报。
+9. **catalog 兜底**：补 `data/catalog-lz.json`、`catalog-ff.json`、`catalog-yy.json`。
+10. **版本号**：`version.txt` 与 `app.html ?v=` 统一为 `20261215f`。
+
+> **仍未处理**：GitHub 主仓目前是公开的，`data/*.json` 与本文档可从 GitHub 直接下载；站点侧门禁无法覆盖仓库内容，建议尽快把仓库改为 Private（见 3.1、第 7 节）。
