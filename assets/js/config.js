@@ -84,6 +84,7 @@
         { key: 'docfilm', name: '纪录电影', en: 'DOC FILM', ids: { lz: [20], ff: [20], yy: [20], hy: [16], ry: [20], bd: [], hh: [] } },
         { key: 'trailer', name: '预告片', en: 'TRAILER', ids: { lz: [45], ff: [45], yy: [93], hy: [31], ry: [45], bd: [], hh: [39] } },
         { key: 'animation', name: '动画电影', en: 'ANIMATION', ids: { lz: [49], ff: [49], yy: [41], hy: [23], ry: [47], bd: [39], hh: [23] } },
+        { key: 'ethic', name: '伦理片', en: 'ETHIC', ids: { lz: [34], ff: [34], yy: [], hy: [8], ry: [], bd: [55, 57, 58, 59], hh: [8], sub: [22] } },
       ],
     },
     {
@@ -163,16 +164,16 @@
     });
   });
 
-  const BLOCK_WORDS = /福利|倫理|伦理|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級|电影解说|解说/i;
+  const BLOCK_WORDS = /福利|擦边|擦邊|里番|写真|約炮|约炮|色情|电影解说|解说/i;
   const BLOCK_IDS = {
-    lz: [34],
-    ff: [34, 35],
+    lz: [],
+    ff: [35],
     yy: [19, 61, 118],
-    hy: [8, 49],
+    hy: [49],
     ry: [35],
-    bd: [55],
-    hh: [8],
-    sub: [22, 44],
+    bd: [],
+    hh: [],
+    sub: [44],
   };
 
 
