@@ -820,7 +820,11 @@
     $('#sourcePill').setAttribute('aria-expanded', String(open));
     if (open) {
       paintStatus();
-      placeMenu(menu, $('#sourcePill'));
+      // 手机端 pill 是隐藏的，锚到可见的 mini 按钮
+      const anchor = innerWidth <= 900
+        ? ($('#railSource') || $('#sourcePill'))
+        : ($('#sourcePill') || $('#railSource'));
+      placeMenu(menu, anchor);
     }
   }
   function toggleAccountMenu(force) {
@@ -840,9 +844,25 @@
   }
   function placeMenu(menu, anchor) {
     if (!anchor) return;
+    // 手机端：贴底弹出，避免被隐藏的锚点算到屏幕外
+    if (innerWidth <= 900) {
+      menu.style.width = 'auto';
+      menu.style.left = '10px';
+      menu.style.right = '10px';
+      menu.style.top = 'auto';
+      menu.style.bottom = 'calc(78px + env(safe-area-inset-bottom))';
+      menu.style.maxHeight = '62vh';
+      menu.style.overflowY = 'auto';
+      menu.style.borderRadius = '18px';
+      return;
+    }
     const r = anchor.getBoundingClientRect();
     const w = Math.min(340, innerWidth - 24);
     menu.style.width = w + 'px';
+    menu.style.bottom = 'auto';
+    menu.style.maxHeight = '';
+    menu.style.overflowY = '';
+    menu.style.borderRadius = '';
     menu.style.top = Math.min(innerHeight - 80, r.bottom + 10) + 'px';
     menu.style.right = Math.max(12, innerWidth - r.right) + 'px';
     menu.style.left = 'auto';
