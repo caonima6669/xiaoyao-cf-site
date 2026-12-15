@@ -405,3 +405,133 @@ html{scrollbar-width:thin;scrollbar-color:#c3c9d2 transparent}
 /* 横向滚动的跑马灯不显示滚动条 */
 .mq{scrollbar-width:none}
 .mq::-webkit-scrollbar{height:0;width:0;display:none}
+
+/* ===== MOBILE NAV + GRID ===== */
+@media (max-width:900px){
+  :root{--top:98px}
+
+  .topbar{
+    height:auto!important;min-height:54px;
+    flex-wrap:wrap;align-items:center;gap:8px 10px;
+    padding:8px 12px!important;
+  }
+  .brand{order:1}
+  .brand-mark{width:24px;height:24px}
+  .brand-word{font-size:19px}
+  .searchbar{order:2;margin-left:auto;flex:1 1 150px;max-width:none;height:34px}
+  .tb-right{order:3;gap:8px}
+  .tb-date{display:none}
+
+  /* 分类导航：整条可左右滑动，不再隐藏 */
+  .mainnav{
+    order:4;display:flex!important;flex:0 0 100%;
+    height:44px;margin:2px -12px 0;padding:0 6px;
+    overflow-x:auto;overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;
+    border-top:1px solid rgba(255,255,255,.07);
+    scrollbar-width:none;
+  }
+  .mainnav::-webkit-scrollbar{display:none;width:0;height:0}
+  .mainnav a{
+    flex:0 0 auto;height:44px;line-height:44px;padding:0 14px;
+    font-size:15px;white-space:nowrap;
+  }
+  .mainnav a.is-on::after{left:14px;right:14px;bottom:0}
+
+  .subbar{top:98px!important;height:auto!important;min-height:34px;padding:4px 12px!important}
+  .subbar-links{
+    display:flex!important;overflow-x:auto;white-space:nowrap;
+    scrollbar-width:none;gap:4px;
+  }
+  .subbar-links::-webkit-scrollbar{display:none;width:0;height:0}
+}
+
+@media (max-width:560px){
+  .poster-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px 6px!important}
+  .pcard-title{font-size:12.5px;line-height:1.35}
+  .pcard-sub{font-size:11px;margin-top:2px}
+  .pcard-src,.pcard-note{font-size:10px}
+  .mq-card{width:112px}
+  .searchbar{flex:1 1 96px;height:32px}
+  .topbar{padding:7px 10px!important}
+  .mainnav{margin:2px -10px 0;padding:0 4px}
+  .ep-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+
+/* ===== MOBILE TOPBAR POLISH ===== */
+@media (max-width:900px){
+  .tb-right{gap:8px}
+  .src-mini{
+    width:34px;height:34px;border-radius:9px;
+    border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.05);
+    display:grid;place-items:center;
+    color:rgba(255,255,255,.78);
+  }
+  .src-mini svg{width:16px;height:16px;display:block}
+  .src-mini:active{background:rgba(255,255,255,.12)}
+  .tb-right .icon-btn{
+    display:inline-grid!important;place-items:center;
+    width:34px;height:34px;border-radius:9px;
+    border:1px solid rgba(255,255,255,.12);
+    color:rgba(255,255,255,.72);
+  }
+  .tb-right .icon-btn svg{width:15px;height:15px}
+  .brand{gap:7px}
+  .brand-en{display:none}
+}
+
+/* ===== MOBILE TABBAR ===== */
+.tabbar{display:none}
+
+@media (max-width:900px){
+  .tabbar{
+    position:fixed;left:0;right:0;bottom:0;z-index:120;
+    display:flex;align-items:stretch;
+    background:rgba(15,18,22,.96);
+    backdrop-filter:blur(14px) saturate(1.2);
+    border-top:1px solid rgba(255,255,255,.09);
+    padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+    box-shadow:0 -8px 24px rgba(0,0,0,.28);
+  }
+  .tabbar a{
+    flex:1 1 0;min-width:0;
+    display:flex;align-items:center;justify-content:center;
+    height:42px;border-radius:10px;
+    font-size:13.5px;color:rgba(255,255,255,.62);
+    letter-spacing:.02em;position:relative;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .tabbar a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tabbar a:active{background:rgba(255,255,255,.08)}
+  .tabbar a.is-on{
+    color:#fff;font-weight:700;
+    background:rgba(216,35,42,.16);
+  }
+  .tabbar a.is-on::after{
+    content:'';position:absolute;bottom:3px;left:50%;transform:translateX(-50%);
+    width:16px;height:2px;border-radius:2px;background:var(--accent);
+  }
+
+  /* 内容别被底部条挡住 */
+  .app-shell{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+  .app-foot{padding-bottom:calc(14px + env(safe-area-inset-bottom))!important}
+}
+
+/* ===== MOBILE SEC COUNT ===== */
+@media (max-width:900px){
+  /* app.css 在手机端把数量隐藏了，这里强制显示 */
+  .sec-tools .sec-count{display:inline-block!important}
+  .sec-tools{gap:10px!important;flex-wrap:nowrap;align-items:center}
+  .sec-count{font-size:11.5px!important;letter-spacing:0}
+  .sec-count b{font-size:12.5px!important}
+  .sec-link{font-size:12.5px!important;white-space:nowrap}
+  .sec-head{gap:8px;align-items:center!important}
+  .sec-head h2{font-size:19px}
+}
+@media (max-width:560px){
+  .sec-count{font-size:11px!important}
+  .sec-count b{font-size:12px!important}
+  .sec-link{font-size:12px!important}
+  .sec-link span{display:none}   /* 小屏只留「查看更多」文字，箭头省略 */
+}
