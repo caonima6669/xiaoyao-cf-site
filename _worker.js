@@ -30,6 +30,29 @@ const CORS = {
   'access-control-expose-headers': 'Content-Length, Content-Range, Accept-Ranges',
 };
 
+// 门禁页本身及其资源保持公开，其余静态文件（data / js / css / 分片）都要登录
+const PUBLIC_PATHS = new Set(['/', '/index.html', '/favicon.ico', '/robots.txt', '/version.txt']);
+const PUBLIC_PREFIXES = ['/assets/gate/', '/assets/img/', '/assets/fonts/'];
+// 仓库内部文件：即使登录也不对外提供，避免泄露口令、采集脚本与部署配置
+const INTERNAL_RE = /^\/(?:scripts|deploy|\.github)(?:\/|$)|^\/(?:setup\.md|third_party_notices\.md|readme\.md|wrangler\.toml|_headers|_worker\.js|\.gitignore|package\.json|package-lock\.json)$/i;
+
+function isPublicPath(p) {
+  const s = p.toLowerCase();
+  if (PUBLIC_PATHS.has(s)) return true;
+  return PUBLIC_PREFIXES.some((pre) => s.startsWith(pre));
+}
+
+function notFound() {
+  return new Response('Not Found', {
+    status: 404,
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -43,7 +66,7 @@ export default {
       } catch (_) { break; }
     }
     path = path.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
-    const gatePath = path.toLowerCase().replace(/\/+$/, '');
+    const gatePath = path.toLowerCase().replace(/\/+$/, '') || '/';
 
     if (path === '/api/login') return handleLogin(request, env, url);
     if (path === '/api/logout') return handleLogout(url);
@@ -56,11 +79,18 @@ export default {
       return handleProxy(request, url, ctx);
     }
 
-    // 影视站入口需要登录；设计师首页保持公开
-    if (gatePath === '/app.html' || gatePath === '/app') {
-      if (!(await isAuthed(request, env))) {
-        return Response.redirect(new URL('/?access=1', url).toString(), 302);
-      }
+    if (INTERNAL_RE.test(gatePath)) return notFound();
+
+    const authed = await isAuthed(request, env);
+
+    if (gatePath === '/app') {
+      return Response.redirect(new URL('/app.html', url).toString(), 302);
+    }
+    // 影视站入口需要登录；门禁页与它的图片/音频保持公开
+    if (gatePath === '/app.html') {
+      if (!authed) return Response.redirect(new URL('/?access=1', url).toString(), 302);
+    } else if (!isPublicPath(gatePath) && !authed) {
+      return notFound();
     }
 
     const res = await env.ASSETS.fetch(request);
@@ -70,6 +100,12 @@ export default {
       headers: new Headers(res.headers),
     });
     const ct = out.headers.get('content-type') || '';
+
+    // Pages 的 SPA 回退会把不存在的路径返回成 200 的 index.html。
+    // 除三个真实页面外，一律改回 404，避免 JSON/图片/接口路径拿到 HTML。
+    const isPage = path === '/' || path === '/index.html' || path === '/app.html';
+    if (out.status === 200 && ct.includes('text/html') && !isPage) return notFound();
+
     if (ct.includes('text/html')) {
       out.headers.set('x-frame-options', 'SAMEORIGIN');
       out.headers.set('x-content-type-options', 'nosniff');
