@@ -262,7 +262,7 @@
       const st = Api.status[s.id] || {};
       let label = '待连接';
       let cls = 'idle';
-      if (st.state === 'ok') { label = st.local ? '本地' : (st.slow ? Math.round(st.ms / 1000) + 's' : Math.round(st.ms) + 'ms'); cls = st.slow && !st.local ? 'slow' : 'ok'; }
+      if (st.state === 'ok') { label = st.local ? '本地开挂' : (st.slow ? Math.round(st.ms / 1000) + 's' : Math.round(st.ms) + 'ms'); cls = st.slow && !st.local ? 'slow' : 'ok'; }
       else if (st.state === 'error') { label = st.error === 'timeout' ? '超时' : '离线'; cls = 'err'; }
       return `<div class="status-row"><i class="dot ${cls}" style="--c:${s.color}"></i><span>${esc(s.name)}</span><b>${esc(label)}</b></div>`;
     }).join('');
@@ -923,7 +923,7 @@
     return SOURCES.map((s) => {
       const st = Api.status[s.id] || {};
       let label = '待连接', cls = 'idle';
-      if (st.state === 'ok') { label = st.local ? '本地' : (st.slow ? Math.round(st.ms / 1000) + 's' : Math.round(st.ms) + 'ms'); cls = st.slow && !st.local ? 'slow' : 'ok'; }
+      if (st.state === 'ok') { label = st.local ? '本地开挂' : (st.slow ? Math.round(st.ms / 1000) + 's' : Math.round(st.ms) + 'ms'); cls = st.slow && !st.local ? 'slow' : 'ok'; }
       else if (st.state === 'error') { label = '超时'; cls = 'err'; }
       return `<button class="src-option${s.id === state.source ? ' is-on' : ''}" type="button" role="menuitem" data-source="${s.id}">
         <i class="dot ${cls}" style="--c:${s.color}"></i>
