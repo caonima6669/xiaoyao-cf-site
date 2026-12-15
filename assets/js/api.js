@@ -51,6 +51,24 @@
       .toLowerCase();
   }
 
+  function normText(s) {
+    return String(s || '')
+      .replace(/[《》【】\[\]（）()·•.,，。:：!！?？'"“”‘’\-_/\\|#]/g, '')
+      .replace(/\s+/g, '')
+      .toLowerCase();
+  }
+
+  /* 搜索相关性：片名 / 副名 / 主演 / 导演 任一文本命中关键词（多段空格分词 AND）。
+     上游 wd 为松模糊匹配，会混入联想片与默认片库，前端据此剔除噪声。 */
+  function matchKeyword(item, wd) {
+    const q = String(wd || '').trim();
+    if (!q) return true;
+    const parts = q.split(/\s+/).filter(Boolean).map(normText);
+    if (!parts.length) return true;
+    const hay = [item.name, item.sub, item.actor, item.director].map(normText).join(' ');
+    return parts.every((p) => hay.includes(p));
+  }
+
   function parseGroups(playFrom, playUrl) {
     const froms = String(playFrom || '').split('$$$');
     const groups = String(playUrl || '').split('$$$');
@@ -420,8 +438,11 @@
     }).catch(() => []);
   }
 
-  function search(sourceId, wd, page) {
-    return request(sourceId, { ac: 'videolist', wd: wd, pg: page || 1 }, { timeout: 12000 });
+  async function search(sourceId, wd, page) {
+    const source = SOURCE_MAP[sourceId];
+    const data = await request(sourceId, { ac: 'videolist', wd: wd, pg: page || 1 }, { timeout: source.timeout || 13000 });
+    data.items = (data.items || []).filter((it) => matchKeyword(it, wd));
+    return data;
   }
 
   async function detail(sourceId, id) {
