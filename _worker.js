@@ -288,10 +288,18 @@ async function handleProxy(request, url, ctx) {
   const ct = (upstream.headers.get('content-type') || '').toLowerCase();
   let needRewrite = isPlaylist || ct.includes('mpegurl') || ct.includes('m3u8');
   let preText = null;
-  // 直播源里有些 HLS 地址不带 .m3u8 后缀：live=1 时按内容判断是否需要重写子资源
-  if (!needRewrite && liveMode && request.method === 'GET') {
-    preText = await upstream.text();
-    needRewrite = /^\s*#EXTM3U/i.test(preText);
+  let preBody = null;
+  // 直播源里有些 HLS 地址不带 .m3u8 后缀：live=1 时按内容判断是否需要重写子资源；
+  // 已经带媒体后缀的分片（ts/m4s 等）直接流式透传，避免被误当文本读取
+  if (!needRewrite && liveMode && !looksMedia && request.method === 'GET') {
+    const buf = new Uint8Array(await upstream.arrayBuffer());
+    const head = new TextDecoder().decode(buf.slice(0, 24));
+    if (/^\s*#EXTM3U/i.test(head)) {
+      preText = new TextDecoder().decode(buf);
+      needRewrite = true;
+    } else {
+      preBody = buf;
+    }
   }
 
   if (needRewrite) {
@@ -322,8 +330,8 @@ async function handleProxy(request, url, ctx) {
     });
   }
 
-  if (preText != null) {
-    return new Response(request.method === 'HEAD' ? null : preText, {
+  if (preBody != null) {
+    return new Response(request.method === 'HEAD' ? null : preBody, {
       status: upstream.status,
       headers: {
         ...CORS,
