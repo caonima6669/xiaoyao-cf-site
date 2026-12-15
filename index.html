@@ -397,58 +397,8 @@
       tone(783.99, 0.55, 0.15, 'sine', 0.1);
       tone(1046.5, 0.95, 0.12, 'sine', 0.2);
       tone(1567.98, 0.75, 0.06, 'sine', 0.28);
-      noise(0.5, 0.06, 2600);
     }
   };
-
-  /* ---------- 环境底噪：低频垫 + 风声，循环，随 SFX 开关 ---------- */
-  var amb = null;
-  function startAmb() {
-    var c = audio(); if (!c || amb) return;
-    var g = c.createGain();
-    g.gain.value = 0.0001;
-    g.connect(master);
-
-    var o1 = c.createOscillator(), o2 = c.createOscillator();
-    o1.type = 'sine'; o1.frequency.value = 55;
-    o2.type = 'triangle'; o2.frequency.value = 82.5;
-    var lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 340;
-    var gLow = c.createGain(); gLow.gain.value = 0.55;
-    o1.connect(lp); o2.connect(lp); lp.connect(gLow); gLow.connect(g);
-
-    var len = Math.floor(c.sampleRate * 4);
-    var buf = c.createBuffer(1, len, c.sampleRate);
-    var dd = buf.getChannelData(0);
-    for (var i = 0; i < len; i++) dd[i] = (Math.random() * 2 - 1) * 0.5;
-    var ns = c.createBufferSource(); ns.buffer = buf; ns.loop = true;
-    var bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 540; bp.Q.value = 0.65;
-    var gWind = c.createGain(); gWind.gain.value = 0.34;
-    ns.connect(bp); bp.connect(gWind); gWind.connect(g);
-
-    var lfo = c.createOscillator(); lfo.frequency.value = 0.08;
-    var lg = c.createGain(); lg.gain.value = 0.05;
-    lfo.connect(lg); lg.connect(g.gain);
-
-    g.gain.setValueAtTime(0.0001, c.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.16, c.currentTime + 3.2);
-
-    o1.start(); o2.start(); ns.start(); lfo.start();
-    amb = { g: g, o1: o1, o2: o2, ns: ns, lfo: lfo };
-  }
-  function stopAmb() {
-    if (!amb) return;
-    var c = ac; if (c) {
-      try {
-        amb.g.gain.cancelScheduledValues(c.currentTime);
-        amb.g.gain.setTargetAtTime(0.0001, c.currentTime, 0.25);
-      } catch (_) {}
-      var a = amb;
-      setTimeout(function () {
-        try { a.o1.stop(); a.o2.stop(); a.ns.stop(); a.lfo.stop(); } catch (_) {}
-      }, 700);
-    }
-    amb = null;
-  }
 
   var sfxBtn = $('#sfx');
   function paintSfx() {
@@ -462,7 +412,7 @@
       sfxOn = !sfxOn;
       try { localStorage.setItem(SFX_KEY, sfxOn ? '1' : '0'); } catch (_) {}
       paintSfx();
-      if (sfxOn) { sfx.focus(); startAmb(); } else { stopAmb(); }
+      if (sfxOn) sfx.focus();
     });
   }
 
@@ -471,7 +421,6 @@
   /* 首次任意交互时解锁音频（浏览器自动播放策略），同时起环境底噪 */
   function unlock() {
     audio();
-    if (sfxOn) startAmb();
     window.removeEventListener('pointerdown', unlock);
     window.removeEventListener('keydown', unlock);
   }
@@ -519,7 +468,6 @@
     }).then(function (res) {
       if (res.ok) {
         btn.textContent = '进 入 中';
-        stopAmb();
         sfx.success();
         document.body.classList.add('granted');
         setTimeout(function () { location.replace('/app.html'); }, 950);
