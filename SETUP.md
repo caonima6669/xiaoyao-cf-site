@@ -19,7 +19,7 @@
 | GitHub 仓 | `git@github.com:caonima6669/xiaoyao-cf-site.git` |
 | 本地开发分支 | `cf-pages`；推送远端 `main`：`git push origin cf-pages:main` |
 | 当前版本号 | 见 `version.txt`（页面静态资源 `?v=` 与之同步） |
-| 已有线路 | `lz` 量子、`ff` 非凡、`yy` 极速、`hy` 虎牙、`ry` 如意、`bd` 豆瓣、`hh` 花花、`sub` 速播 |
+| 已有线路 | `lz` 量子、`ff` 非凡、`yy` 极速、`hy` 虎牙、`ry` 如意、`bd` 豆瓣、`hh` 花花、`sub` 速播、`jy` 金鹰 |
 | 采集约束 | 单文件 < 25MB；文件总数 < 20000；仓库大小无硬性限制 |
 
 > 历史上 `6tv.cc.cd` 被 SNI 拦截不可用，`0tv.cc.cd` 是旧 GitHub Pages 未更新；主推 `tv8.us.ci`。
@@ -424,6 +424,7 @@ git add -A && git commit -m "..." && git push origin cf-pages:main
 | bd | `xiaoyao-bd` | 3 片 / 49 MB | `/shard/bd/00N.json` |
 | hh | `xiaoyao-hh` | 4 片 / 94 MB | `/shard/hh/00N.json` |
 | sub | `xiaoyao-sub` | 4 片 / 96 MB | `/shard/sub/00N.json` |
+| jy | `xiaoyao-jy` | 5 片 / 98 MB | `/shard/jy/00N.json`（分片仓 `caonima6669/mujian-shard-04`，`data/jy/`） |
 
 - `data/pages/index.json` 每个分片带 `base: "/shard/"`，实际地址是 `base + file`。
 - `functions/shard/[[path]].js` 同源代理：`/shard/<线路>/00N.json` → `https://xiaoyao-<线路>.pages.dev/data/<线路>/00N.json`，边缘缓存 7 天。境内走主站域名，不依赖 `pages.dev`，不需要额外 DNS。
