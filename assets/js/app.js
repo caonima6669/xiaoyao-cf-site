@@ -545,6 +545,7 @@
         const c = s.counts[src.id];
         let text = '搜索中…';
         if (c === 'error') text = '超时';
+        else if (c === 'unsupported') text = '无搜索';
         else if (typeof c === 'number') text = c + ' 条';
         return `<span class="search-src ${c === 'error' ? 'err' : typeof c === 'number' ? 'ok' : ''}"><i style="--c:${src.color}"></i>${src.short} <b>${text}</b></span>`;
       }).join('');
@@ -556,6 +557,7 @@
       if (t !== state.token || state.search !== s) return;
       s.done += 1;
       if (r.error) { s.counts[src.id] = 'error'; s.error += 1; updateCounts(); return; }
+      if (r.unsupported) { s.counts[src.id] = 'unsupported'; updateCounts(); return; }
       const items = (r.items || []).filter((x) => x.name);
       s.counts[src.id] = items.length;
       items.forEach((x) => {
@@ -715,7 +717,7 @@
     if (btn && !silent) { btn.disabled = true; btn.querySelector('span').textContent = '正在匹配…'; }
     let added = 0;
     for (const src of SOURCES) {
-      if (src.id === d.item.source) continue;
+      if (src.id === d.item.source || src.search === false) continue;
       try {
         const r = await Api.search(src.id, d.item.name, 1);
         const match = (r.items || []).find((x) => Api.titleKey(x.name) === Api.titleKey(d.item.name) && (!d.item.year || !x.year || x.year === d.item.year));
@@ -734,6 +736,8 @@
     if (t !== state.token || !state.detail) return;
     if (added) {
       refreshDetailPlay();
+      const playBtn = $('[data-play-key]');
+      if (playBtn) playBtn.disabled = false;
       toast((silent ? '已自动匹配 ' : '已找到 ') + added + ' 条线路', '选集上方可直接切换');
     } else if (!silent) {
       if (btn) { btn.disabled = false; btn.querySelector('span').textContent = '匹配其它线路'; }
@@ -1044,7 +1048,9 @@
         const d = state.detail;
         if (!d) return;
         const hist = Store.history().find((h) => h.key === d.item.key);
-        playItem(d.item, hist ? hist.groupIndex : 0, hist ? hist.epIndex : 0, hist ? hist.time : 0);
+        // 用合并后的线路列表起播，否则「匹配其它线路」加进来的片源在播放器里看不到
+        const item = { ...d.item, groups: d.groups };
+        playItem(item, hist ? hist.groupIndex : 0, hist ? hist.epIndex : 0, hist ? hist.time : 0);
         return;
       }
       const resume = e.target.closest('[data-resume]');

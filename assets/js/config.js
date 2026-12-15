@@ -32,6 +32,7 @@
       id: 'yy', name: '极速线路', short: '极速', en: 'VELOCITY',
       api: 'https://api.yyzy-tv.vip/inc/ldg_api.php',
       format: 'xml', detail: 'ac=detail&ids=', timeout: 22000,
+      search: false, // 上游忽略 wd 参数，只会返回默认片库，搜索时跳过
       color: '#7dd3fc', note: '备用 · 老片多',
     },
     {
@@ -124,7 +125,7 @@
         { key: 'western', name: '欧美动漫', en: 'US / EU', ids: { lz: [31], ff: [31], yy: [68], hy: [26], ry: [31], bd: [31], hh: [26], jy: [26] } },
         { key: 'hktw', name: '港台动漫', en: 'HK / TW', ids: { lz: [32], ff: [32], yy: [69], hy: [], ry: [32], bd: [], hh: [], jy: [] } },
         { key: 'overseas', name: '海外动漫', en: 'OVERSEAS', ids: { lz: [33], ff: [33], yy: [70], hy: [], ry: [33], bd: [], hh: [], jy: [] } },
-        { key: 'ai', name: 'AI漫剧', en: 'AI COMIC', ids: { lz: [52], yy: [117], hy: [50], ry: [], bd: [], hh: [53], jy: [48] } },
+        { key: 'ai', name: 'AI漫剧', en: 'AI COMIC', ids: { lz: [52], ff: [], yy: [117], hy: [50], ry: [], bd: [], hh: [53], jy: [48] } },
       ],
     },
     { key: 'doc', name: '纪录', en: 'DOCS', ids: { lz: [20], ff: [20], yy: [20], hy: [16], ry: [20], bd: [], hh: [16], jy: [16] }, subs: [] },
@@ -137,10 +138,10 @@
       key: 'sports', name: '体育', en: 'SPORTS',
       ids: { lz: [36, 37, 38, 39, 40], ff: [], yy: [], hy: [29,32,33,35], ry: [37,38,39], bd: [48], hh: [40,41,42,43,44], jy: [29,32,33,34,35] },
       subs: [
-        { key: 'football', name: '足球', en: 'FOOTBALL', ids: { lz: [37], hy: [32], ry: [37], bd: [], hh: [41], jy: [32] } },
-        { key: 'basketball', name: '篮球', en: 'BASKETBALL', ids: { lz: [38], hy: [33], ry: [38], bd: [], hh: [42], jy: [33] } },
-        { key: 'tennis', name: '网球', en: 'TENNIS', ids: { lz: [39], hy: [], ry: [39], bd: [], hh: [], jy: [] } },
-        { key: 'snooker', name: '斯诺克', en: 'SNOOKER', ids: { lz: [40], hy: [], ry: [], bd: [], hh: [], jy: [] } },
+        { key: 'football', name: '足球', en: 'FOOTBALL', ids: { lz: [37], ff: [], yy: [], hy: [32], ry: [37], bd: [], hh: [41], jy: [32] } },
+        { key: 'basketball', name: '篮球', en: 'BASKETBALL', ids: { lz: [38], ff: [], yy: [], hy: [33], ry: [38], bd: [], hh: [42], jy: [33] } },
+        { key: 'tennis', name: '网球', en: 'TENNIS', ids: { lz: [39], ff: [], yy: [], hy: [], ry: [39], bd: [], hh: [], jy: [] } },
+        { key: 'snooker', name: '斯诺克', en: 'SNOOKER', ids: { lz: [40], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], jy: [] } },
       ],
     },
   ];

@@ -295,7 +295,6 @@
     const p = (async () => {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeout);
-      const started = Date.now();
       try {
         const doFetch = async () => {
           const r = await fetch(proxyUrl(url), {
@@ -334,14 +333,6 @@
       } finally {
         clearTimeout(timer);
         inflight.delete(key);
-        const ms = Date.now() - started;
-        const srcId = url.indexOf('lzzyapi') > -1 ? 'lz' : url.indexOf('ffzyapi') > -1 ? 'ff' : url.indexOf('jyzyapi') > -1 ? 'jy' : 'yy';
-        status[srcId] = {
-          state: 'ok', ms,
-          at: Date.now(),
-          count: status[srcId] ? status[srcId].count : 0,
-          slow: ms > 5000,
-        };
       }
     })();
     inflight.set(key, p);
@@ -439,6 +430,11 @@
 
   async function search(sourceId, wd, page) {
     const source = SOURCE_MAP[sourceId];
+    if (!source) throw new Error('未知线路');
+    // 部分上游不支持关键词（忽略 wd，返回默认片库），直接标记为无搜索能力
+    if (source.search === false) {
+      return { items: [], page: 1, pagecount: 1, total: 0, source: sourceId, unsupported: true };
+    }
     const data = await request(sourceId, { ac: 'videolist', wd: wd, pg: page || 1 }, { timeout: source.timeout || 13000 });
     data.items = (data.items || []).filter((it) => matchKeyword(it, wd));
     return data;
