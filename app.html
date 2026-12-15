@@ -1,32 +1,25 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
-<script>
-(function(){try{var k='lc.session.v1',r=localStorage.getItem(k),ok=false;if(r){var d=JSON.parse(r);ok=!!(d&&d.exp>Date.now());}if(!ok){try{ok=sessionStorage.getItem(k)==='1';}catch(e){}}if(!ok){location.replace('./?access=1');}}catch(e){location.replace('./?access=1');}})();
-</script>
-
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
-<meta name="theme-color" content="#08080a">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
+<meta name="theme-color" content="#ffffff">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
 <meta name="referrer" content="no-referrer">
 <title>逍遥 XIAOYAO · 私人放映室</title>
 <meta name="description" content="逍遥私人放映室">
 <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/app.css?v=20261214cb">
-<link rel="stylesheet" href="assets/css/skin.css?v=20261214cb">
+<link rel="stylesheet" href="assets/css/app.css?v=20261216n">
+<link rel="stylesheet" href="assets/css/skin.css?v=20261216n">
 </head>
 <body>
 
-<!-- ================= SVG SPRITE ================= -->
 <svg class="svg-sprite" aria-hidden="true" width="0" height="0">
   <defs>
     <symbol id="i-logo" viewBox="0 0 48 48">
-      <rect x="2" y="2" width="44" height="44" rx="13" fill="none" stroke="currentColor" stroke-width="1.6"/>
-      <path d="M15 34V14h4.4l4.6 8.6 4.6-8.6H33v20h-4.6V23.4L24 31.2l-4.4-7.8V34z" fill="currentColor"/>
-      <circle cx="37" cy="11" r="3" fill="#c8ff3e"/>
+      <path class="lg-arch" d="M4.4 43V20A19.6 19.6 0 0 1 43.6 20v23" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+      <path class="lg-curtain" d="M6 42V20A18 18 0 0 1 21.2 2.4C20.2 12.4 17.4 27 15.2 42Z" fill="currentColor"/>
+      <path class="lg-curtain" d="M42 42V20A18 18 0 0 0 26.8 2.4C27.8 12.4 30.6 27 32.8 42Z" fill="currentColor"/>
     </symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
     <symbol id="i-library" viewBox="0 0 24 24"><rect x="3.5" y="4" width="4" height="16" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="10" y="4" width="4" height="16" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m17 5.2 3.3-1 3.2 14.6-3.3.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
@@ -60,103 +53,94 @@
   </defs>
 </svg>
 
-<!-- ================= BOOT ================= -->
 <div class="boot" id="boot">
-  <div class="boot-mark"><svg><use href="#i-logo"/></svg></div>
+  <svg class="boot-mark"><use href="#i-logo"/></svg>
   <div class="boot-word">逍遥</div>
   <div class="boot-line"><i></i></div>
   <div class="boot-sub">PRIVATE SCREENING ROOM</div>
 </div>
 
-<!-- ================= APP ================= -->
 <div class="app-shell" id="shell">
-  <aside class="rail">
-    <a class="rail-logo" href="#/home" aria-label="逍遥首页">
-      <svg><use href="#i-logo"/></svg>
-      <span class="rail-logo-word">逍遥</span>
+
+  <header class="topbar">
+    <a class="brand" href="#/home" aria-label="逍遥首页">
+      <svg class="brand-mark"><use href="#i-logo"/></svg>
+      <span class="brand-word">逍遥</span>
+      <i class="brand-en">XIAOYAO</i>
     </a>
 
-    <nav class="rail-nav" aria-label="主导航">
-      <a href="#/home" data-nav="home" title="首页"><svg><use href="#i-home"/></svg><span>首页</span></a>
-      <a href="#/browse/movie" data-nav="browse" title="片库"><svg><use href="#i-library"/></svg><span>片库</span></a>
-      <a href="#/search" data-nav="search" title="搜索"><svg><use href="#i-search"/></svg><span>搜索</span></a>
-      <a href="#/favorites" data-nav="favorites" title="收藏"><svg><use href="#i-heart"/></svg><span>收藏</span></a>
-      <a href="#/history" data-nav="history" title="记录"><svg><use href="#i-clock"/></svg><span>记录</span></a>
+    <nav class="mainnav">
+      <a href="#/home" data-nav="home">首页</a>
+      <a href="#/browse/movie" data-nav="cat" data-cat="movie">电影</a>
+      <a href="#/browse/tv" data-nav="cat" data-cat="tv">剧集</a>
+      <a href="#/browse/anime" data-nav="cat" data-cat="anime">动漫</a>
+      <a href="#/browse/variety" data-nav="cat" data-cat="variety">综艺</a>
+      <a href="#/browse/short" data-nav="cat" data-cat="short">短剧</a>
     </nav>
 
-    <div class="rail-foot">
-      <button class="rail-btn" id="railSource" type="button" title="切换线路">
-        <svg><use href="#i-spark"/></svg><span>线路</span>
+    <form class="searchbar" id="globalSearch" autocomplete="off">
+      <svg class="sb-ico"><use href="#i-search"/></svg>
+      <input id="globalSearchInput" type="search" placeholder="搜索片名 / 演员 / 导演" aria-label="搜索影片">
+      <kbd>/</kbd>
+    </form>
+
+    <div class="tb-right">
+      <button class="src-mini" id="railSource" type="button" aria-label="切换线路"><svg><use href="#i-spark"/></svg></button>
+      <button class="source-pill" id="sourcePill" type="button" aria-haspopup="true" aria-expanded="false">
+        <span class="status-dot" id="sourceDot"></span>
+        <span id="sourcePillName">量子线路</span>
+        <svg><use href="#i-chevron"/></svg>
       </button>
-      <button class="rail-btn" id="logoutBtn" type="button" title="退出登录">
-        <svg><use href="#i-logout"/></svg><span>退出</span>
-      </button>
+      <span class="tb-date" id="tbDate">12.15 / TUE</span>
+      <button class="icon-btn" id="logoutBtn" type="button" aria-label="退出登录"><svg><use href="#i-logout"/></svg></button>
     </div>
-  </aside>
+  </header>
 
-  <div class="main">
-    <header class="topbar">
-      <div class="tb-left">
-        <a class="mobile-logo" href="#/home" aria-label="逍遥首页">逍遥<em>XIAOYAO</em></a>
-        <div class="crumb"><span id="crumbMain">首页</span><i>/</i><span id="crumbSub">HOME</span></div>
-      </div>
+  <div class="subbar">
+    <div class="crumb">
+      <span id="crumbMain">首页</span><i>/</i><span id="crumbSub">HOME</span>
+    </div>
+    <div class="subbar-links">
+      <a href="#/browse/all">片库</a>
+      <a href="#/search">搜索</a>
+      <a href="#/favorites">收藏</a>
+      <a href="#/history">记录</a>
+    </div>
+  </div>
 
-      <form class="searchbar" id="globalSearch" role="search">
-        <svg class="sb-ico"><use href="#i-search"/></svg>
-        <input id="globalSearchInput" type="search" placeholder="搜索片名、演员、导演…" autocomplete="off" spellcheck="false" aria-label="搜索影片">
-        <kbd>/</kbd>
-        <button class="sb-go" type="submit" aria-label="搜索"><svg><use href="#i-arrow-right"/></svg></button>
-      </form>
+  <main class="view" id="view" tabindex="-1"></main>
 
-      <div class="tb-right">
-        <button class="source-pill" id="sourcePill" type="button" aria-haspopup="menu" aria-expanded="false">
-          <i class="status-dot" id="sourceDot"></i>
-          <span id="sourcePillName">量子线路</span>
-          <svg><use href="#i-chevron"/></svg>
-        </button>
-        <span class="tb-date" id="tbDate">12.13 / SAT</span>
-        <button class="avatar" id="avatarBtn" type="button" aria-label="账户菜单">LC</button>
-      </div>
-    </header>
+  <footer class="app-foot">
+    <span>逍遥 XIAOYAO — 私人放映室 · 仅限个人测试</span>
+    <span>所有影片信息与播放地址均来自第三方公开接口，本站不存储任何视频文件</span>
+  </footer>
+</div>
 
-    <main id="view" class="view" tabindex="-1"></main>
-
-    <footer class="app-foot">
-      <span>逍遥 XIAOYAO — 私人放映室 · 仅限个人测试</span>
-      <span>所有影片信息与播放地址均来自第三方公开接口，本站不存储任何视频文件</span>
-    </footer>
+<div class="pop-menu" id="sourceMenu" aria-hidden="true">
+  <div class="pop-menu-in">
+    <div class="pop-menu-head"><span>线路</span><em>SOURCE</em></div>
+    <div id="sourceMenuList"></div>
   </div>
 </div>
 
-<nav class="mobile-tabs" aria-label="移动端导航">
-  <a href="#/home" data-nav="home"><svg><use href="#i-home"/></svg><span>首页</span></a>
-  <a href="#/browse/movie" data-nav="browse"><svg><use href="#i-library"/></svg><span>片库</span></a>
-  <a href="#/search" data-nav="search"><svg><use href="#i-search"/></svg><span>搜索</span></a>
-  <a href="#/favorites" data-nav="favorites"><svg><use href="#i-heart"/></svg><span>收藏</span></a>
-  <a href="#/history" data-nav="history"><svg><use href="#i-clock"/></svg><span>记录</span></a>
-  <button type="button" id="mSource" aria-haspopup="menu"><svg><use href="#i-spark"/></svg><span>线路</span></button>
-</nav>
+<div class="pop-menu" id="accountMenu" aria-hidden="true">
+  <div class="pop-menu-in">
+    <div class="pop-menu-head"><span>账户</span><em>ACCOUNT</em></div>
+    <button class="pop-item" type="button" id="accountLogout">
+      <svg><use href="#i-logout"/></svg>
+      <span>退出登录</span>
+    </button>
+  </div>
+</div>
 
 <div id="overlayRoot"></div>
-<div id="toastRoot" class="toast-root" aria-live="polite"></div>
+<div id="toastRoot" class="toast-root"></div>
 
-<div class="popmenu" id="sourceMenu" role="menu" aria-hidden="true">
-  <div class="popmenu-head"><span>选择线路</span><small>SOURCE</small></div>
-  <div id="sourceMenuList"></div>
-  <div class="popmenu-foot">线路均为第三方公开接口 · 若加载失败可切换</div>
-</div>
-
-<div class="popmenu" id="accountMenu" role="menu" aria-hidden="true">
-  <div class="popmenu-head"><span>账户</span><small>ACCOUNT</small></div>
-  <button class="popmenu-item" id="accountLogout" type="button"><svg><use href="#i-logout"/></svg><span>退出登录</span></button>
-  <div class="popmenu-foot">登录状态由安全 Cookie 维持</div>
-</div>
-
-<script src="assets/js/auth.js?v=20261214cb"></script>
-<script src="assets/js/config.js?v=20261214cb"></script>
-<script src="assets/js/store.js?v=20261214cb"></script>
-<script src="assets/js/api.js?v=20261214cb"></script>
-<script src="assets/js/player.js?v=20261214cb"></script>
-<script src="assets/js/app.js?v=20261214cb"></script>
+<script src="assets/js/auth.js?v=20261216n"></script>
+<script src="assets/js/config.js?v=20261216n"></script>
+<script src="assets/js/store.js?v=20261216n"></script>
+<script src="assets/js/api.js?v=20261216n"></script>
+<script src="assets/js/player.js?v=20261216n"></script>
+<script src="assets/js/app.js?v=20261216n"></script>
 </body>
 </html>

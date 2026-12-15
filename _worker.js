@@ -1,0 +1,313 @@
+/**
+ * 幕间 MUJIAN — Cloudflare Pages advanced-mode Worker
+ * 静态资源 + 登录门禁 + 第三方接口 / HLS 代理
+ */
+
+const API_HOSTS = new Set([
+  'lzzyapi.com',
+  'www.lzzyapi.com',
+  'ffzy.tv',
+  'api.yyzy-tv.vip',
+  'www.huyaapi.com',
+  'cj.rycjapi.com',
+  'api.apibdzy.com',
+  'hhzyapi.com',
+  'subocj.com',
+]);
+
+const MEDIA_RE = /\.(m3u8|ts|m4s|mp4|m4v|key|aac|vtt|srt|jpg|jpeg|png|webp|gif|avif|svg|ico|woff2?|ttf)(\?|$)/i;
+const PLAYLIST_RE = /\.m3u8(\?|$)/i;
+const IMAGE_RE = /\.(jpg|jpeg|png|webp|gif|avif|svg|ico)(\?|$)/i;
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const COOKIE = 'mj_auth';
+const SESSION_DAYS = 7;
+
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, HEAD, OPTIONS',
+  'access-control-allow-headers': 'Range, Content-Type, Accept, Origin',
+  'access-control-expose-headers': 'Content-Length, Content-Range, Accept-Ranges',
+};
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    let path = url.pathname;
+    // 归一化编码路径，避免 /%61pp.html 之类绕过入口门禁
+    for (let i = 0; i < 2; i++) {
+      try {
+        const decoded = decodeURIComponent(path);
+        if (decoded === path) break;
+        path = decoded;
+      } catch (_) { break; }
+    }
+    path = path.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
+    const gatePath = path.toLowerCase().replace(/\/+$/, '');
+
+    if (path === '/api/login') return handleLogin(request, env, url);
+    if (path === '/api/logout') return handleLogout(url);
+    if (path === '/api/session') return handleSession(request, env);
+    if (path === '/api/health') return json({ ok: true, t: Date.now() });
+
+    if (path === '/api/proxy') {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      if (!(await isAuthed(request, env))) return json({ error: 'unauthorized' }, 401);
+      return handleProxy(request, url, ctx);
+    }
+
+    // 影视站入口需要登录；设计师首页保持公开
+    if (gatePath === '/app.html' || gatePath === '/app') {
+      if (!(await isAuthed(request, env))) {
+        return Response.redirect(new URL('/?access=1', url).toString(), 302);
+      }
+    }
+
+    const res = await env.ASSETS.fetch(request);
+    const out = new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers: new Headers(res.headers),
+    });
+    const ct = out.headers.get('content-type') || '';
+    if (ct.includes('text/html')) {
+      out.headers.set('x-frame-options', 'SAMEORIGIN');
+      out.headers.set('x-content-type-options', 'nosniff');
+      out.headers.set('referrer-policy', 'no-referrer');
+      out.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+      out.headers.set('x-robots-tag', 'noindex, nofollow, noarchive, nosnippet');
+      out.headers.set('cache-control', 'public, max-age=0, must-revalidate');
+    } else if (/\.(js|css)$/i.test(path)) {
+      out.headers.set('cache-control', 'public, max-age=3600, must-revalidate');
+    } else if (/\.(jpg|jpeg|png|webp|gif|avif|svg|woff2?|ttf|ico)$/i.test(path)) {
+      out.headers.set('cache-control', 'public, max-age=604800');
+    }
+    return out;
+  },
+};
+
+/* ---------------- auth ---------------- */
+async function handleLogin(request, env, url) {
+  if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+  let body = {};
+  try { body = await request.json(); } catch (_) {}
+  const expected = String(env.SITE_PASSCODE || '123456');
+  const got = String(body.password || '');
+  if (!safeEqual(got, expected)) {
+    await new Promise((r) => setTimeout(r, 280));
+    return json({ ok: false, error: 'Passcode not recognised.' }, 401);
+  }
+  const token = await makeToken(env);
+  const secure = url.protocol === 'https:' ? '; Secure' : '';
+  const cookie = `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`;
+  return new Response(JSON.stringify({ ok: true }), {
+    status: 200,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'set-cookie': cookie,
+    },
+  });
+}
+
+function handleLogout(url) {
+  const secure = url.protocol === 'https:' ? '; Secure' : '';
+  return new Response(JSON.stringify({ ok: true }), {
+    status: 200,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'set-cookie': `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`,
+    },
+  });
+}
+
+async function handleSession(request, env) {
+  const ok = await isAuthed(request, env);
+  return json({ ok }, ok ? 200 : 401);
+}
+
+async function isAuthed(request, env) {
+  const cookie = parseCookies(request.headers.get('cookie') || '')[COOKIE];
+  if (!cookie) return false;
+  return verifyToken(cookie, env);
+}
+
+function parseCookies(str) {
+  const out = {};
+  str.split(';').forEach((part) => {
+    const i = part.indexOf('=');
+    if (i < 0) return;
+    out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  });
+  return out;
+}
+
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let out = 0;
+  for (let i = 0; i < a.length; i++) out |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return out === 0;
+}
+
+async function hmac(env, text) {
+  const secret = String(env.SESSION_SECRET || 'mujian-studio-session-v1-2026') + '::' + String(env.SITE_PASSCODE || '123456');
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function makeToken(env) {
+  const exp = Date.now() + SESSION_DAYS * 86400000;
+  const sig = await hmac(env, 'v1:' + exp);
+  return exp + '.' + sig;
+}
+
+async function verifyToken(token, env) {
+  const i = token.indexOf('.');
+  if (i < 1) return false;
+  const exp = Number(token.slice(0, i));
+  const sig = token.slice(i + 1);
+  if (!exp || exp < Date.now()) return false;
+  const good = await hmac(env, 'v1:' + exp);
+  return safeEqual(sig, good);
+}
+
+/* ---------------- proxy ---------------- */
+async function handleProxy(request, url, ctx) {
+  const raw = url.searchParams.get('u');
+  if (!raw) return json({ error: 'missing u' }, 400);
+  if (raw.length > 5000) return json({ error: 'url too long' }, 414);
+
+  let target;
+  try { target = new URL(raw); } catch (_) { return json({ error: 'bad url' }, 400); }
+  if (!/^https?:$/.test(target.protocol)) return json({ error: 'bad protocol' }, 400);
+
+  const isApi = API_HOSTS.has(target.hostname);
+  const looksMedia = MEDIA_RE.test(target.pathname) || MEDIA_RE.test(target.search);
+  if (!isApi && !looksMedia) return json({ error: 'host not allowed' }, 403);
+
+  const secFetch = request.headers.get('sec-fetch-site');
+  if (secFetch && secFetch !== 'same-origin' && secFetch !== 'none') {
+    return json({ error: 'cross-site request blocked' }, 403);
+  }
+
+  const isPlaylist = PLAYLIST_RE.test(target.pathname);
+  const isImage = IMAGE_RE.test(target.pathname);
+  const cacheable = isApi || isImage;
+  const cache = (typeof caches !== 'undefined' && caches.default) ? caches.default : null;
+  let cacheKey = null;
+  if (cache && cacheable && request.method === 'GET') {
+    cacheKey = new Request(url.toString(), { method: 'GET' });
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) {
+        const r = new Response(hit.body, { status: hit.status, headers: new Headers(hit.headers) });
+        Object.entries(CORS).forEach(([k, v]) => r.headers.set(k, v));
+        r.headers.set('x-proxy-cache', 'HIT');
+        return r;
+      }
+    } catch (_) {}
+  }
+
+  const headers = new Headers({
+    'user-agent': UA,
+    'accept': request.headers.get('accept') || '*/*',
+    'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
+    'referer': target.origin + '/',
+  });
+  const range = request.headers.get('range');
+  if (range) headers.set('range', range);
+
+  let upstream;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    upstream = await fetch(target.toString(), {
+      method: request.method === 'HEAD' ? 'HEAD' : 'GET',
+      headers,
+      redirect: 'follow',
+      signal: ctrl.signal,
+    });
+  } catch (e) {
+    return json({ error: 'upstream failed', detail: String(e).slice(0, 160) }, 504);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!upstream.ok && upstream.status !== 206) {
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: {
+        ...CORS,
+        'content-type': upstream.headers.get('content-type') || 'text/plain; charset=utf-8',
+        'cache-control': 'no-store',
+      },
+    });
+  }
+
+  const finalUrl = upstream.url || target.toString();
+  const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+  const needRewrite = isPlaylist || ct.includes('mpegurl') || ct.includes('m3u8');
+
+  if (needRewrite) {
+    let text = await upstream.text();
+    const base = new URL(finalUrl);
+    const proxyAbs = `${url.origin}/api/proxy?u=`;
+    const toProxy = (u) => {
+      try { return proxyAbs + encodeURIComponent(new URL(u, base).toString()); }
+      catch (_) { return u; }
+    };
+    text = text.split('\n').map((line) => {
+      const s = line.trim();
+      if (!s) return line;
+      if (s.startsWith('#')) {
+        return line.replace(/URI="([^"]+)"/g, (m, u) => `URI="${toProxy(u)}"`);
+      }
+      return toProxy(s);
+    }).join('\n');
+
+    return new Response(text, {
+      status: 200,
+      headers: {
+        ...CORS,
+        'content-type': 'application/vnd.apple.mpegurl; charset=utf-8',
+        'cache-control': 'no-store, no-cache, must-revalidate',
+        'x-proxy': 'rewrite',
+      },
+    });
+  }
+
+  const outHeaders = new Headers(CORS);
+  outHeaders.set('content-type', upstream.headers.get('content-type') || 'application/octet-stream');
+  const cr = upstream.headers.get('content-range');
+  if (cr) outHeaders.set('content-range', cr);
+  outHeaders.set('accept-ranges', upstream.headers.get('accept-ranges') || 'bytes');
+
+  let maxAge = 600;
+  if (isApi) maxAge = 300;
+  else if (isImage) maxAge = 86400;
+  outHeaders.set('cache-control', `public, max-age=${maxAge}`);
+
+  const out = new Response(request.method === 'HEAD' ? null : upstream.body, {
+    status: upstream.status,
+    headers: outHeaders,
+  });
+
+  if (cache && cacheKey && upstream.status === 200 && ctx && ctx.waitUntil) {
+    try { ctx.waitUntil(cache.put(cacheKey, out.clone())); } catch (_) {}
+  }
+  return out;
+}
+
+function json(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      ...CORS,
+      'cache-control': 'no-store',
+    },
+  });
+}
