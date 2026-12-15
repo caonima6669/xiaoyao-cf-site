@@ -83,11 +83,9 @@ export default {
 
     const authed = await isAuthed(request, env);
 
-    if (gatePath === '/app') {
-      return Response.redirect(new URL('/app.html', url).toString(), 302);
-    }
     // 影视站入口需要登录；门禁页与它的图片/音频保持公开
-    if (gatePath === '/app.html') {
+    // 注意：Pages 会把 /app.html 308 到 /app，这里不能再反向跳回，否则死循环
+    if (gatePath === '/app.html' || gatePath === '/app') {
       if (!authed) return Response.redirect(new URL('/?access=1', url).toString(), 302);
     } else if (!isPublicPath(gatePath) && !authed) {
       return notFound();
@@ -103,7 +101,7 @@ export default {
 
     // Pages 的 SPA 回退会把不存在的路径返回成 200 的 index.html。
     // 除三个真实页面外，一律改回 404，避免 JSON/图片/接口路径拿到 HTML。
-    const isPage = path === '/' || path === '/index.html' || path === '/app.html';
+    const isPage = path === '/' || path === '/index.html' || path === '/app.html' || path === '/app';
     if (out.status === 200 && ct.includes('text/html') && !isPage) return notFound();
 
     if (ct.includes('text/html')) {
