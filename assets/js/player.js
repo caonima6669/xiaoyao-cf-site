@@ -20,6 +20,11 @@
     const p = (n) => String(n).padStart(2, '0');
     return h > 0 ? h + ':' + p(m) + ':' + p(s) : p(m) + ':' + p(s);
   }
+  // 分组线路名：优先线路短名 short，其次 sourceName，再兜底播放标志 from
+  function groupLabel(g) {
+    const meta = MJ.SOURCE_MAP[g && g.source];
+    return (meta && meta.short) || g.sourceName || g.from || '';
+  }
   function loadHls() {
     if (window.Hls) return Promise.resolve(window.Hls);
     if (hlsPromise) return hlsPromise;
@@ -288,10 +293,13 @@
         ew.innerHTML = '<p class="pl-empty">暂无可用播放地址</p>';
         return;
       }
-      gwrap.innerHTML = groups.map((g, i) => `
+      gwrap.innerHTML = groups.map((g, i) => {
+        const label = groupLabel(g) || ('线路 ' + (i + 1));
+        return `
         <button type="button" data-group="${i}" class="${i === this.groupIndex ? 'is-on' : ''}">
-          线路 ${i + 1}<small>${g.episodes.length} 集</small>
-        </button>`).join('');
+          ${esc(label)}<small>${g.episodes.length} 集</small>
+        </button>`;
+      }).join('');
       this.renderEpisodes();
     }
 
@@ -338,6 +346,8 @@
       this.usingProxy = false;
       this.startTime = startTime || 0;
       this.epNameEl.textContent = ep.name;
+      const srcEl = this.root.querySelector('.pl-src');
+      if (srcEl) srcEl.textContent = groupLabel(group);
       this.renderEpisodes();
       this.errorBox.classList.remove('is-on');
       this.nextBox.classList.remove('is-on');

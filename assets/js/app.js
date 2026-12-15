@@ -685,7 +685,11 @@
         <button class="enrich-btn" type="button" data-enrich><svg><use href="#i-spark"/></svg><span>匹配其它线路</span></button>
       </div>
       <div class="group-tabs">
-        ${d.groups.map((x, i) => `<button type="button" data-group-tab="${i}" class="${i === d.active ? 'is-on' : ''}"><span>${esc(x.sourceName ? x.sourceName.replace('线路', '') : '线路')}</span><small>共 ${x.episodes.length} 集</small></button>`).join('')}
+        ${d.groups.map((x, i) => {
+          const meta = SOURCE_MAP[x.source];
+          const label = (meta && meta.short) || x.sourceName || '线路';
+          return `<button type="button" data-group-tab="${i}" class="${i === d.active ? 'is-on' : ''}"><span>${esc(label)}</span><small>共 ${x.episodes.length} 集</small></button>`;
+        }).join('')}
       </div>
       ${ranges.length > 1 ? `<div class="range-tabs">${ranges.map((r, i) => `<button type="button" data-range="${i}" class="${i === d.range ? 'is-on' : ''}">${r.start + 1}–${r.end}</button>`).join('')}</div>` : ''}
       <div class="ep-grid">

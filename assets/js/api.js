@@ -93,6 +93,27 @@
     return false;
   }
 
+  function yearNum(y) {
+    const m = String(y || '').match(/\d{4}/);
+    return m ? Number(m[0]) : 0;
+  }
+  function timeTs(t) {
+    const n = Date.parse(String(t || '').replace(/-/g, '/'));
+    return isNaN(n) ? 0 : n;
+  }
+
+  /* 片库默认新旧排序：上映年份新的在前，同年份按更新时间新的在前，最后按 id 兜底。
+     不依赖上游返回顺序，避免老片刚被更新/抓取就插到新片前面。 */
+  function sortNewest(items) {
+    return (items || []).slice().sort((a, b) => {
+      const y = yearNum(b.year) - yearNum(a.year);
+      if (y !== 0) return y;
+      const t = timeTs(b.updatedAt) - timeTs(a.updatedAt);
+      if (t !== 0) return t;
+      return (b.id || 0) - (a.id || 0);
+    });
+  }
+
   function baseItem(source, o) {
     const id = Number(o.id);
     if (!id || !o.name) return null;
@@ -337,14 +358,16 @@
     return request(sourceId, { ac: 'videolist', pg: page || 1 });
   }
 
-  function byType(sourceId, tid, page, opts) {
+  async function byType(sourceId, tid, page, opts) {
     const o = opts || {};
     const p = { ac: 'videolist', pg: page || 1 };
     if (tid) p.t = tid;
     if (o.year) p.year = o.year;
     if (o.area) p.area = o.area;
     if (o.order) p.order = o.order;
-    return request(sourceId, p);
+    const data = await request(sourceId, p);
+    if (o.order !== 'hits') data.items = sortNewest(data.items);
+    return data;
   }
 
   /* 多个分类合并（父分类没有内容时，按子分类并发拉取后合并） */
@@ -359,9 +382,9 @@
       ok.forEach((r) => (r.items || []).forEach((it) => {
         if (!seen.has(it.key)) { seen.add(it.key); items.push(it); }
       }));
-      items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      const merged = (opts && opts.order) === 'hits' ? items : sortNewest(items);
       return {
-        items,
+        items: merged,
         page: page || 1,
         pagecount: Math.max.apply(null, ok.map((r) => r.pagecount || 1)),
         total: ok.reduce((s, r) => s + (r.total || 0), 0),
@@ -452,6 +475,7 @@
   window.MJ.Api = {
     proxyUrl, imgUrl, imgProxy, cleanText, titleKey, parseGroups,
     feed, byType, byTypes, classTree, search, detail, searchAll, mergeItems,
+    sortNewest,
     getCached: (source, id) => itemCache.get(source + ':' + id) || null,
     allCached: () => [...itemCache.values()],
     status, setStatus,
