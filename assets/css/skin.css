@@ -668,3 +668,113 @@ img.boot-mark{display:block;width:56px;height:56px;border-radius:19%;object-fit:
 .page-kicker span+span::before{content:"·";margin-right:10px;opacity:.55}
 /* 详情「导演/主演/更新」只有一项时也铺满整行，避免日期被挤成两行截断 */
 .detail-credits{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+
+/* ===== 2026-12-16 UI 精修（按审核小样） ===== */
+
+/* 1) 页面顶部留白：page-kicker 不再紧贴导航栏底边 */
+#view{padding-top:20px}
+@media (max-width:900px){#view{padding-top:14px}}
+
+/* 2) 桌面端顶部导航不再滚动固定（电视页 / 其它桌面页面都随页面滚走；手机端保持吸顶） */
+@media (min-width:901px){
+  .topbar,.subbar,.filter-bar{position:static!important}
+}
+
+/* 3) 无封面占位：显示首字 + 柔和渐变底（之前被全局隐藏只剩一块灰板） */
+.img-ph{
+  display:grid!important;place-items:center;font-size:clamp(24px,2.4vw,34px);font-weight:700;
+  font-family:var(--serif);letter-spacing:0;line-height:1;color:rgba(21,24,29,.26);text-indent:0;
+}
+.img-box{background:linear-gradient(150deg,#eaeef3 0%,#d9dee6 100%)}
+.img-box.is-fallback .img-ph{color:rgba(216,35,42,.42)}
+.mq-card .img-box,.detail-poster .img-box,.hrow-img,.ccard-media .img-box{background:linear-gradient(150deg,#242933 0%,#12151a 100%)}
+.mq-card .img-ph,.detail-poster .img-ph,.hrow-img .img-ph,.ccard-media .img-ph{color:rgba(243,236,224,.4)}
+.s-poster .img-ph{font-size:24px;color:rgba(21,24,29,.3)}
+
+/* 4) 卡片副信息单行省略 / 间距收紧 */
+.pcard-title{margin-top:7px}
+.pcard-sub{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-row-main small{white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
+
+/* 5) 详情页 Hero 改版：大字标题 / 胶囊标签 / 更新于一行 / 线路小标签 / 按钮组 */
+.detail-poster{
+  border-radius:8px;border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 18px 46px rgba(216,35,42,.26),0 26px 64px rgba(0,0,0,.55);
+}
+.detail-main h1{
+  margin:8px 0 12px;font-size:clamp(34px,3.5vw,52px);font-weight:800;line-height:1.1;
+  letter-spacing:.01em;color:#f7f1e6;text-shadow:0 2px 18px rgba(0,0,0,.35);
+}
+.detail-meta{gap:8px;margin-bottom:10px;font-size:12.5px}
+.detail-meta>span{
+  height:24px;padding:0 10px;border:1px solid rgba(243,236,224,.18);border-radius:999px;
+  background:rgba(255,255,255,.04);color:#d9d0bd;line-height:22px;white-space:nowrap;
+}
+.detail-meta>span+span::before{content:none;display:none}
+.detail-meta .detail-score{border-color:rgba(201,162,94,.45);color:var(--gold);font-weight:600}
+.detail-meta .meta-note{
+  height:24px;padding:0 10px;border:1px solid rgba(201,162,94,.4);border-radius:999px;
+  background:rgba(201,162,94,.16);color:#d9b97a;font-size:12px;line-height:22px;
+}
+.detail-subline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 14px;font-size:12.5px}
+.detail-updated{color:rgba(243,236,224,.56)}
+.detail-lines{display:inline-flex;flex-wrap:wrap;gap:6px}
+.detail-line-chip{padding:2px 8px;border-radius:4px;background:rgba(255,255,255,.07);color:rgba(243,236,224,.72);font-size:11.5px;line-height:1.5}
+.detail-actions{margin:18px 0 18px;gap:10px}
+.detail-actions .detail-play-main{
+  height:44px;min-width:170px;justify-content:center;padding:0 26px;border-radius:4px;
+  background:var(--accent);border-color:var(--accent);color:#fff;
+  font-size:15.5px;font-weight:700;letter-spacing:.04em;
+}
+.detail-actions .detail-play-main:hover{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+.detail-actions .detail-play-main svg{width:15px;height:15px}
+.detail-alt-btn{
+  height:44px;padding:0 20px;display:inline-flex;align-items:center;gap:7px;
+  border:1px solid rgba(243,236,224,.3);border-radius:4px;background:transparent;
+  color:rgba(243,236,224,.88);font-size:14px;transition:.18s;white-space:nowrap;
+}
+.detail-alt-btn:hover{border-color:var(--gold);color:var(--gold)}
+.detail-alt-btn:disabled{opacity:.6;cursor:default}
+.detail-alt-btn svg{width:15px;height:15px}
+/* 选集区：已去掉小字「播放列表」和重复的匹配按钮，标题靠左即可 */
+.play-head .sec-k{display:none!important}
+.detail-desc-wrap{margin:2px 0 0}
+
+/* 6) 咪咕播放器：加载占位 + 刷新按钮 */
+.migu-loading{
+  position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  background:radial-gradient(ellipse at 50% 40%,rgba(216,35,42,.14),rgba(11,13,17,.94) 70%);
+  color:rgba(243,236,224,.72);font-size:12.5px;letter-spacing:.03em;transition:opacity .35s;pointer-events:none;
+}
+.migu-loading i{width:26px;height:26px;border:2px solid rgba(255,255,255,.16);border-top-color:var(--accent);border-radius:50%;animation:miguSpin .8s linear infinite}
+.migu-loading.is-off{opacity:0;visibility:hidden}
+@keyframes miguSpin{to{transform:rotate(360deg)}}
+.migu-reload{
+  display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;margin-left:auto;
+  border:1px solid var(--line-2);border-radius:4px;background:#fff;color:var(--muted);font-size:11px;transition:.18s;
+}
+.migu-reload:hover{border-color:var(--accent);color:var(--accent)}
+.migu-reload svg{width:11px;height:11px}
+.migu-now .migu-open{margin-left:0}
+
+@media (max-width:900px){
+  .detail-main h1{font-size:26px;margin:6px 0 8px}
+  .detail-meta{gap:6px;margin-bottom:8px}
+  .detail-meta>span{height:22px;line-height:20px;padding:0 8px;font-size:11.5px}
+  .detail-meta .meta-note{height:22px;line-height:20px;padding:0 8px;font-size:11.5px}
+  .detail-subline{margin-bottom:10px;font-size:11.5px;gap:5px 8px}
+  .detail-line-chip{font-size:11px;padding:2px 7px}
+  .detail-actions{margin:12px 0 14px;gap:8px}
+  .detail-actions .detail-play-main{height:40px;min-width:132px;padding:0 18px;font-size:14px}
+  .detail-alt-btn{height:40px;padding:0 14px;font-size:13px}
+  .pcard-sub{font-size:12px}
+  .s-row-main small{font-size:10px}
+  .migu-now-tip{display:none}
+}
+@media (max-width:560px){
+  .detail-main h1{font-size:23px}
+  .detail-alt-btn{padding:0 12px}
+}
+@media (min-width:901px){
+  .migu-now-tip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+}

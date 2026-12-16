@@ -937,15 +937,38 @@
     setTimeout(() => enrichDetail(t, true), 80);
   }
 
+  function shortDate(s) {
+    const t = String(s || '').trim();
+    const m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    if (m) return m[1] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[3]).padStart(2, '0');
+    return t;
+  }
+
+  function detailLineChipsHtml() {
+    const d = state.detail;
+    if (!d || !d.groups || !d.groups.length) return '';
+    const seen = new Set();
+    const out = [];
+    d.groups.forEach((g) => {
+      const meta = SOURCE_MAP[g.source] || {};
+      const label = meta.short || g.sourceName || '线路';
+      if (seen.has(label)) return;
+      seen.add(label);
+      out.push(`<span class="detail-line-chip">${esc(label)}</span>`);
+    });
+    return out.join('');
+  }
+
   function renderDetailView(item) {
     const d = state.detail;
     const pic = Api.imgUrl(item.pic);
     const meta = [item.year, item.area, item.lang, item.typeName].filter(Boolean);
     const hist = Store.history().find((h) => h.key === item.key);
     const descRaw = (item.desc || '').trim();
-    const desc = descRaw.replace(/[.。…·\s]+/g, '').length > 2
-      ? descRaw
-      : '暂无简介，播放信息以片源为准。';
+    const hasDesc = descRaw.replace(/[.。…·\s]+/g, '').length > 2;
+    const updated = shortDate(item.updatedAt);
+    const lineChips = detailLineChipsHtml();
+    const hasCredits = !!(item.director || item.actor);
     view.innerHTML = `<section class="detail">
       <div class="detail-bg" style="${pic ? `background-image:url(&quot;${esc(cssUrl(pic))}&quot;)` : ''}"></div>
       <div class="detail-veil"></div>
@@ -962,20 +985,20 @@
               ${meta.map((x) => `<span>${esc(x)}</span>`).join('')}
               ${item.remarks ? `<span class="meta-note">${esc(item.remarks)}</span>` : ''}
             </div>
+            ${(updated || lineChips) ? `<div class="detail-subline">${updated ? `<span class="detail-updated">更新于 ${esc(updated)}</span>` : ''}<span class="detail-lines" id="detailLines">${lineChips}</span></div>` : ''}
             <div class="detail-actions">
-              <button class="btn btn-primary" type="button" data-play-key="${item.key}" ${d.groups.length ? '' : 'disabled'}><svg><use href="#i-play"/></svg><span>${hist ? '继续观看' : '立即播放'}</span></button>
+              <button class="btn btn-primary detail-play-main" type="button" data-play-key="${item.key}" ${d.groups.length ? '' : 'disabled'}><svg><use href="#i-play"/></svg><span>${hist ? '继续观看' : '立即播放'}</span></button>
+              ${d.groups.length ? `<button class="detail-alt-btn" type="button" data-enrich><svg><use href="#i-spark"/></svg><span>匹配其它线路</span></button>` : ''}
             </div>
-            <div class="detail-desc-wrap">
-              <p class="detail-desc" id="detailDesc">${esc(desc).replace(/\n/g, '<br>')}</p>
-              ${desc.length > 90 ? `<button type="button" class="desc-toggle" data-desc-toggle>展开简介 <span>＋</span></button>` : ''}
-            </div>
-            <dl class="detail-credits">
+            ${hasDesc ? `<div class="detail-desc-wrap">
+              <p class="detail-desc" id="detailDesc">${esc(descRaw).replace(/\n/g, '<br>')}</p>
+              ${descRaw.length > 90 ? `<button type="button" class="desc-toggle" data-desc-toggle>展开简介 <span>＋</span></button>` : ''}
+            </div>` : ''}
+            ${hasCredits ? `<dl class="detail-credits">
               ${item.director ? `<div><dt>导演</dt><dd>${esc(item.director)}</dd></div>` : ''}
               ${item.actor ? `<div><dt>主演</dt><dd>${esc(item.actor)}</dd></div>` : ''}
-              ${item.updatedAt ? `<div><dt>更新</dt><dd>${esc(item.updatedAt)}</dd></div>` : ''}
-            </dl>
+            </dl>` : ''}
           </div>
-        </div>
         </div>
       </div>
     </section>
@@ -996,8 +1019,7 @@
     const eps = g.episodes.slice(range.start, range.end);
     const hist = Store.history().find((h) => h.key === d.item.key);
     return `<div class="play-head">
-        <div><span class="sec-k">播放列表</span><h2>选集 <em>EPISODES</em></h2></div>
-        <button class="enrich-btn" type="button" data-enrich><svg><use href="#i-spark"/></svg><span>匹配其它线路</span></button>
+        <h2>选集 <em>EPISODES</em></h2>
       </div>
       <div class="group-tabs">
         ${d.groups.map((x, i) => {
@@ -1020,6 +1042,17 @@
   function refreshDetailPlay() {
     const box = $('#detailPlay');
     if (box) box.innerHTML = detailPlayHtml();
+    // 同步 Hero 区：线路小标签 + 匹配按钮状态（匹配到新线路后立即体现）
+    const linesEl = $('#detailLines');
+    if (linesEl) linesEl.innerHTML = detailLineChipsHtml();
+    const altBtn = $('.detail-alt-btn[data-enrich]');
+    if (altBtn) {
+      altBtn.disabled = false;
+      const sp = altBtn.querySelector('span');
+      if (sp) sp.textContent = '匹配其它线路';
+    }
+    const playBtn = $('[data-play-key]');
+    if (playBtn && state.detail && state.detail.groups.length) playBtn.disabled = false;
   }
 
   async function enrichDetail(t, silent) {
@@ -1287,16 +1320,26 @@
         ${miguGroups().map((g) => `<button type="button" class="migu-group${g.id === group.id ? ' is-on' : ''}" data-migu-group="${esc(g.id)}" role="tab" aria-selected="${g.id === group.id}">${esc(g.name)}</button>`).join('')}
       </div>
       <div class="migu-frame">
+        <div class="migu-loading" id="miguLoading"><i></i><span>正在加载 ${esc(ch[1])} 直播画面…</span></div>
         <iframe id="miguFrame" class="migu-iframe" src="${esc(url)}" title="咪咕视频 ${esc(ch[1])} 直播" loading="eager" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="no-referrer"></iframe>
       </div>
       <div class="migu-now">
         <span class="migu-live-badge"><i></i>LIVE</span>
         <b id="miguNowName">${esc(ch[1])}</b>
-        <span class="migu-now-tip">点击画面播放</span>
+        <span class="migu-now-tip">点画面中间的播放键开播（30 秒广告后进直播）</span>
+        <button class="migu-reload" type="button" data-migu-reload title="重新加载咪咕播放器"><svg><use href="#i-refresh"/></svg><span>刷新</span></button>
         <a class="migu-open" id="miguOpenLink" href="${esc(url)}" target="_blank" rel="noopener noreferrer">咪咕原页 ↗</a>
       </div>
       <div class="migu-channels" id="miguChannels" role="tablist" aria-label="${esc(group.name)}频道">${miguChannelChipsHtml(group, ch[0])}</div>
     </section>`;
+  }
+  function bindMiguFrame() {
+    const f = $('#miguFrame');
+    if (!f) return;
+    f.addEventListener('load', () => {
+      const ld = $('#miguLoading');
+      if (ld) ld.classList.add('is-off');
+    });
   }
   function selectMiguChannel(groupId, channelId) {
     const group = miguGroup(groupId);
@@ -1306,6 +1349,12 @@
     Store.write(MJ.KEYS.miguLive, { group: group.id, id: ch[0] });
     const frame = $('#miguFrame');
     if (frame) { frame.src = url; frame.title = '咪咕视频 ' + ch[1] + ' 直播'; }
+    const loading = $('#miguLoading');
+    if (loading) {
+      loading.classList.remove('is-off');
+      const sp = loading.querySelector('span');
+      if (sp) sp.textContent = '正在加载 ' + ch[1] + ' 直播画面…';
+    }
     const open = $('#miguOpenLink');
     if (open) open.href = url;
     const now = $('#miguNowName');
@@ -1462,6 +1511,7 @@
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     if (next === 'local') layoutLocalFrame();
+    else if (next === 'migu') bindMiguFrame();
   }
 
   function livePageHtml() {
@@ -1482,6 +1532,7 @@
     state.live = null;
     view.innerHTML = livePageHtml();
     if (liveTabId() === 'local') layoutLocalFrame();
+    else bindMiguFrame();
   }
 
   async function loadLiveSource(t, sourceId, force) {
@@ -1929,6 +1980,19 @@
       if (mch) {
         const cur = miguSelection();
         if (cur) selectMiguChannel(cur.group, mch.dataset.miguChannel);
+        return;
+      }
+      const mreload = e.target.closest('[data-migu-reload]');
+      if (mreload) {
+        const sel = miguSelection();
+        const f = $('#miguFrame');
+        if (sel && f) {
+          const ld = $('#miguLoading');
+          if (ld) ld.classList.remove('is-off');
+          const url = miguUrl(sel.id);
+          f.src = 'about:blank';
+          setTimeout(() => { f.src = url; }, 60);
+        }
         return;
       }
       const llocal = e.target.closest('[data-local-channel]');
