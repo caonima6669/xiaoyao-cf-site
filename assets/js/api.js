@@ -560,6 +560,15 @@
     }).catch(() => []);
   }
 
+  /* 本地目录：按内容分类懒加载轻量目录索引（data/catalog/<key>.json） */
+  function localCatalogMeta() {
+    return localJson('data/catalog/index.json', 15000);
+  }
+  function localCatalog(key) {
+    if (!key) return Promise.reject(new Error('缺少目录分类'));
+    return localJson('data/catalog/' + key + '.json', 30000);
+  }
+
   /* 本会话已加载过的条目（来自本地静态数据或先前接口结果）命中关键词，可用于搜索先出结果 */
   function localSearch(wd, limit) {
     const q = String(wd || '').trim();
@@ -632,7 +641,7 @@
   window.MJ.Api = {
     proxyUrl, imgUrl, imgProxy, cleanText, titleKey, parseGroups,
     feed, byType, byTypes, classTree, search, detail, searchAll, mergeItems,
-    localHome, localTopcat, localCounts, localSearch,
+    localHome, localTopcat, localCounts, localSearch, localCatalogMeta, localCatalog,
     sortNewest,
     getCached: (source, id) => itemCache.get(source + ':' + id) || null,
     allCached: () => [...itemCache.values()],

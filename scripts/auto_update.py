@@ -13,6 +13,7 @@ Environment:
   MAX_PAGES=10         safety cap for pages fetched per source
   DATA_DIR=data        output directory relative to the repo root
 """
+import html as htmllib
 import json
 import os
 import re
@@ -409,8 +410,166 @@ def update_home(source, fresh):
     return True
 
 
+CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy"]
+CATALOG_TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
+
+
+def catalog_title_key(name):
+    t = re.sub(r"\s+", "", name or "")
+    t = re.sub(r"[《》【】\[\]（）()·•.,，。:：!！?？'\"“”‘’\-_/\\|]", "", t)
+    return t.lower()
+
+
+def catalog_classify(tname):
+    t = tname or ""
+    if re.search(r"足球|篮球|网球|斯诺克|台球|体育", t):
+        return "sports"
+    if re.search(r"短剧", t):
+        return "short"
+    if re.search(r"动漫|动画|漫剧", t):
+        return "anime"
+    if re.search(r"综艺", t):
+        return "variety"
+    if re.search(r"纪录|记录", t):
+        return "doc"
+    if re.search(r"伦理|倫理|福利|擦边|擦邊", t):
+        return "blocked"
+    if re.search(r"剧|连续", t):
+        return "tv"
+    if re.search(r"电影|片", t):
+        return "movie"
+    return "other"
+
+
+def catalog_year_num(year):
+    m = re.match(r"(\d{4})", str(year or ""))
+    return int(m.group(1)) if m else 0
+
+
+def update_catalog(fresh_by_source):
+    """在每日采集后顺带把新片增量写进本地搜索目录（data/catalog）。
+
+    目录条目格式与 build_catalog_index.py 完全一致：[vod_id, 片名, 年份, 子分类索引, 线路索引]。
+    同片名+年份按线路优先级保留一份；已有条目只做补全/高优先级替换，不重复添加。
+    """
+    meta_path = os.path.join(DATA, "catalog", "index.json")
+    if not os.path.exists(meta_path):
+        return False
+    try:
+        meta = load("catalog/index.json", None)
+        tmap = json.load(open(CATALOG_TYPE_MAP_PATH, encoding="utf-8")).get("map", {})
+    except Exception:
+        return False
+    if not meta:
+        return False
+
+    docs = {}
+    lookup = {}
+    changed_cats = set()
+    for source, fresh in fresh_by_source.items():
+        if not fresh:
+            continue
+        smap = tmap.get(source, {})
+        rank_new = CATALOG_SOURCE_ORDER.index(source) if source in CATALOG_SOURCE_ORDER else 99
+        for it in fresh:
+            tid = str(int(it.get("type_id") or 0))
+            mapping = smap.get(tid)
+            if mapping:
+                cat = mapping.get("cat") or ""
+                subkey = mapping.get("sub") or ""
+            else:
+                cat = catalog_classify(it.get("type_name"))
+                subkey = ""
+            if cat == "blocked" or not cat:
+                continue
+            if cat not in docs:
+                doc = load(f"catalog/{cat}.json", None)
+                if not doc:
+                    continue
+                docs[cat] = doc
+                lookup[cat] = {}
+                for idx, row in enumerate(doc.get("items") or []):
+                    lookup[cat][catalog_title_key(row[1]) + "|" + str(row[2] or "")] = idx
+            doc = docs[cat]
+            name = str(it.get("vod_name") or "").replace("\x00", "")
+            for _ in range(3):
+                un = htmllib.unescape(name)
+                if un == name:
+                    break
+                name = un
+            name = name.strip()
+            if not name:
+                continue
+            year = str(it.get("vod_year") or "").strip()[:10]
+            key = catalog_title_key(name) + "|" + year
+            try:
+                vid = int(it.get("vod_id"))
+            except (TypeError, ValueError):
+                continue
+            items = doc.setdefault("items", [])
+            subs = doc.get("subs") or []
+            sub_idx = -1
+            if subkey:
+                for i, sub in enumerate(subs):
+                    if sub.get("key") == subkey:
+                        sub_idx = i
+                        break
+            srcs = doc.setdefault("sources", [])
+            if source not in srcs:
+                srcs.append(source)
+            src_idx = srcs.index(source)
+            row = [vid, name, year, sub_idx, src_idx]
+            old_idx = lookup[cat].get(key)
+            if old_idx is not None:
+                old = items[old_idx]
+                old_src = srcs[old[4]] if isinstance(old[4], int) and 0 <= old[4] < len(srcs) else ""
+                old_rank = CATALOG_SOURCE_ORDER.index(old_src) if old_src in CATALOG_SOURCE_ORDER else 99
+                if rank_new < old_rank:
+                    items[old_idx] = row
+                    changed_cats.add(cat)
+                elif rank_new == old_rank and old[:3] != row[:3]:
+                    items[old_idx] = row
+                    changed_cats.add(cat)
+                continue
+            items.append(row)
+            lookup[cat][key] = len(items) - 1
+            changed_cats.add(cat)
+
+    if not changed_cats:
+        return False
+
+    meta_changed = False
+    cat_meta = {c.get("key"): c for c in (meta.get("categories") or [])}
+    for cat in changed_cats:
+        doc = docs[cat]
+        items = doc.get("items") or []
+        items.sort(key=lambda r: (-catalog_year_num(r[2]), str(r[1] or "")))
+        subs = doc.get("subs") or []
+        counts = [0] * len(subs)
+        for row in items:
+            si = row[3] if len(row) > 3 else -1
+            if isinstance(si, int) and 0 <= si < len(counts):
+                counts[si] += 1
+        for i, sub in enumerate(subs):
+            sub["count"] = counts[i]
+        doc["count"] = len(items)
+        write(f"catalog/{cat}.json", doc)
+        cm = cat_meta.get(cat)
+        if cm is not None:
+            cm["count"] = len(items)
+            cm["bytes"] = os.path.getsize(os.path.join(DATA, "catalog", f"{cat}.json"))
+            cm["subs"] = [[s.get("key"), s.get("name"), s.get("count", 0)] for s in subs]
+            meta_changed = True
+    if meta_changed:
+        meta["updated"] = STAMP
+        meta["total"] = sum(int(c.get("count") or 0) for c in (meta.get("categories") or []))
+        write("catalog/index.json", meta)
+    return meta_changed
+
+
 def main():
     overall = False
+    fresh_by_source = {}
     for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml"}.items():
         try:
             fresh, total = (fetch_json_today({"lz": LZ, "ff": FF}[source], source)
@@ -420,10 +579,15 @@ def main():
                 continue
             latest_changed = update_latest(source, fresh, total)
             home_changed = update_home(source, fresh)
+            fresh_by_source[source] = fresh
             overall = overall or latest_changed or home_changed
             print(f"{source}: today={len(fresh)}, latest_changed={latest_changed}, home_changed={home_changed}", file=sys.stderr)
         except Exception as e:  # noqa: BLE001
             print(f"{source}: skipped ({e})", file=sys.stderr)
+    catalog_changed = update_catalog(fresh_by_source)
+    if catalog_changed:
+        print("catalog: local search catalog updated", file=sys.stderr)
+        overall = True
     if not overall:
         print("No changes at all; no commit needed.", file=sys.stderr)
 

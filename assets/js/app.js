@@ -27,6 +27,7 @@
     detail: null,
     live: null,
     livePlayer: null,
+    catalog: null,
     sourceMenuOpen: false,
     accountOpen: false,
   };
@@ -662,6 +663,157 @@
       view.innerHTML = `<section class="search-page"><div class="search-head compact"><span class="page-kicker">SEARCH / 全线路聚合</span><h1 class="search-title">“${esc(q)}”</h1>
         <form class="big-search" id="pageSearchForm"><svg><use href="#i-search"/></svg><input type="search" id="pageSearchInput" value="${esc(q)}" aria-label="搜索"><button type="submit">搜索</button></form></div>
         <div class="empty-state"><span>NO RESULT</span><h2>没有找到这部片</h2><p>换一个关键词，或试试更短的片名。全部线路都查过了。</p><button type="button" data-clear-search>重新搜索</button></div></section>`;
+    }
+  }
+
+  /* ---------------- local catalog ---------------- */
+  function catalogShellHtml(meta, active) {
+    const cats = (meta.categories || []).filter((c) => c.count > 0);
+    return `<section class="lcat-page">
+      <div class="lcat-head">
+        <span class="page-kicker">LOCAL CATALOG / 本地片库目录</span>
+        <h1>本地<em>目录</em></h1>
+        <p class="lcat-lead">全库 ${num(meta.rawTotal)} 条记录去重整理成 ${num(meta.total)} 部，按标签页分成 ${cats.length} 章；每次只加载当前这一章的小目录，搜索也只查这一章，不再把整个大数据库塞进浏览器。</p>
+      </div>
+      <div class="lcat-tabs" role="tablist" aria-label="本地目录分类">
+        ${cats.map((c) => `<button type="button" class="lcat-tab${c.key === active.key ? ' is-on' : ''}" role="tab" aria-selected="${c.key === active.key}" data-catalog-cat="${esc(c.key)}"><span>${esc(c.name)}</span><small>${num(c.count)}</small></button>`).join('')}
+      </div>
+      <div class="lcat-card">
+        <div class="lcat-toc" id="catToc"><div class="lcat-toc-head"><b>本章目录</b><span>正在读取…</span></div></div>
+        <form class="big-search lcat-search" id="catSearchForm" autocomplete="off">
+          <svg><use href="#i-search"/></svg>
+          <input type="search" id="catSearchInput" placeholder="在本地目录·${esc(active.name)}里搜索片名 / 年份 / 类型" aria-label="本地目录搜索" autocomplete="off" spellcheck="false">
+          <button type="submit">搜索 <span>→</span></button>
+        </form>
+        <div class="lcat-status" id="catStatus">正在加载「${esc(active.name)}」目录索引…</div>
+        <div class="lcat-results" id="catResults">${Array.from({ length: 8 }).map(() => '<div class="sk sk-line lcat-sk"></div>').join('')}</div>
+        <div class="lcat-more" id="catMore"></div>
+      </div>
+    </section>`;
+  }
+
+  async function renderCatalog(t, requested) {
+    state.catalog = null;
+    view.innerHTML = `<section class="lcat-page"><div class="lcat-head"><span class="page-kicker">LOCAL CATALOG / 本地片库目录</span><h1>本地<em>目录</em></h1></div><div class="lcat-status">正在读取目录索引…</div></section>`;
+    let meta;
+    try {
+      meta = await Api.localCatalogMeta();
+    } catch (e) {
+      if (t !== state.token) return;
+      view.innerHTML = errorView('目录索引加载失败', '本地目录文件暂时读不到，请稍后再试。', 'home');
+      return;
+    }
+    if (t !== state.token) return;
+    const cats = (meta.categories || []).filter((c) => c.count > 0);
+    if (!cats.length) {
+      view.innerHTML = `<section class="lcat-page"><div class="lcat-head"><span class="page-kicker">LOCAL CATALOG / 本地片库目录</span><h1>本地<em>目录</em></h1></div><div class="empty-state"><span>NO INDEX</span><h2>本地目录还没生成</h2><p>运行 scripts/build_catalog_index.py 后刷新即可。</p></div></section>`;
+      return;
+    }
+    const active = cats.find((c) => c.key === requested) || cats[0];
+    view.innerHTML = catalogShellHtml(meta, active);
+    const s = { key: active.key, meta: active, cat: null, sub: 'all', q: '', limit: 60, timer: 0 };
+    state.catalog = s;
+    try {
+      const doc = await Api.localCatalog(active.key);
+      if (t !== state.token || state.catalog !== s) return;
+      s.cat = doc;
+      renderCatalogToc();
+      renderCatalogResults();
+    } catch (e) {
+      if (t !== state.token || state.catalog !== s) return;
+      const st = $('#catStatus');
+      if (st) st.textContent = '当前章节目录加载失败，切换到其它标签或刷新重试。';
+      const box = $('#catResults');
+      if (box) box.innerHTML = `<div class="empty-state lcat-empty"><span>LOAD FAILED</span><h2>目录加载失败</h2><p>${esc((e && e.message) || '网络错误')}</p></div>`;
+    }
+  }
+
+  function renderCatalogToc() {
+    const s = state.catalog;
+    if (!s || !s.cat) return;
+    const cat = s.cat;
+    const toc = $('#catToc');
+    if (!toc) return;
+    const subs = cat.subs || [];
+    const total = cat.count || (cat.items || []).length;
+    toc.innerHTML = `<div class="lcat-toc-head"><b>本章目录</b><span>${esc(cat.name)} · ${num(total)} 部${subs.length ? ' · ' + subs.length + ' 个分类' : ''}</span></div>
+      <div class="lcat-chapters">
+        <button type="button" class="lcat-chapter${s.sub === 'all' ? ' is-on' : ''}" data-catalog-sub="all"><span>全部</span><small>${num(total)}</small></button>
+        ${subs.map((sub, i) => `<button type="button" class="lcat-chapter${s.sub === String(i) ? ' is-on' : ''}" data-catalog-sub="${i}"><span>${esc(sub.name)}</span><small>${num(sub.count)}</small></button>`).join('')}
+      </div>`;
+  }
+
+  function catalogRowHtml(it, cat) {
+    const src = SOURCE_MAP[(cat.sources || [])[it[4]]] || { id: '', short: '', color: '#999' };
+    const sub = (cat.subs || [])[it[3]];
+    const meta = [it[2], sub ? sub.name : ''].filter(Boolean).join(' · ') || '本地目录';
+    return `<a class="lcat-row" href="#/detail/${esc(src.id)}/${esc(it[0])}">
+      <span class="lcat-row-dot" style="--c:${src.color}"></span>
+      <span class="lcat-row-main"><b>${esc(it[1])}</b><small>${esc(meta)}</small></span>
+      <span class="lcat-row-src">${esc(src.short || src.id)}</span>
+      <span class="lcat-row-go" aria-hidden="true">→</span>
+    </a>`;
+  }
+
+  function renderCatalogResults() {
+    const s = state.catalog;
+    if (!s || !s.cat) return;
+    const cat = s.cat;
+    const items = cat.items || [];
+    const subs = cat.subs || [];
+    const box = $('#catResults');
+    const status = $('#catStatus');
+    const more = $('#catMore');
+    if (!box) return;
+    const q = String(s.q || '').trim();
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+
+    if (terms.length) {
+      const list = [];
+      let total = 0;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const sub = subs[it[3]];
+        const hay = (String(it[1] || '') + ' ' + (it[2] || '') + ' ' + (sub ? sub.name : '')).toLowerCase();
+        if (!terms.every((term) => hay.indexOf(term) >= 0)) continue;
+        total += 1;
+        if (list.length < 120) list.push(it);
+      }
+      if (status) {
+        status.textContent = total
+          ? `搜索「${q}」· 命中 ${num(total)} 条 · 显示前 ${list.length} 条${total > list.length ? '，加个关键词缩小范围' : ''}`
+          : `没有找到“${q}”，换个关键词试试`;
+      }
+      if (more) more.innerHTML = '';
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state lcat-empty"><span>NO RESULT</span><h2>没有找到</h2><p>换个关键词，或试试片名的前两个字。</p></div>`;
+        return;
+      }
+      box.innerHTML = `<div class="lcat-results-head"><b>搜索结果</b><span>${num(total)} 条</span></div><div class="lcat-list">${list.map((it) => catalogRowHtml(it, cat)).join('')}</div>`;
+      return;
+    }
+
+    const subIdx = s.sub === 'all' ? -1 : Number(s.sub);
+    const filtered = subIdx < 0 ? items : items.filter((it) => it[3] === subIdx);
+    const total = filtered.length;
+    const shown = filtered.slice(0, s.limit);
+    const subName = subIdx >= 0 && subs[subIdx] ? subs[subIdx].name : '';
+    if (status) {
+      const mb = ((s.meta && s.meta.bytes) || 0) / 1048576;
+      status.textContent = `已加载本章目录：${num(cat.count)} 部（索引 ${mb.toFixed(1)} MB）· 搜索只查这一章，不加载整库`;
+    }
+    if (!shown.length) {
+      box.innerHTML = `<div class="empty-state lcat-empty"><span>EMPTY</span><h2>这个分类是空的</h2><p>切换其它分类看看。</p></div>`;
+      if (more) more.innerHTML = '';
+      return;
+    }
+    box.innerHTML = `<div class="lcat-results-head"><b>${subName ? esc(subName) : '全部片名'}</b><span>${num(total)} 部 · 按年份排序</span></div><div class="lcat-list">${shown.map((it) => catalogRowHtml(it, cat)).join('')}</div>`;
+    if (more) {
+      if (total > shown.length) {
+        more.innerHTML = `<button type="button" class="lcat-more-btn" data-catalog-more>展开更多 <span>已显示 ${num(shown.length)} / ${num(total)}</span></button>`;
+      } else {
+        more.innerHTML = `<div class="lcat-end">已显示全部 ${num(total)} 部</div>`;
+      }
     }
   }
 
@@ -1599,6 +1751,7 @@
       const q = (r.q.get('q') || '').trim();
       renderSearch(t, q);
     }
+    else if (seg === 'catalog') { updateCrumb('目录', 'LOCAL CATALOG'); renderCatalog(t, (r.q.get('cat') || '').trim()); }
     else if (seg === 'favorites') { updateCrumb('收藏', 'FAVORITES'); renderFavorites(t); }
     else if (seg === 'history') { updateCrumb('记录', 'HISTORY'); renderHistory(t); }
     else if (seg === 'detail') { updateCrumb('影片', 'DETAIL'); renderDetail(t, r.parts[1], r.parts[2]); }
@@ -1703,6 +1856,12 @@
         state.live.group = 'all';
         state.live.limit = 120;
         renderLiveBody();
+      }
+      if (e.target && e.target.id === 'catSearchInput' && state.catalog) {
+        state.catalog.q = e.target.value || '';
+        if (state.catalog.sub !== 'all') { state.catalog.sub = 'all'; renderCatalogToc(); }
+        clearTimeout(state.catalog.timer);
+        state.catalog.timer = setTimeout(renderCatalogResults, 140);
       }
     });
 
@@ -1922,6 +2081,22 @@
       }
       const clearRecent = e.target.closest('[data-clear-recent]');
       if (clearRecent) { Store.clearRecent(); renderSearch(state.token, ''); return; }
+      const catTab = e.target.closest('[data-catalog-cat]');
+      if (catTab) { const href = '#/catalog?cat=' + encodeURIComponent(catTab.dataset.catalogCat); if (location.hash !== href) location.hash = href; return; }
+      const catSub = e.target.closest('[data-catalog-sub]');
+      if (catSub && state.catalog) {
+        state.catalog.sub = catSub.dataset.catalogSub;
+        state.catalog.q = '';
+        state.catalog.limit = 60;
+        const inp = $('#catSearchInput');
+        if (inp) inp.value = '';
+        clearTimeout(state.catalog.timer);
+        renderCatalogToc();
+        renderCatalogResults();
+        return;
+      }
+      const catMore = e.target.closest('[data-catalog-more]');
+      if (catMore && state.catalog) { state.catalog.limit += 80; renderCatalogResults(); return; }
       const chip = e.target.closest('[data-search-chip]');
       if (chip) { location.hash = '#/search?q=' + encodeURIComponent(chip.dataset.searchChip); return; }
       const clearSearch = e.target.closest('[data-clear-search]');
@@ -1944,6 +2119,11 @@
 
     // page search form (delegated submit)
     document.addEventListener('submit', (e) => {
+      if (e.target.id === 'catSearchForm') {
+        e.preventDefault();
+        if (state.catalog) { clearTimeout(state.catalog.timer); state.catalog.q = ($('#catSearchInput') || {}).value || ''; renderCatalogResults(); }
+        return;
+      }
       if (e.target.id === 'pageSearchForm') {
         e.preventDefault();
         const input = $('#pageSearchInput');
