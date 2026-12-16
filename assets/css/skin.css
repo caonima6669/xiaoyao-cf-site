@@ -683,8 +683,10 @@ img.boot-mark{display:block;width:56px;height:56px;border-radius:19%;object-fit:
 /* 3) 无封面占位：显示首字 + 柔和渐变底（之前被全局隐藏只剩一块灰板） */
 .img-ph{
   display:grid!important;place-items:center;font-size:clamp(24px,2.4vw,34px);font-weight:700;
-  font-family:var(--serif);letter-spacing:0;line-height:1;color:rgba(21,24,29,.26);text-indent:0;
+  font-family:var(--serif);letter-spacing:0;line-height:1;color:rgba(21,24,29,.3);text-indent:0;z-index:0;
 }
+.img-box img{position:relative;z-index:1}
+.s-poster img{z-index:1}
 .img-box{background:linear-gradient(150deg,#eaeef3 0%,#d9dee6 100%)}
 .img-box.is-fallback .img-ph{color:rgba(216,35,42,.42)}
 .mq-card .img-box,.detail-poster .img-box,.hrow-img,.ccard-media .img-box{background:linear-gradient(150deg,#242933 0%,#12151a 100%)}

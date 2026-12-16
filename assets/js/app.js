@@ -1045,7 +1045,19 @@
     // 同步 Hero 区：线路小标签 + 匹配按钮状态（匹配到新线路后立即体现）
     const linesEl = $('#detailLines');
     if (linesEl) linesEl.innerHTML = detailLineChipsHtml();
-    const altBtn = $('.detail-alt-btn[data-enrich]');
+    let altBtn = $('.detail-alt-btn[data-enrich]');
+    if (!altBtn && state.detail && state.detail.groups.length) {
+      // 首屏没有可用线路时 Hero 区不会渲染匹配按钮，等自动匹配到线路后再补上
+      const actions = $('.detail-actions');
+      if (actions) {
+        altBtn = document.createElement('button');
+        altBtn.type = 'button';
+        altBtn.className = 'detail-alt-btn';
+        altBtn.setAttribute('data-enrich', '');
+        altBtn.innerHTML = '<svg><use href="#i-spark"/></svg><span>匹配其它线路</span>';
+        actions.appendChild(altBtn);
+      }
+    }
     if (altBtn) {
       altBtn.disabled = false;
       const sp = altBtn.querySelector('span');
