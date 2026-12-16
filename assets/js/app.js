@@ -720,7 +720,7 @@
     if (searchWatch) { searchWatch.disconnect(); searchWatch = null; }
     const wrap = $('#searchMoreWrap');
     const s = state.search;
-    if (!wrap || !s || !s.local || !s.local.hasMore || !('IntersectionObserver' in window)) return;
+    if (!wrap || !s || !s.local || !s.local.hasMore || s.local.errorMore || !('IntersectionObserver' in window)) return;
     searchWatch = new IntersectionObserver((entries) => {
       for (const en of entries) {
         if (!en.isIntersecting) continue;
@@ -763,12 +763,12 @@
         l.loading = false;
         paintSearchMore(s);
         watchSearchMore();
-        /* 一屏还没填满就继续补下一页 */
-        if (l.hasMore) {
+        /* 一屏还没填满就继续补下一页（失败时等用户点重试，不自动重试） */
+        if (l.hasMore && !l.errorMore) {
           const wrap = $('#searchMoreWrap');
           const r = wrap ? wrap.getBoundingClientRect() : null;
           if (r && r.top < window.innerHeight + 600) {
-            setTimeout(() => { if (state.search === s && !l.loading && l.hasMore) loadMoreSearch(t); }, 120);
+            setTimeout(() => { if (state.search === s && !l.loading && l.hasMore && !l.errorMore) loadMoreSearch(t); }, 120);
           }
         }
       }
