@@ -1025,7 +1025,7 @@
         ${d.groups.map((x, i) => {
           const meta = SOURCE_MAP[x.source];
           const label = (meta && meta.short) || x.sourceName || '线路';
-          return `<button type="button" data-group-tab="${i}" class="${i === d.active ? 'is-on' : ''}"><span>${esc(label)}</span><small>共 ${x.episodes.length} 集</small></button>`;
+          return `<button type="button" data-group-tab="${i}" class="${i === d.active ? 'is-on' : ''}"><span>${esc(label)}</span></button>`;
         }).join('')}
       </div>
       ${ranges.length > 1 ? `<div class="range-tabs">${ranges.map((r, i) => `<button type="button" data-range="${i}" class="${i === d.range ? 'is-on' : ''}">${r.start + 1}–${r.end}</button>`).join('')}</div>` : ''}
@@ -1033,7 +1033,7 @@
         ${eps.map((ep, i) => {
           const idx = range.start + i;
           const active = hist && hist.groupIndex === d.active && hist.epIndex === idx;
-          return `<button type="button" class="ep-btn${active ? ' is-watched' : ''}" data-ep="${idx}" title="${esc(ep.name)}"><span>${esc(ep.name)}</span>${active ? '<i>继续</i>' : ''}</button>`;
+          return `<button type="button" class="ep-btn${active ? ' is-watched' : ''}" data-ep="${idx}" title="${esc(ep.name)}"${active ? ' aria-current="true"' : ''}><span>${esc(ep.name)}</span></button>`;
         }).join('')}
       </div>
       <p class="play-note"><svg><use href="#i-info"/></svg> 若当前线路播放失败，可点击「匹配其它线路」查找备用片源。</p>`;
