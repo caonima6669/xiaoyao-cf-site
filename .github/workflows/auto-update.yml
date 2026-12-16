@@ -37,7 +37,7 @@ jobs:
         run: |
           git config user.name "xiaoyao-bot"
           git config user.email "xiaoyao-bot@users.noreply.github.com"
-          git add data/home-*.json data/latest18-*.json data/catalog/*.json
+          git add data/home-*.json data/latest18-*.json data/catalog/*.json data/catalog/search/*.json
           if git diff --cached --quiet; then
             echo "No data changes."
             exit 0

@@ -80,6 +80,12 @@ export default {
       return handleProxy(request, url, ctx);
     }
 
+    if (path === '/api/local-search') {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      if (!(await isAuthed(request, env))) return json({ error: 'unauthorized' }, 401);
+      return handleLocalSearch(env, url);
+    }
+
     if (INTERNAL_RE.test(gatePath)) return notFound();
 
     const authed = await isAuthed(request, env);
@@ -372,4 +378,118 @@ function json(obj, status = 200) {
       'cache-control': 'no-store',
     },
   });
+}
+
+
+/* ---------------- server-side local catalog search ---------------- */
+const LS_BUCKETS = 64;
+const LS_MAX_CHUNKS = 32;
+
+function lsBucketOf(gram) {
+  let h = 2166136261;
+  for (const ch of gram) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h % LS_BUCKETS;
+}
+
+async function lsAssetJson(env, url, path) {
+  const target = new URL(path, url.origin).toString();
+  const res = await env.ASSETS.fetch(new Request(target, {
+    method: 'GET',
+    headers: { accept: 'application/json' },
+  }));
+  if (!res.ok) throw new Error('asset ' + path + ' ' + res.status);
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('json')) throw new Error('asset ' + path + ' is not json');
+  return res.json();
+}
+
+async function handleLocalSearch(env, url) {
+  const q = (url.searchParams.get('q') || '').trim();
+  const limitRaw = Number(url.searchParams.get('limit') || 60);
+  const limit = Math.min(Math.max(Number.isFinite(limitRaw) ? Math.floor(limitRaw) : 60, 1), 120);
+  if (!q) return json({ ok: true, q: '', total: 0, shown: 0, items: [], partial: false });
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return json({ ok: true, q, total: 0, shown: 0, items: [], partial: false });
+
+  try {
+    const meta = await lsAssetJson(env, url, '/data/catalog/search/meta.json');
+    const bucketCache = new Map();
+    async function getBucket(b) {
+      if (bucketCache.has(b)) return bucketCache.get(b);
+      const data = await lsAssetJson(env, url, `/data/catalog/search/g${String(b).padStart(2, '0')}.json`);
+      bucketCache.set(b, data);
+      return data;
+    }
+    const termSets = [];
+    for (const term of terms) {
+      const chars = Array.from(term);
+      const grams = chars.length === 1
+        ? [term]
+        : chars.slice(0, -1).map((c, i) => c + chars[i + 1]);
+      const sets = [];
+      for (const g of grams) {
+        const bucket = await getBucket(lsBucketOf(g));
+        const list = bucket[g];
+        if (!Array.isArray(list) || !list.length) {
+          return json({ ok: true, q, total: 0, shown: 0, items: [], partial: false });
+        }
+        sets.push(new Set(list));
+      }
+      if (!sets.length) continue;
+      sets.sort((a, b) => a.size - b.size);
+      const inter = new Set([...sets[0]].filter((n) => sets.every((s) => s.has(n))));
+      if (!inter.size) return json({ ok: true, q, total: 0, shown: 0, items: [], partial: false });
+      termSets.push(inter);
+    }
+    termSets.sort((a, b) => a.size - b.size);
+    let candidates = [...termSets[0]].filter((n) => termSets.every((s) => s.has(n))).sort((a, b) => a - b);
+    if (!candidates.length) return json({ ok: true, q, total: 0, shown: 0, items: [], partial: false });
+    const partial = candidates.length > LS_MAX_CHUNKS;
+    if (partial) candidates = candidates.slice(0, LS_MAX_CHUNKS);
+    if (meta && typeof meta.chunks === 'number') {
+      candidates = candidates.filter((n) => n >= 0 && n < meta.chunks);
+    }
+
+    const docs = await Promise.all(candidates.map((n) =>
+      lsAssetJson(env, url, `/data/catalog/search/c${String(n).padStart(3, '0')}.json`)
+    ));
+    const qLower = q.toLowerCase();
+    let total = 0;
+    const hits = [];
+    for (const doc of docs) {
+      const catName = doc.name || doc.cat || '';
+      const items = Array.isArray(doc.items) ? doc.items : [];
+      for (const rec of items) {
+        if (!Array.isArray(rec) || rec.length < 5) continue;
+        const id = rec[0], name = String(rec[1] || ''), year = String(rec[2] || '');
+        const typeName = String(rec[3] || ''), source = String(rec[4] || '');
+        const episodes = Number(rec[5] || 0);
+        const lines = Number(rec[6] || 1);
+        const hay = (name + ' ' + year + ' ' + typeName).toLowerCase();
+        if (!terms.every((t) => hay.includes(t))) continue;
+        total++;
+        const nl = name.toLowerCase();
+        let score = 3;
+        if (nl === qLower) score = 0;
+        else if (nl.startsWith(qLower)) score = 1;
+        else if (nl.includes(qLower)) score = 2;
+        else if (year && qLower.includes(year)) score = 2;
+        hits.push({ id, name, year, typeName, source, episodes, lines, category: catName, score });
+      }
+    }
+    hits.sort((a, b) => {
+      if (a.score !== b.score) return a.score - b.score;
+      const ya = parseInt(a.year, 10) || 0;
+      const yb = parseInt(b.year, 10) || 0;
+      if (ya !== yb) return yb - ya;
+      return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+    });
+    const shownItems = hits.slice(0, limit).map(({ score, ...it }) => it);
+    return json({ ok: true, q, total, shown: shownItems.length, items: shownItems, partial });
+  } catch (e) {
+    return json({ ok: false, error: String(e && e.message ? e.message : e), q, total: 0, shown: 0, items: [] }, 500);
+  }
 }

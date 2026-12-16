@@ -46,6 +46,31 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 HEADERS = {"User-Agent": UA, "Accept": "application/json,*/*"}
 
 
+def item_episodes(x):
+    """Prefer the largest play group's segment count; fall back to remarks."""
+    best = 0
+    raw = x.get("vod_play_url") or ""
+    if isinstance(raw, str) and raw:
+        for group in raw.split("$$$"):
+            cnt = 0
+            for seg in group.split("#"):
+                seg = seg.strip()
+                if not seg:
+                    continue
+                # A segment can be "第1集$https://..." or just a URL / "正片$..."
+                cnt += 1
+            if cnt > best:
+                best = cnt
+    if best <= 0:
+        rem = str(x.get("vod_remarks") or "")
+        m = re.search(r"(?:更新至|更新到|全|共)\s*第?\s*(\d+)\s*集?", rem)
+        if not m:
+            m = re.search(r"第\s*(\d+)\s*集", rem)
+        if m:
+            best = int(m.group(1))
+    return best if best > 0 else 0
+
+
 def title_key(name):
     s = re.sub(r"\s+", "", name or "")
     s = re.sub(r"[《》【】\[\]（）()·•.,，。:：!！?？'\"“”‘’\-_/\\|]", "", s)
@@ -120,7 +145,7 @@ def main():
     cat_order.append("other")
     sources_meta = meta.get("sources", {})
 
-    # key = title_key(title) + '|' + year  -> [vid, name, year, cat, subKey, src, srcRank]
+    # key -> [vid, name, year, cat, subKey, src, srcRank, episodes, srcMask]
     seen = {}
     raw_total = 0
     skipped = 0
@@ -181,9 +206,11 @@ def main():
                 if cat not in cat_meta:
                     cat = "other"
                 key = title_key(name) + "|" + year
+                bit = 1 << PRIORITY.index(src)
                 if key in seen:
+                    seen[key][8] |= bit
                     continue
-                seen[key] = [vid, name, year, cat, sub, src, PRIORITY.index(src)]
+                seen[key] = [vid, name, year, cat, sub, src, PRIORITY.index(src), item_episodes(x), bit]
 
     print(f"raw={raw_total} kept={len(seen)} skipped={skipped}", flush=True)
 
@@ -215,7 +242,7 @@ def main():
         sub_idx = {s["key"]: i for i, s in enumerate(subs)}
 
         # global source index list (priority order) present in this category
-        present_srcs = [s for s in PRIORITY if any(it[5] == s for it in arr)]
+        present_srcs = [s for s in PRIORITY if any(it[8] & (1 << PRIORITY.index(s)) for it in arr)]
         src_idx = {s: i for i, s in enumerate(present_srcs)}
 
         def year_num(y):
@@ -224,9 +251,10 @@ def main():
 
         arr.sort(key=lambda it: (-year_num(it[2]), it[1]))
         items = []
-        for vid, name, year, cat, sub, src, rank in arr:
+        for vid, name, year, cat, sub, src, rank, episodes, src_mask in arr:
             si = sub_idx.get(sub, -1)
-            items.append([vid, name, year, si, src_idx[src]])
+            # [vod_id, name, year, subIdx, srcIdx, episodes, sourceBitmask]
+            items.append([vid, name, year, si, src_idx[src], episodes, src_mask])
         doc = {
             "key": key,
             "name": cm.get("name") or key,
@@ -259,6 +287,11 @@ def main():
     with open(meta_path, "w", encoding="utf-8") as f:
         json.dump(out_meta, f, ensure_ascii=False, separators=(",", ":"))
     print(f"written {meta_path}: {out_meta['total']} titles / {out_meta['rawTotal']} raw", flush=True)
+    try:
+        from build_catalog_search import build_search_index
+        build_search_index(OUT)
+    except Exception as e:  # noqa: BLE001
+        print(f"[search-index] build skipped: {e}", file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":

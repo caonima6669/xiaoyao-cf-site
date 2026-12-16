@@ -441,6 +441,24 @@ def catalog_classify(tname):
     return "other"
 
 
+def catalog_episodes(it):
+    best = 0
+    raw = it.get("vod_play_url") or ""
+    if isinstance(raw, str) and raw:
+        for group in raw.split("$$$"):
+            cnt = sum(1 for seg in group.split("#") if seg.strip())
+            if cnt > best:
+                best = cnt
+    if best <= 0:
+        rem = str(it.get("vod_remarks") or "")
+        m = re.search(r"(?:更新至|更新到|全|共)\s*第?\s*(\d+)\s*集?", rem)
+        if not m:
+            m = re.search(r"第\s*(\d+)\s*集", rem)
+        if m:
+            best = int(m.group(1))
+    return best if best > 0 else 0
+
+
 def catalog_year_num(year):
     m = re.match(r"(\d{4})", str(year or ""))
     return int(m.group(1)) if m else 0
@@ -449,7 +467,7 @@ def catalog_year_num(year):
 def update_catalog(fresh_by_source):
     """在每日采集后顺带把新片增量写进本地搜索目录（data/catalog）。
 
-    目录条目格式与 build_catalog_index.py 完全一致：[vod_id, 片名, 年份, 子分类索引, 线路索引]。
+    目录条目格式与 build_catalog_index.py 完全一致：[vod_id, 片名, 年份, 子分类索引, 线路索引, 集数, 线路位图]。
     同片名+年份按线路优先级保留一份；已有条目只做补全/高优先级替换，不重复添加。
     """
     meta_path = os.path.join(DATA, "catalog", "index.json")
@@ -518,17 +536,30 @@ def update_catalog(fresh_by_source):
             if source not in srcs:
                 srcs.append(source)
             src_idx = srcs.index(source)
-            row = [vid, name, year, sub_idx, src_idx]
+            bit = 1 << (CATALOG_SOURCE_ORDER.index(source) if source in CATALOG_SOURCE_ORDER else 30)
+            episodes = catalog_episodes(it)
+            row = [vid, name, year, sub_idx, src_idx, episodes, bit]
             old_idx = lookup[cat].get(key)
             if old_idx is not None:
                 old = items[old_idx]
                 old_src = srcs[old[4]] if isinstance(old[4], int) and 0 <= old[4] < len(srcs) else ""
                 old_rank = CATALOG_SOURCE_ORDER.index(old_src) if old_src in CATALOG_SOURCE_ORDER else 99
-                if rank_new < old_rank:
+                old_mask = int(old[6]) if len(old) > 6 and old[6] else (1 << (CATALOG_SOURCE_ORDER.index(old_src)) if old_src in CATALOG_SOURCE_ORDER else 0)
+                merged_mask = old_mask | bit
+                old_ep = int(old[5]) if len(old) > 5 and old[5] else 0
+                merged_ep = episodes if (episodes and rank_new <= old_rank) else (old_ep or episodes)
+                if rank_new < old_rank or (rank_new == old_rank and old[:3] != row[:3]):
+                    row[5] = merged_ep or old_ep
+                    row[6] = merged_mask
                     items[old_idx] = row
                     changed_cats.add(cat)
-                elif rank_new == old_rank and old[:3] != row[:3]:
-                    items[old_idx] = row
+                elif len(old) < 7 or merged_mask != old_mask or (episodes and not old_ep):
+                    while len(old) < 7:
+                        old.append(0)
+                    old[6] = merged_mask
+                    if episodes and not old[5]:
+                        old[5] = episodes
+                        merged_ep = episodes
                     changed_cats.add(cat)
                 continue
             items.append(row)
@@ -564,6 +595,14 @@ def update_catalog(fresh_by_source):
         meta["updated"] = STAMP
         meta["total"] = sum(int(c.get("count") or 0) for c in (meta.get("categories") or []))
         write("catalog/index.json", meta)
+        try:
+            scripts_dir = os.path.join(ROOT, "scripts")
+            if scripts_dir not in sys.path:
+                sys.path.insert(0, scripts_dir)
+            from build_catalog_search import build_search_index
+            build_search_index(os.path.join(DATA, "catalog"))
+        except Exception as e:  # noqa: BLE001
+            print(f"catalog: search index rebuild skipped ({e})", file=sys.stderr)
     return meta_changed
 
 

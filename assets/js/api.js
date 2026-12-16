@@ -560,13 +560,21 @@
     }).catch(() => []);
   }
 
-  /* 本地目录：按内容分类懒加载轻量目录索引（data/catalog/<key>.json） */
-  function localCatalogMeta() {
-    return localJson('data/catalog/index.json', 15000);
-  }
-  function localCatalog(key) {
-    if (!key) return Promise.reject(new Error('缺少目录分类'));
-    return localJson('data/catalog/' + key + '.json', 30000);
+  /* 后台本地片库目录搜索：由 Worker 读目录索引并返回集数 / 线路数，前端不加载整库 */
+  async function localCatalogSearch(wd, limit) {
+    const q = String(wd || '').trim();
+    if (!q) return { ok: true, q: '', total: 0, shown: 0, items: [], partial: false };
+    const r = await fetch('/api/local-search?q=' + encodeURIComponent(q) + '&limit=' + (limit || 60), {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { accept: 'application/json' },
+    });
+    if (!r.ok) {
+      let msg = '本地目录搜索失败';
+      try { const j = await r.json(); if (j && j.error) msg = j.error; } catch (_) {}
+      throw new Error(msg);
+    }
+    return r.json();
   }
 
   /* 本会话已加载过的条目（来自本地静态数据或先前接口结果）命中关键词，可用于搜索先出结果 */
@@ -641,7 +649,7 @@
   window.MJ.Api = {
     proxyUrl, imgUrl, imgProxy, cleanText, titleKey, parseGroups,
     feed, byType, byTypes, classTree, search, detail, searchAll, mergeItems,
-    localHome, localTopcat, localCounts, localSearch, localCatalogMeta, localCatalog,
+    localHome, localTopcat, localCounts, localSearch, localCatalogSearch,
     sortNewest,
     getCached: (source, id) => itemCache.get(source + ':' + id) || null,
     allCached: () => [...itemCache.values()],
