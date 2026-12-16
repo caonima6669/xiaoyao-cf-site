@@ -32,6 +32,16 @@
   };
 
   /* ---------------- helpers ---------------- */
+  function closeRocketDock() {
+    const dock = $('#rocketDock');
+    const fab = $('#rocketFab');
+    if (dock) dock.classList.remove('is-open');
+    if (fab) {
+      fab.setAttribute('aria-expanded', 'false');
+      fab.setAttribute('aria-label', '打开快捷导航');
+    }
+  }
+
   function toast(msg, sub) {
     if (!toastRoot) return;
     const el = document.createElement('div');
@@ -1113,31 +1123,20 @@
     return `<div class="live-grid">${Array.from({ length: 12 }).map(() => `<div class="live-sk"><i></i><span><b></b><em></em></span></div>`).join('')}</div>`;
   }
 
-  function livePageHtml(src) {
+  function livePageHtml() {
+    const miguCount = miguGroups().reduce((n, g) => n + (g.channels ? g.channels.length : 0), 0);
     return `<section class="live-page">
       <div class="page-head">
-        <div class="page-kicker"><span>LIVE TV / 直播</span><span>MIGU + M3U</span></div>
-        <div class="page-title-row"><h1>电视<em>直播</em></h1><p id="liveMeta">正在读取备用直播源…</p></div>
+        <div class="page-kicker"><span>LIVE TV / 直播</span><span>MIGU LIVE</span></div>
+        <div class="page-title-row"><h1>电视<em>直播</em></h1><p id="liveMeta">${num(miguCount)} 个频道 · 央视 / 卫视 / 地方</p></div>
       </div>
       ${miguLiveHtml()}
-      <div class="live-subhead"><span>BACKUP M3U</span><b>备用电视源</b><i>公开 M3U 源 · 可切换 / 刷新</i></div>
-      <div class="live-src-grid" id="liveSrcGrid">${liveSourceGridHtml(src.id)}</div>
-      <div class="live-tools">
-        <label class="live-search"><svg><use href="#i-search"/></svg><input id="liveSearchInput" type="search" placeholder="搜索频道 / 分类" autocomplete="off" spellcheck="false" aria-label="搜索频道"></label>
-        <button class="live-refresh" type="button" data-live-refresh><svg><use href="#i-refresh"/></svg><span>刷新源</span></button>
-      </div>
-      <div class="live-groups" id="liveGroupBar"></div>
-      <div class="live-grid-wrap" id="liveGridWrap">${liveGridSkeleton()}</div>
     </section>`;
   }
 
-  function renderLive(t, srcParam) {
-    const wanted = srcParam || Store.read(MJ.KEYS.liveSource, '');
-    const src = LIVE_SOURCES.find((x) => x.id === wanted) || LIVE_SOURCES[0];
-    state.live = { sourceId: src.id, data: null, group: 'all', query: '', limit: 120, loading: true, error: '', viewList: [] };
-    Store.write(MJ.KEYS.liveSource, src.id);
-    view.innerHTML = livePageHtml(src);
-    loadLiveSource(t, src.id, false);
+  function renderLive() {
+    state.live = null;
+    view.innerHTML = livePageHtml();
   }
 
   async function loadLiveSource(t, sourceId, force) {
@@ -1499,6 +1498,7 @@
     closeLivePlayer();
     toggleSourceMenu(false);
     closeAccountMenu();
+    closeRocketDock();
     clearHero();
     const r = parseRoute();
     const t = ++state.token;
@@ -1611,6 +1611,22 @@
       }
     });
 
+    const rocketDock = $('#rocketDock');
+    const rocketFab = $('#rocketFab');
+    if (rocketDock && rocketFab) {
+      rocketFab.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = !rocketDock.classList.contains('is-open');
+        rocketDock.classList.toggle('is-open', open);
+        rocketFab.setAttribute('aria-expanded', open ? 'true' : 'false');
+        rocketFab.setAttribute('aria-label', open ? '关闭快捷导航' : '打开快捷导航');
+      });
+      document.addEventListener('click', (e) => {
+        if (rocketDock.classList.contains('is-open') && !e.target.closest('#rocketDock')) closeRocketDock();
+      });
+      rocketDock.querySelectorAll('[data-mnav]').forEach((el) => el.addEventListener('click', closeRocketDock));
+    }
+
     const mobileTop = $('.mobile-tabs [data-mnav="top"]');
     if (mobileTop) mobileTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
@@ -1643,6 +1659,7 @@
     });
 
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeRocketDock();
       if (e.key === '/' && !e.target.matches('input,textarea')) {
         e.preventDefault();
         $('#globalSearchInput').focus();
