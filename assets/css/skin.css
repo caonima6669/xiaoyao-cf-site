@@ -780,3 +780,17 @@ img.boot-mark{display:block;width:56px;height:56px;border-radius:19%;object-fit:
 @media (min-width:901px){
   .migu-now-tip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 }
+
+/* ===== 2026-12-16 UI 调整 2：导航与内容之间加一条金色分隔线 ===== */
+/* 首页：副栏（导航）和轮播深色带原本紧贴，中间补一条 2px 金色渐变线 */
+.mq-sec{position:relative}
+.mq-sec::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:2px;z-index:6;pointer-events:none;
+  background:linear-gradient(90deg,rgba(201,162,94,.18),#c9a25e 16%,#ecd39a 50%,#c9a25e 84%,rgba(201,162,94,.18));
+}
+/* 详情页：去掉导航和深色 Hero 之间的 20px 空白，顶端同样贴一条金色线 */
+#view:has(> .detail){padding-top:0}
+.detail::after{
+  content:"";position:absolute;left:0;right:0;top:0;height:2px;z-index:6;pointer-events:none;
+  background:linear-gradient(90deg,rgba(201,162,94,.18),#c9a25e 16%,#ecd39a 50%,#c9a25e 84%,rgba(201,162,94,.18));
+}
