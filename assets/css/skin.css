@@ -812,12 +812,12 @@ img.boot-mark{display:block;width:56px;height:56px;border-radius:19%;object-fit:
 .detail-play .ep-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 .detail-play .ep-btn{
   width:100%;height:46px;padding:0 10px;border-radius:3px;
-  background:#221f1a;border:1px solid #3a342a;color:#eadfc9;
+  background:#f1f2f4;border:1px solid #d9dde0;color:#3b4046;
   display:flex;align-items:center;justify-content:center;text-align:center;
   font-size:14px;letter-spacing:.02em;transition:background .18s,border-color .18s,color .18s;
 }
 .detail-play .ep-btn span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.detail-play .ep-btn:hover{background:#2c271f;border-color:var(--gold);color:#f6e8c9}
+.detail-play .ep-btn:hover{background:#e7e9ec;border-color:var(--accent);color:var(--accent)}
 .detail-play .ep-btn.is-watched{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .detail-play .ep-btn.is-watched:hover{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
 @media (max-width:900px){
