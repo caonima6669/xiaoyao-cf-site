@@ -914,6 +914,25 @@ body:has(.filter-bar) .subbar-links{display:none}
    live tv
    ========================================================= */
 .live-page{padding-bottom:40px}
+/* 电视直播顶层 Tab：一次只挂载一个播放器，切换时卸载旧 iframe 停止播放 */
+.live-tabs{
+  display:inline-flex;align-items:center;gap:5px;margin:0 0 14px;padding:4px;border:1px solid var(--line);
+  border-radius:12px;background:rgba(255,255,255,.02);max-width:100%;overflow-x:auto;scrollbar-width:none;
+}
+.live-tabs::-webkit-scrollbar{display:none}
+.live-tab{
+  display:inline-flex;align-items:center;gap:7px;flex:none;height:36px;padding:0 17px;border:1px solid transparent;
+  border-radius:9px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;transition:.16s;white-space:nowrap;
+}
+.live-tab small{font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.live-tab:hover{color:var(--text);background:rgba(255,255,255,.035)}
+.live-tab.is-on{color:var(--accent);border-color:rgba(255,77,45,.42);background:var(--accent-soft);font-weight:500}
+.live-tab.is-on small{color:var(--accent);opacity:.75}
+@media (max-width:900px){
+  .live-tabs{display:flex;width:100%;margin-bottom:11px;border-radius:11px}
+  .live-tab{flex:1;justify-content:center;height:34px;padding:0 10px;font-size:12.5px}
+  .live-tab small{display:none}
+}
 /* 咪咕直播播放器（iframe 只露出播放器窗口） */
 .migu-live{
   position:relative;margin:2px 0 26px;padding:14px;border:1px solid var(--line);border-radius:16px;

@@ -376,6 +376,7 @@
     liveSource: 'mj.live.source.v1',
     miguLive: 'mj.live.migu.v1',
     localLive: 'mj.live.local.v1',
+    liveTab: 'mj.live.tab.v1',
   };
 
   function classifyType(name = '') {

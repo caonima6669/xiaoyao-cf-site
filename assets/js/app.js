@@ -1306,23 +1306,71 @@
     return `<div class="live-grid">${Array.from({ length: 12 }).map(() => `<div class="live-sk"><i></i><span><b></b><em></em></span></div>`).join('')}</div>`;
   }
 
+  function liveTabId() {
+    const saved = Store.read(MJ.KEYS.liveTab, 'migu');
+    if (saved === 'local' && localChannels().length) return 'local';
+    return 'migu';
+  }
+
+  function livePanelHtml(tab) {
+    return tab === 'local' ? localLiveHtml() : miguLiveHtml();
+  }
+
+  function liveTabsHtml(active) {
+    const miguCount = miguGroups().reduce((n, g) => n + (g.channels ? g.channels.length : 0), 0);
+    const localCount = localChannels().length;
+    return `<div class="live-tabs" role="tablist" aria-label="电视直播切换">
+      <button type="button" class="live-tab${active === 'migu' ? ' is-on' : ''}" data-live-tab="migu" role="tab" aria-selected="${active === 'migu'}">
+        <span>咪咕电视直播</span><small>${num(miguCount)} 频道</small>
+      </button>
+      <button type="button" class="live-tab${active === 'local' ? ' is-on' : ''}" data-live-tab="local" role="tab" aria-selected="${active === 'local'}">
+        <span>官方地方台</span><small>${num(localCount)} 路画面</small>
+      </button>
+    </div>`;
+  }
+
+  function unloadLiveFrames() {
+    ['#miguFrame', '#localFrame'].forEach((sel) => {
+      const f = $(sel);
+      if (!f) return;
+      try { f.src = 'about:blank'; } catch (_) {}
+    });
+  }
+
+  function switchLiveTab(tab) {
+    const next = tab === 'local' && localChannels().length ? 'local' : 'migu';
+    const cur = liveTabId();
+    if (next === cur && $('#livePanel')) return;
+    Store.write(MJ.KEYS.liveTab, next);
+    unloadLiveFrames();
+    const panel = $('#livePanel');
+    if (panel) panel.innerHTML = livePanelHtml(next);
+    $$('[data-live-tab]').forEach((b) => {
+      const on = b.dataset.liveTab === next;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (next === 'local') layoutLocalFrame();
+  }
+
   function livePageHtml() {
     const miguCount = miguGroups().reduce((n, g) => n + (g.channels ? g.channels.length : 0), 0);
     const localCount = localChannels().length;
+    const active = liveTabId();
     return `<section class="live-page">
       <div class="page-head">
         <div class="page-kicker"><span>LIVE TV / 直播</span><span>MIGU + LOCAL</span></div>
         <div class="page-title-row"><h1>电视<em>直播</em></h1><p id="liveMeta">${num(miguCount)} 个咪咕频道 · ${num(localCount)} 路官方地方台</p></div>
       </div>
-      ${miguLiveHtml()}
-      ${localLiveHtml()}
+      ${liveTabsHtml(active)}
+      <div class="live-panel" id="livePanel">${livePanelHtml(active)}</div>
     </section>`;
   }
 
   function renderLive() {
     state.live = null;
     view.innerHTML = livePageHtml();
-    layoutLocalFrame();
+    if (liveTabId() === 'local') layoutLocalFrame();
   }
 
   async function loadLiveSource(t, sourceId, force) {
@@ -1749,13 +1797,21 @@
       const nowMobile = window.matchMedia('(max-width: 900px)').matches;
       if (nowMobile !== localMobileMode) {
         localMobileMode = nowMobile;
-        if (state.route === 'live') { renderLive(); return; }
+        if (state.route === 'live' && liveTabId() === 'local') {
+          unloadLiveFrames();
+          const panel = $('#livePanel');
+          if (panel) panel.innerHTML = localLiveHtml();
+          layoutLocalFrame();
+          return;
+        }
       }
-      if (state.route === 'live') layoutLocalFrame();
+      if (state.route === 'live' && liveTabId() === 'local') layoutLocalFrame();
     });
 
     /* 电视直播页事件委托 */
     document.addEventListener('click', (e) => {
+      const ltab = e.target.closest('[data-live-tab]');
+      if (ltab) { switchLiveTab(ltab.dataset.liveTab); return; }
       const mgroup = e.target.closest('[data-migu-group]');
       if (mgroup) { selectMiguChannel(mgroup.dataset.miguGroup, ''); return; }
       const mch = e.target.closest('[data-migu-channel]');
