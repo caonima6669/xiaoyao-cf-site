@@ -367,7 +367,6 @@
   const KEYS = {
     source: 'mj.source.v1',
     history: 'mj.history.v1',
-    favs: 'mj.favs.v1',
     searches: 'mj.searches.v1',
     volume: 'mj.volume.v1',
     muted: 'mj.muted.v1',

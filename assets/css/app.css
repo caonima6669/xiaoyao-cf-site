@@ -205,7 +205,7 @@ body:has(.filter-bar) .subbar-links{display:none}
   border-bottom:1px solid rgba(243,236,224,.1);color:rgba(243,236,224,.55);font-size:10px;letter-spacing:.08em;
 }
 .rocket-drawer-head em{font-style:normal;font-size:8px;letter-spacing:.18em;opacity:.6}
-.rocket-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rocket-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .mobile-tabs a,.mobile-tabs button{
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
   min-height:58px;padding:8px 4px;border-radius:12px;color:rgba(243,236,224,.68);
@@ -267,9 +267,6 @@ body:has(.filter-bar) .subbar-links{display:none}
 .btn-primary:disabled{opacity:.35;pointer-events:none}
 .btn-ghost{border:1px solid var(--line-2);color:var(--text);background:rgba(255,255,255,.03)}
 .btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
-.btn-square{width:42px;padding:0;border:1px solid var(--line-2);color:var(--text)}
-.btn-square:hover{border-color:var(--accent);color:var(--accent)}
-.btn-square.is-fav{background:var(--accent);border-color:var(--accent);color:#fff}
 .text-btn{font-size:12px;color:var(--muted);border-bottom:1px solid var(--line-2);padding:0 0 2px;transition:.2s}
 .text-btn:hover{color:var(--text);border-color:var(--text)}
 .text-btn.danger:hover{color:var(--accent);border-color:var(--accent)}
@@ -621,17 +618,8 @@ body:has(.filter-bar) .subbar-links{display:none}
 .play-empty{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:24px 0}
 .play-empty p{margin:0;font-size:13px;color:var(--muted)}
 
-/* ================= favorites / history ================= */
+/* ================= history ================= */
 .simple-page{padding-bottom:30px}
-.fav-wrap{position:relative;min-width:0}
-.fav-del{
-  position:absolute;right:6px;top:6px;z-index:5;width:24px;height:24px;border-radius:6px;
-  background:rgba(6,6,8,.8);backdrop-filter:blur(6px);color:rgba(255,255,255,.75);display:grid;place-items:center;
-  opacity:0;transition:.2s;
-}
-.fav-wrap:hover .fav-del{opacity:1}
-.fav-del:hover{background:var(--accent);color:#fff}
-.fav-del svg{width:12px;height:12px}
 .history-list{display:flex;flex-direction:column;gap:8px;max-width:1000px}
 .hrow{
   display:grid;grid-template-columns:150px minmax(0,1fr) 40px 26px;gap:16px;align-items:center;padding:10px;

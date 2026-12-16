@@ -6,7 +6,6 @@
 
   const K = MJ.KEYS;
   const MAX_HISTORY = 40;
-  const MAX_FAVS = 120;
 
   function read(key, fallback) {
     try {
@@ -25,29 +24,6 @@
   }
   function setSource(id) {
     if (MJ.SOURCE_MAP[id]) { try { localStorage.setItem(K.source, id); } catch (_) {} }
-  }
-
-  function favs() {
-    const list = read(K.favs, []);
-    return Array.isArray(list) ? list : [];
-  }
-  function isFav(key) {
-    return favs().some((x) => x.key === key);
-  }
-  function toggleFav(item) {
-    const list = favs();
-    const i = list.findIndex((x) => x.key === item.key);
-    if (i > -1) {
-      list.splice(i, 1);
-      write(K.favs, list);
-      return false;
-    }
-    list.unshift(snapshot(item));
-    write(K.favs, list.slice(0, MAX_FAVS));
-    return true;
-  }
-  function removeFav(key) {
-    write(K.favs, favs().filter((x) => x.key !== key));
   }
 
   function history() {
@@ -107,7 +83,6 @@
 
   window.MJ.Store = {
     getSource, setSource,
-    favs, isFav, toggleFav, removeFav,
     history, saveHistory, removeHistory, clearHistory,
     recent, addSearch, clearRecent,
     snapshot, clearCache,

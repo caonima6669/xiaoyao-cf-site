@@ -93,11 +93,8 @@
   }
   function findItem(key) {
     if (state.itemMap.has(key)) return state.itemMap.get(key);
-    for (const list of [Store.favs(), Store.history().map((h) => h.snapshot).filter(Boolean)]) {
-      const f = list.find((x) => x && x.key === key);
-      if (f) return f;
-    }
-    return null;
+    const list = Store.history().map((h) => h.snapshot).filter(Boolean);
+    return list.find((x) => x && x.key === key) || null;
   }
 
   function imgBox(item, eager) {
@@ -944,7 +941,6 @@
     const d = state.detail;
     const pic = Api.imgUrl(item.pic);
     const meta = [item.year, item.area, item.lang, item.typeName].filter(Boolean);
-    const fav = Store.isFav(item.key);
     const hist = Store.history().find((h) => h.key === item.key);
     const descRaw = (item.desc || '').trim();
     const desc = descRaw.replace(/[.。…·\s]+/g, '').length > 2
@@ -1077,19 +1073,7 @@
     }
   }
 
-  /* ---------------- favorites / history ---------------- */
-  function renderFavorites(t) {
-    const list = Store.favs();
-    if (!list.length) {
-      view.innerHTML = emptyPage('FAVORITES', '还没有收藏', '在影片详情页点一下心形，就会出现在这里。', '#/browse/movie', '去片库看看');
-      return;
-    }
-    view.innerHTML = `<section class="simple-page">
-      <div class="page-head"><div class="page-kicker"><span>MY LIBRARY</span><span>${list.length} 部</span></div><div class="page-title-row"><h1>收藏<em>片单</em></h1></div></div>
-      <div class="poster-grid">${list.map((x) => `<div class="fav-wrap">${posterCard(x)}<button class="fav-del" type="button" data-unfav="${esc(x.key)}" aria-label="取消收藏"><svg><use href="#i-close"/></svg></button></div>`).join('')}</div>
-    </section>`;
-  }
-
+  /* ---------------- history ---------------- */
   function renderHistory(t) {
     const list = Store.history();
     if (!list.length) {
@@ -1878,7 +1862,6 @@
       const q = (r.q.get('q') || '').trim();
       renderSearch(t, q);
     }
-    else if (seg === 'favorites') { updateCrumb('收藏', 'FAVORITES'); renderFavorites(t); }
     else if (seg === 'history') { updateCrumb('记录', 'HISTORY'); renderHistory(t); }
     else if (seg === 'detail') { updateCrumb('影片', 'DETAIL'); renderDetail(t, r.parts[1], r.parts[2]); }
     else if (seg === 'live') { updateCrumb('电视', 'LIVE'); renderLive(t, (r.q.get('src') || '').trim()); }
@@ -2124,25 +2107,6 @@
             more.disabled = false; more.innerHTML = '加载更多 <span>↓</span>';
           }).catch(() => { more.disabled = false; more.innerHTML = '加载失败，点击重试'; });
         }
-        return;
-      }
-      const fav = e.target.closest('[data-fav]');
-      if (fav) {
-        e.preventDefault();
-        const item = state.detail ? state.detail.item : findItem(fav.dataset.fav);
-        if (!item) return;
-        const added = Store.toggleFav(item);
-        fav.classList.toggle('is-fav', added);
-        fav.innerHTML = `<svg><use href="${added ? '#i-heart-fill' : '#i-heart'}"/></svg>`;
-        toast(added ? '已加入收藏' : '已取消收藏');
-        return;
-      }
-      const unfav = e.target.closest('[data-unfav]');
-      if (unfav) {
-        e.preventDefault();
-        Store.removeFav(unfav.dataset.unfav);
-        renderFavorites(state.token);
-        toast('已取消收藏');
         return;
       }
       const copy = e.target.closest('[data-copy]');
