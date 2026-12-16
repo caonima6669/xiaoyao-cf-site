@@ -261,7 +261,7 @@ def item_from_json(v, source):
         # 巨量 18 位 id 超过 JS 安全整数：以字符串写入静态 JSON，避免浏览器丢精度
         "vod_id": str(vid) if vid > 9007199254740991 else vid,
         "vod_name": name,
-        "vod_sub": s(v.get("vod_sub"), 120),
+        "vod_sub": htmllib.unescape(s(v.get("vod_sub"), 120)) if source == "jl" else s(v.get("vod_sub"), 120),
         "vod_pic": pic,
         "type_id": tid,
         "type_id_1": tid1,
@@ -269,7 +269,7 @@ def item_from_json(v, source):
         "vod_year": s(v.get("vod_year"), 12),
         "vod_area": s(v.get("vod_area"), 40),
         "vod_lang": s(v.get("vod_lang"), 30),
-        "vod_remarks": s(v.get("vod_remarks"), 120),
+        "vod_remarks": htmllib.unescape(s(v.get("vod_remarks"), 120)) if source == "jl" else s(v.get("vod_remarks"), 120),
         "vod_time": s(v.get("vod_time"), 40),
         "vod_score": s(v.get("vod_douban_score") or v.get("vod_score"), 12),
         "vod_play_from": s(v.get("vod_play_from"), 20000),
