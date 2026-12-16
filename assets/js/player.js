@@ -366,8 +366,10 @@
       this.video.load();
       this.updateMediaSession(ep.name);
 
-      const url = /^http:\/\//i.test(ep.url) ? Api.proxyUrl(ep.url) : ep.url;
-      if (/^http:\/\//i.test(ep.url)) this.usingProxy = true;
+      /* 巨量（jimaoys*）m3u8 校验 www Referer，浏览器直连必 403，从一开始就走同源代理 */
+      const needProxy = /^http:\/\//i.test(ep.url) || /^https?:\/\/(?:[^/]*\.)?jimaoys\d+\.com\//i.test(ep.url);
+      const url = needProxy ? Api.proxyUrl(ep.url) : ep.url;
+      if (needProxy) this.usingProxy = true;
       const isHls = /\.m3u8|m3u8/i.test(ep.url);
 
       if (isHls) {

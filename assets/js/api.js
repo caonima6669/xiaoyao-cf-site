@@ -133,12 +133,26 @@
       if (y !== 0) return y;
       const t = timeTs(b.updatedAt) - timeTs(a.updatedAt);
       if (t !== 0) return t;
-      return (b.id || 0) - (a.id || 0);
+      if (typeof a.id === 'number' && typeof b.id === 'number') return b.id - a.id;
+      /* 超长 id（巨量 18 位）以字符串保存，按数值字符串比较长度再比较字典序 */
+      const sa = String(b.id || ''), sb = String(a.id || '');
+      if (sa.length !== sb.length) return sa.length - sb.length;
+      return sa < sb ? -1 : sa > sb ? 1 : 0;
     });
   }
 
+  /* 上游 vod_id 可能是 18 位整数（巨量）：JS Number 会丢精度导致详情查不到，
+     超过安全整数范围时保留字符串原样，普通小 id 仍转数字保持兼容。 */
+  function normId(v) {
+    const raw = (v === undefined || v === null) ? '' : String(v).trim();
+    if (!raw || raw === '0') return null;
+    const n = Number(raw);
+    if (Number.isSafeInteger(n) && n > 0) return n;
+    return raw;
+  }
+
   function baseItem(source, o) {
-    const id = Number(o.id);
+    const id = normId(o.id);
     if (!id || !o.name) return null;
     if (blocked(source.id, o.typeId, o.typeName, o.name)) return null;
     const item = {
@@ -611,7 +625,7 @@
     } catch (e) {
       r = await request(sourceId, { ac: 'videolist', ids: id }, { timeout: Math.max(15000, source.timeout || 0) });
     }
-    const item = r.items.find((x) => Number(x.id) === Number(id)) || r.items[0] || cached;
+    const item = r.items.find((x) => String(x.id) === String(id)) || r.items[0] || cached;
     if (!item) throw new Error('未找到影片');
     return item;
   }
@@ -663,7 +677,7 @@
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(item);
     });
-    const priority = { lz: 5, ff: 4, hy: 3, ry: 3, bd: 2, hh: 2, jy: 2, yy: 1, sub: 1 };
+    const priority = { lz: 5, ff: 4, hy: 3, ry: 3, bd: 2, hh: 2, jy: 2, jl: 2, yy: 1, sub: 1 };
     const out = [];
     map.forEach((group) => {
       group.sort((a, b) => (priority[b.source] || 0) - (priority[a.source] || 0));

@@ -14,8 +14,13 @@ const API_HOSTS = new Set([
   'hhzyapi.com',
   'subocj.com',
   'jyzyapi.com',
+  'api.juliang.live',
   'raw.githubusercontent.com',
 ]);
+
+// 巨量线路（jl）的播放域名 jimaoysNN.com：校验带 www 的 Referer，各数字域名互为镜像
+const JIMAO_HOST_RE = /^jimaoys\d+\.com$/i;
+const JIMAO_MIRRORS = ['jimaoys88.com', 'jimaoys96.com', 'jimaoys86.com', 'jimaoys90.com', 'jimaoys92.com'];
 
 const MEDIA_RE = /\.(m3u8|ts|m4s|mp4|m4v|key|aac|vtt|srt|jpg|jpeg|png|webp|gif|avif|svg|ico|woff2?|ttf)(\?|$)/i;
 const PLAYLIST_RE = /\.m3u8(\?|$)/i;
@@ -254,40 +259,69 @@ async function handleProxy(request, url, ctx) {
     } catch (_) {}
   }
 
-  const headers = new Headers({
-    'user-agent': UA,
-    'accept': request.headers.get('accept') || '*/*',
-    'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
-    'referer': target.origin + '/',
-  });
-  const range = request.headers.get('range');
-  if (range) headers.set('range', range);
-
-  let upstream;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 20000);
-  try {
-    upstream = await fetch(target.toString(), {
-      method: request.method === 'HEAD' ? 'HEAD' : 'GET',
-      headers,
-      redirect: 'follow',
-      signal: ctrl.signal,
+  const makeHeaders = (t) => {
+    const h = new Headers({
+      'user-agent': UA,
+      'accept': request.headers.get('accept') || '*/*',
+      'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
+      'referer': JIMAO_HOST_RE.test(t.hostname) ? ('https://www.' + t.hostname.toLowerCase() + '/') : (t.origin + '/'),
     });
-  } catch (e) {
-    return json({ error: 'upstream failed', detail: String(e).slice(0, 160) }, 504);
-  } finally {
-    clearTimeout(timer);
+    const range = request.headers.get('range');
+    if (range) h.set('range', range);
+    return h;
+  };
+
+  // 巨量 m3u8 会偶发 403/5xx 且 jimaoys94.com 已被上游拒绝：同路径在其它数字镜像域名上内容一致，逐个回退
+  const candidates = [target];
+  if (JIMAO_HOST_RE.test(target.hostname)) {
+    for (const host of JIMAO_MIRRORS) {
+      if (host === target.hostname.toLowerCase()) continue;
+      try {
+        const mirror = new URL(target.toString());
+        mirror.hostname = host;
+        candidates.push(mirror);
+      } catch (_) {}
+    }
+  }
+  let upstream = null;
+  let lastFail = null;
+  const deadline = Date.now() + 22000;
+  for (let ci = 0; ci < candidates.length; ci++) {
+    const cur = candidates[ci];
+    const ctrl = new AbortController();
+    const budget = Math.min(12000, Math.max(2500, deadline - Date.now()));
+    const timer = setTimeout(() => ctrl.abort(), budget);
+    try {
+      const res = await fetch(cur.toString(), {
+        method: request.method === 'HEAD' ? 'HEAD' : 'GET',
+        headers: makeHeaders(cur),
+        redirect: 'follow',
+        signal: ctrl.signal,
+      });
+      if (res.ok || res.status === 206) { upstream = res; break; }
+      lastFail = res;
+      if (ci < candidates.length - 1) { try { res.body && res.body.cancel(); } catch (_) {} }
+    } catch (e) {
+      lastFail = e;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!JIMAO_HOST_RE.test(target.hostname)) break;
+    if (Date.now() > deadline) break;
   }
 
-  if (!upstream.ok && upstream.status !== 206) {
-    return new Response(upstream.body, {
-      status: upstream.status,
-      headers: {
-        ...CORS,
-        'content-type': upstream.headers.get('content-type') || 'text/plain; charset=utf-8',
-        'cache-control': 'no-store',
-      },
-    });
+  if (!upstream) {
+    if (lastFail && lastFail.status) {
+      return new Response(lastFail.body, {
+        status: lastFail.status,
+        headers: {
+          ...CORS,
+          'content-type': lastFail.headers.get('content-type') || 'text/plain; charset=utf-8',
+          'cache-control': 'no-store',
+        },
+      });
+    }
+    return json({ error: 'upstream failed', detail: String((lastFail && lastFail.message) || lastFail || '').slice(0, 160) }, 504);
   }
 
   const finalUrl = upstream.url || target.toString();

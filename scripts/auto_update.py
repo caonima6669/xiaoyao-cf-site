@@ -46,9 +46,10 @@ SUB = "https://subocj.com/api.php/provide/vod/from/subm3u8/at/xml/"
 # JINYING: direct upstream; the scheduled job still goes through our own /api/proxy
 # pattern (same as hh/sub) so a runner-side block never silently stops updates.
 JY = "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/xml/"
+JL = "https://api.juliang.live/api/provide/vod/"
 
 BLOCK_WORDS = re.compile(r"福利|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級", re.I)
-BLOCK_IDS = {"lz": {34}, "ff": {34, 35}, "yy": {19, 61, 118}, "hy": {8, 49}, "ry": {35}, "bd": {55}, "hh": {8}, "sub": {22, 44}, "jy": {31, 47}}
+BLOCK_IDS = {"lz": {34}, "ff": {34, 35}, "yy": {19, 61, 118}, "hy": {8, 49}, "ry": {35}, "bd": {55}, "hh": {8}, "sub": {22, 44}, "jy": {31, 47}, "jl": {121, 122, 191, 590, 601, 602, 603, 604, 605}}
 HY_TYPE_CAT = {
     3: "tv", 4: "tv", 5: "tv", 6: "tv", 7: "tv", 20: "tv", 28: "tv",
     9: "movie", 10: "movie", 11: "movie", 12: "movie", 13: "movie",
@@ -98,6 +99,18 @@ JY_TYPE_CAT = {
     45: "short", 46: "short",
     29: "sports", 32: "sports", 33: "sports", 34: "sports", 35: "sports",
     16: "doc",
+}
+JL_TYPE_CAT = {
+    101: "movie", 102: "movie", 103: "movie", 104: "movie", 105: "movie", 106: "movie",
+    107: "movie", 108: "movie", 109: "movie", 110: "movie", 112: "movie", 113: "movie",
+    114: "movie", 115: "movie", 116: "movie", 117: "movie", 118: "movie", 119: "movie",
+    120: "movie", 190: "movie", 192: "movie", 199: "movie",
+    201: "tv", 202: "tv", 203: "tv", 204: "tv", 205: "tv", 206: "tv", 207: "tv", 208: "tv", 299: "tv",
+    301: "anime", 302: "anime", 303: "anime", 304: "anime", 305: "anime", 306: "anime",
+    307: "anime", 399: "anime", 701: "anime",
+    401: "variety", 402: "variety", 403: "variety", 404: "variety", 405: "variety",
+    406: "variety", 407: "variety", 499: "variety",
+    501: "short", 502: "short", 503: "short", 504: "short", 505: "short", 506: "short", 599: "short",
 }
 CATS = ("movie", "tv", "variety", "anime", "short", "doc", "sports")
 
@@ -208,8 +221,8 @@ SUB_TYPE_CAT = {
 
 def category(item):
     src = item.get("source")
-    if src in ("hy", "ry", "bd", "hh", "sub", "jy"):
-        table = {"hy": HY_TYPE_CAT, "ry": RY_TYPE_CAT, "bd": BD_TYPE_CAT, "hh": HH_TYPE_CAT, "sub": SUB_TYPE_CAT, "jy": JY_TYPE_CAT}[src]
+    if src in ("hy", "ry", "bd", "hh", "sub", "jy", "jl"):
+        table = {"hy": HY_TYPE_CAT, "ry": RY_TYPE_CAT, "bd": BD_TYPE_CAT, "hh": HH_TYPE_CAT, "sub": SUB_TYPE_CAT, "jy": JY_TYPE_CAT, "jl": JL_TYPE_CAT}[src]
         try:
             return table.get(int(item.get("type_id") or 0), "")
         except (TypeError, ValueError):
@@ -245,7 +258,8 @@ def item_from_json(v, source):
     if pic.startswith("//"):
         pic = "https:" + pic
     return {
-        "vod_id": vid,
+        # 巨量 18 位 id 超过 JS 安全整数：以字符串写入静态 JSON，避免浏览器丢精度
+        "vod_id": str(vid) if vid > 9007199254740991 else vid,
         "vod_name": name,
         "vod_sub": s(v.get("vod_sub"), 120),
         "vod_pic": pic,
@@ -410,7 +424,7 @@ def update_home(source, fresh):
     return True
 
 
-CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy"]
+CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "jl"]
 CATALOG_TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
 
 
@@ -609,9 +623,9 @@ def update_catalog(fresh_by_source):
 def main():
     overall = False
     fresh_by_source = {}
-    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml"}.items():
+    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml", "jl": "json"}.items():
         try:
-            fresh, total = (fetch_json_today({"lz": LZ, "ff": FF}[source], source)
+            fresh, total = (fetch_json_today({"lz": LZ, "ff": FF, "jl": JL}[source], source)
                         if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB, "jy": JY}[source], source))
             if not fresh:
                 print(f"{source}: no updates today ({TODAY}), nothing to do", file=sys.stderr)
