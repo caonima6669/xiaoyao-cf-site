@@ -49,7 +49,7 @@ JY = "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/xml/"
 JL = "https://api.juliang.live/api/provide/vod/"
 
 BLOCK_WORDS = re.compile(r"福利|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級", re.I)
-BLOCK_IDS = {"lz": {34}, "ff": {34, 35}, "yy": {19, 61, 118}, "hy": {8, 49}, "ry": {35}, "bd": {55}, "hh": {8}, "sub": {22, 44}, "jy": {31, 47}, "jl": {121, 122, 191, 590, 601, 602, 603, 604, 605}}
+BLOCK_IDS = {"lz": {34, 45}, "ff": {34, 35, 45}, "yy": {19, 61, 118, 93}, "hy": {8, 49, 31}, "ry": {35, 45}, "bd": {55}, "hh": {8, 39}, "sub": {22, 28, 44}, "jy": {31, 47}, "jl": {121, 122, 191, 590, 601, 602, 603, 604, 605}}
 HY_TYPE_CAT = {
     3: "tv", 4: "tv", 5: "tv", 6: "tv", 7: "tv", 20: "tv", 28: "tv",
     9: "movie", 10: "movie", 11: "movie", 12: "movie", 13: "movie",
