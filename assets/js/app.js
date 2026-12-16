@@ -573,7 +573,7 @@
     const hot = (state.home ? state.home.items : []).slice(0, 8);
     return `<section class="search-page">
       <div class="search-head">
-        <span class="page-kicker">SEARCH / 本地目录优先</span>
+        <span class="page-kicker">SEARCH / 片库优先</span>
         <h1>找一部<br><em>想看的。</em></h1>
         <form class="big-search" id="pageSearchForm">
           <svg><use href="#i-search"/></svg>
@@ -582,7 +582,7 @@
         </form>
         ${recent.length ? `<div class="search-block"><span class="search-label">最近搜索</span><div class="chips">${recent.map((q) => `<button type="button" data-search-chip="${esc(q)}">${esc(q)}</button>`).join('')}</div><button class="text-btn" data-clear-recent>清空</button></div>` : ''}
         ${hot.length ? `<div class="search-block"><span class="search-label">正在热播</span><div class="chips">${hot.map((x) => `<button type="button" data-search-chip="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div></div>` : ''}
-        <div class="search-note"><svg><use href="#i-spark"/></svg><p>先查后台本地片库目录，直接返回集数和线路数；本地没有收录或结果较少时，自动用在线接口补充，速度更快也更稳。</p></div>
+        <div class="search-note"><svg><use href="#i-spark"/></svg><p>先查片库目录，直接返回集数和线路数；没有收录或结果较少时，自动用在线接口补充，速度更快也更稳。</p></div>
       </div>
     </section>`;
   }
@@ -590,14 +590,14 @@
   function searchSkeleton(q) {
     return `<section class="search-page">
       <div class="search-head compact">
-        <span class="page-kicker">SEARCH / 本地目录优先</span>
+        <span class="page-kicker">SEARCH / 片库优先</span>
         <h1 class="search-title">“${esc(q)}”</h1>
         <form class="big-search" id="pageSearchForm">
           <svg><use href="#i-search"/></svg>
           <input type="search" id="pageSearchInput" value="${esc(q)}" autocomplete="off" spellcheck="false" aria-label="搜索">
           <button type="submit">搜索 <span>→</span></button>
         </form>
-        <div class="search-status" id="searchStatus">正在搜索本地片库目录…</div>
+        <div class="search-status" id="searchStatus">正在搜索片库…</div>
       </div>
       <div class="search-local" id="localResults"><div class="s-local-sk">${Array.from({ length: 6 }).map(() => '<div class="sk sk-line"></div>').join('')}</div></div>
       <div class="search-online" id="onlineSection" hidden>
@@ -609,39 +609,73 @@
 
   function localSearchRow(it) {
     const src = SOURCE_MAP[it.source] || { id: it.source, short: it.source, color: '#999' };
+    const cached = Api.getCached(it.source, it.id);
+    const pic = cached && cached.pic ? Api.imgUrl(cached.pic) : '';
     const meta = [];
     if (it.year) meta.push(it.year);
     if (it.typeName) meta.push(it.typeName);
     if (it.episodes) meta.push(it.episodes + '集');
     if (it.lines) meta.push(it.lines + '条线路');
-    return `<a class="s-row" href="#/detail/${esc(it.source)}/${esc(it.id)}">
+    return `<a class="s-row" href="#/detail/${esc(it.source)}/${esc(it.id)}" data-item-key="${esc(it.source + ':' + it.id)}">
+      <span class="img-box s-poster">
+        <span class="img-ph">${esc(firstChar(it.name))}</span>
+        ${pic ? `<img src="${esc(pic)}" data-orig="${esc(cached.pic)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
+      </span>
       <span class="s-row-dot" style="--c:${src.color}"></span>
-      <span class="s-row-main"><b>${esc(it.name)}</b><small>${esc(meta.join(' · ') || '本地片库')}</small></span>
+      <span class="s-row-main"><b>${esc(it.name)}</b><small>${esc(meta.join(' · ') || '影片')}</small></span>
       <span class="s-row-src">${esc(src.short || it.source)}</span>
       <span class="s-row-go" aria-hidden="true">→</span>
     </a>`;
+  }
+
+  async function loadLocalPosters(t, s) {
+    if (!s || !s.local || !s.local.items || !s.local.items.length) return;
+    const need = s.local.items.filter((it) => {
+      const c = Api.getCached(it.source, it.id);
+      return !(c && c.pic);
+    });
+    if (!need.length) return;
+    let map = {};
+    try { map = await Api.localPosters(need); } catch (_) { return; }
+    if (t !== state.token || state.search !== s) return;
+    Object.keys(map || {}).forEach((key) => {
+      const row = document.querySelector('.s-row[data-item-key="' + (window.CSS && CSS.escape ? CSS.escape(key) : key.replace(/"/g, '\\"')) + '"]');
+      const box = row && row.querySelector('.s-poster');
+      if (!box || box.querySelector('img')) return;
+      const orig = map[key];
+      if (!orig) return;
+      const img = document.createElement('img');
+      img.src = Api.imgUrl(orig);
+      img.dataset.orig = orig;
+      img.alt = '';
+      img.loading = 'eager';
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => MJ.imgFail(img);
+      box.appendChild(img);
+    });
   }
 
   function updateSearchStatus(s) {
     const status = $('#searchStatus');
     if (!status) return;
     if (s.localError) {
-      status.innerHTML = `本地目录暂时不可用，已切换在线接口查询${s.onlineFinished ? '' : '…'}`;
+      status.innerHTML = `目录服务暂时不可用，已切换在线接口查询${s.onlineFinished ? '' : '…'}`;
       return;
     }
     if (!s.local) {
-      status.textContent = '正在搜索本地片库目录…';
+      status.textContent = '正在搜索片库…';
       return;
     }
     if (s.local.total) {
-      let text = `本地片库命中 ${num(s.local.total)} 部 · 显示前 ${num(s.local.shown)} 部`;
+      let text = `片库命中 ${num(s.local.total)} 部 · 显示前 ${num(s.local.shown)} 部`;
       if (s.local.partial) text += ' · 结果较多，输入更完整的片名更准';
       if (s.onlineStarted && !s.onlineFinished) text += ' · 在线接口补充中…';
       status.innerHTML = `<span>${esc(text)}</span>${!s.onlineStarted ? ' <button type="button" class="s-supp-btn" data-online-supplement>在线接口补充</button>' : ''}`;
     } else {
       status.textContent = s.onlineDone < SOURCES.length
-        ? `本地片库没有找到“${s.q}”，正在用在线接口补充查询…`
-        : `本地片库没有找到“${s.q}”`;
+        ? `片库没有找到“${s.q}”，正在用在线接口补充查询…`
+        : `片库没有找到“${s.q}”`;
     }
   }
 
@@ -650,11 +684,11 @@
     if (!box) return;
     if (!s.local || !s.local.items || !s.local.items.length) {
       box.innerHTML = s.localError
-        ? '<div class="s-local-empty">本地目录搜索失败，下面用在线接口继续查。</div>'
-        : `<div class="s-local-empty">本地片库没有找到“${esc(s.q)}”${s.onlineStarted && !s.onlineFinished ? '，正在等待在线接口补充…' : ''}</div>`;
+        ? '<div class="s-local-empty">目录搜索失败，下面用在线接口继续查。</div>'
+        : `<div class="s-local-empty">片库没有找到“${esc(s.q)}”${s.onlineStarted && !s.onlineFinished ? '，正在等待在线接口补充…' : ''}</div>`;
       return;
     }
-    box.innerHTML = `<div class="s-local-head"><b>本地片库</b><span>${num(s.local.total)} 部 · 直接点结果看详情</span></div>
+    box.innerHTML = `<div class="s-local-head"><b>搜索结果</b><span>${num(s.local.total)} 部 · 直接点结果看详情</span></div>
       <div class="s-local-list">${s.local.items.map(localSearchRow).join('')}</div>`;
   }
 
@@ -672,7 +706,7 @@
     let head = '正在查询在线接口…';
     if (s.onlineFinished) {
       head = s.onlineAll && s.onlineAll.length
-        ? `补充 ${num(Api.mergeItems(s.onlineAll).length)} 部（已跳过本地已有）`
+        ? `补充 ${num(Api.mergeItems(s.onlineAll).length)} 部（已去重）`
         : '在线接口没有找到更多结果';
     }
     st.innerHTML = `<span class="s-online-note">${esc(head)}</span><span class="s-srcs">${parts}</span>`;
@@ -726,7 +760,7 @@
     if (sec) sec.hidden = true;
     const box = $('#localResults');
     if (box) {
-      box.innerHTML = `<div class="empty-state search-empty"><span>NO RESULT</span><h2>没有找到这部片</h2><p>本地片库和在线接口都没有结果，换一个关键词试试。</p><button type="button" data-clear-search>重新搜索</button></div>`;
+      box.innerHTML = `<div class="empty-state search-empty"><span>NO RESULT</span><h2>没有找到这部片</h2><p>片库和在线接口都没有结果，换一个关键词试试。</p><button type="button" data-clear-search>重新搜索</button></div>`;
     }
   }
 
@@ -762,6 +796,7 @@
       s.localError = true;
     }
     renderLocalSearch(s);
+    loadLocalPosters(t, s);
     updateSearchStatus(s);
     if (!s.local || !s.local.total || s.local.total < 12) {
       startOnlineSupplement(t, s);

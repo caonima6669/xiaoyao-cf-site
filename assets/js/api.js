@@ -570,7 +570,7 @@
       headers: { accept: 'application/json' },
     });
     if (!r.ok) {
-      let msg = '本地目录搜索失败';
+      let msg = '目录搜索失败';
       try { const j = await r.json(); if (j && j.error) msg = j.error; } catch (_) {}
       throw new Error(msg);
     }
@@ -614,6 +614,36 @@
     return item;
   }
 
+  /* 目录搜索没有存海报：对显示的结果按线路批量抓取详情里的海报（不写入目录） */
+  async function localPosters(items) {
+    const groups = new Map();
+    (items || []).forEach((it) => {
+      if (!it || !it.source || !it.id) return;
+      const cached = itemCache.get(it.source + ':' + it.id);
+      if (cached && cached.pic) return;
+      if (!groups.has(it.source)) groups.set(it.source, []);
+      groups.get(it.source).push(it.id);
+    });
+    const out = {};
+    const tasks = [];
+    groups.forEach((ids, sourceId) => {
+      const source = SOURCE_MAP[sourceId];
+      if (!source) return;
+      const uniq = [...new Set(ids)];
+      for (let i = 0; i < uniq.length; i += 20) {
+        const batch = uniq.slice(i, i + 20);
+        tasks.push(request(sourceId, { ac: 'detail', ids: batch.join(',') }, { timeout: source.timeout || 13000 })
+          .then((r) => {
+            (r.items || []).forEach((it) => {
+              if (it && it.pic) out[sourceId + ':' + it.id] = it.pic;
+            });
+          }).catch(() => {}));
+      }
+    });
+    await Promise.allSettled(tasks);
+    return out;
+  }
+
   function searchAll(wd, onEach) {
     return Promise.allSettled(SOURCES.map((s) => search(s.id, wd, 1).then((r) => {
       if (onEach) onEach(s, r);
@@ -649,7 +679,7 @@
   window.MJ.Api = {
     proxyUrl, imgUrl, imgProxy, cleanText, titleKey, parseGroups,
     feed, byType, byTypes, classTree, search, detail, searchAll, mergeItems,
-    localHome, localTopcat, localCounts, localSearch, localCatalogSearch,
+    localHome, localTopcat, localCounts, localSearch, localCatalogSearch, localPosters,
     sortNewest,
     getCached: (source, id) => itemCache.get(source + ':' + id) || null,
     allCached: () => [...itemCache.values()],
