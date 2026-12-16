@@ -661,3 +661,10 @@ img.boot-mark{display:block;width:56px;height:56px;border-radius:19%;object-fit:
 @media (max-width:560px){
   img.brand-mark{width:24px;height:24px}
 }
+
+/* ===== 2026-12-16 修复 ===== */
+/* 页面小标两段之间补分隔，避免「LIVE TV / 直播MIGU + LOCAL」粘在一起 */
+.page-kicker span+span{margin-left:10px}
+.page-kicker span+span::before{content:"·";margin-right:10px;opacity:.55}
+/* 详情「导演/主演/更新」只有一项时也铺满整行，避免日期被挤成两行截断 */
+.detail-credits{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}

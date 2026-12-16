@@ -239,9 +239,12 @@
       });
       this.video.addEventListener('ended', () => this.onEnded());
       this.video.addEventListener('error', () => {
-        if (!this.usingProxy && this.currentUrl) {
+        if (!this.currentUrl) return;
+        if (!this.usingProxy) {
           this.usingProxy = true;
           this.start(this.currentUrl, true, this.video.currentTime);
+        } else {
+          this.showError('线路暂时无法播放，请重试或切换剧集');
         }
       });
 
@@ -356,6 +359,9 @@
       this.root.classList.remove('is-paused');
       this.video.pause();
       this.destroyHls();
+      this.levels = [];
+      this.closeMenu();
+      this.renderQuality();
       this.video.removeAttribute('src');
       this.video.load();
       this.updateMediaSession(ep.name);
@@ -422,6 +428,8 @@
         hls.loadSource(url);
         hls.attachMedia(this.video);
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          this.levels = hls.levels || [];
+          this.renderQuality();
           if (at > 1) this.video.currentTime = at;
           if (autoplay) this.safePlay();
         });
@@ -643,7 +651,7 @@
       try {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: this.item.name + ' · ' + epName,
-          artist: '幕间 MUJIAN',
+          artist: '逍遥 XIAOYAO',
           album: this.item.typeName || '',
           artwork: this.item.pic ? [{ src: Api.imgUrl(this.item.pic), sizes: '512x512', type: 'image/jpeg' }] : [],
         });

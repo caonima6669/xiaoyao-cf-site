@@ -507,14 +507,15 @@ async function lsScanCatalog(env, url, terms, qLower) {
         const typeName = String(rec[3] || ''), source = String(rec[4] || '');
         const episodes = Number(rec[5] || 0);
         const lines = Number(rec[6] || 1);
-        const hay = (name + ' ' + year + ' ' + typeName).toLowerCase();
+        const hay = (name + ' ' + year + ' ' + typeName).toLowerCase().replace(/\s+/g, '');
         if (!terms.every((t) => hay.includes(t))) continue;
-        const nl = name.toLowerCase();
+        const nl = name.toLowerCase().replace(/\s+/g, '');
+        const qKey = terms.join('');
         let score = 3;
-        if (nl === qLower) score = 0;
-        else if (nl.startsWith(qLower)) score = 1;
-        else if (nl.includes(qLower)) score = 2;
-        else if (year && qLower.includes(year)) score = 2;
+        if (nl === qKey) score = 0;
+        else if (nl.startsWith(qKey)) score = 1;
+        else if (nl.includes(qKey)) score = 2;
+        else if (year && qKey.includes(year)) score = 2;
         hits.push({ id, name, year, typeName, source, episodes, lines, category: catName, score });
       }
     }
