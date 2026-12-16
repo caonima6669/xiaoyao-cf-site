@@ -883,6 +883,59 @@ body:has(.filter-bar) .subbar-links{display:none}
    live tv
    ========================================================= */
 .live-page{padding-bottom:40px}
+/* 咪咕直播播放器（iframe 只露出播放器窗口） */
+.migu-live{
+  position:relative;margin:2px 0 26px;padding:14px;border:1px solid var(--line);border-radius:16px;
+  background:linear-gradient(160deg,rgba(255,255,255,.04),rgba(255,255,255,.012));overflow:hidden;
+}
+.migu-live::before{content:"";position:absolute;left:0;top:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,77,45,.55),transparent);opacity:.7}
+.migu-live-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.migu-live-title{display:flex;align-items:baseline;gap:9px;min-width:0}
+.migu-live-k{font-size:9.5px;letter-spacing:.17em;color:var(--accent);flex:none}
+.migu-live-title h2{margin:0;font-size:16px;font-weight:500;white-space:nowrap}
+.migu-live-note{font-size:10.5px;color:var(--dim);white-space:nowrap}
+.migu-groups{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.migu-group{
+  height:30px;padding:0 15px;border:1px solid var(--line);border-radius:8px;
+  color:var(--muted);font-size:12px;background:rgba(255,255,255,.02);transition:.18s;
+}
+.migu-group:hover{color:var(--text);border-color:var(--line-2)}
+.migu-group.is-on{color:var(--accent);border-color:rgba(255,77,45,.55);background:var(--accent-soft)}
+.migu-frame{
+  position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid rgba(255,255,255,.12);
+  border-radius:14px;background:#000;
+}
+/* 官方页顶部 logo 栏占宽度 12.133%，视频区 16:9；放大 iframe 并上移，只保留纯播放器画面 */
+.migu-frame iframe{
+  position:absolute;left:0;top:0;width:100%;height:121.57%;border:0;display:block;background:#000;
+  transform:translateY(-17.75%);
+}
+.migu-now{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:11px 2px 0;font-size:12px}
+.migu-now b{font-size:14px;font-weight:500}
+.migu-live-badge{
+  display:inline-flex;align-items:center;gap:5px;padding:2px 6px;border:1px solid rgba(255,77,45,.35);
+  border-radius:5px;background:var(--accent-soft);color:var(--accent);font-size:9px;letter-spacing:.1em;
+}
+.migu-live-badge i{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:liveDot 1.4s ease-in-out infinite}
+.migu-now-tip{color:var(--dim);font-size:11px}
+.migu-open{margin-left:auto;color:var(--muted);font-size:11px;text-decoration:none;border-bottom:1px dashed var(--line-2);white-space:nowrap}
+.migu-open:hover{color:var(--accent);border-color:var(--accent)}
+.migu-channels{
+  display:flex;flex-wrap:wrap;gap:6px;margin-top:11px;max-height:148px;overflow-y:auto;padding-right:4px;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent;
+}
+.migu-channels::-webkit-scrollbar{width:5px}
+.migu-channels::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
+.migu-ch{
+  flex:none;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.02);
+  color:var(--muted);font-size:11.5px;white-space:nowrap;transition:.16s;
+}
+.migu-ch:hover{color:var(--text);border-color:var(--line-2)}
+.migu-ch.is-on{color:var(--accent);border-color:rgba(255,77,45,.55);background:var(--accent-soft)}
+.live-subhead{display:flex;align-items:center;gap:9px;margin:2px 0 10px}
+.live-subhead span{font-size:9.5px;letter-spacing:.16em;color:var(--accent)}
+.live-subhead b{font-size:13px;font-weight:500}
+.live-subhead i{margin-left:auto;font-style:normal;font-size:10.5px;color:var(--dim)}
 .live-src-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 16px}
 .live-src{
   position:relative;display:flex;align-items:center;gap:11px;min-width:0;padding:12px 13px;text-align:left;
@@ -1037,6 +1090,19 @@ body.is-live-playing{overflow:hidden}
   .lp-mode{padding:0 9px;font-size:11px}
   .lp-foot{padding:8px 12px;font-size:10px}
   .lp-foot span:last-child{display:none}
+  .migu-live{padding:10px;border-radius:14px;margin-bottom:22px}
+  .migu-live-top{align-items:flex-start;margin-bottom:8px}
+  .migu-live-note{display:none}
+  .migu-live-title h2{font-size:15px}
+  .migu-group{height:28px;padding:0 12px;font-size:11.5px}
+  .migu-frame{border-radius:10px}
+  .migu-now{gap:6px;margin-top:9px}
+  .migu-now b{font-size:13px}
+  .migu-now-tip{font-size:10.5px}
+  .migu-open{font-size:10.5px}
+  .migu-channels{max-height:132px;gap:5px;margin-top:9px}
+  .migu-ch{padding:5px 8px;font-size:11px}
+  .live-subhead i{display:none}
 }
 
 /* 手机端底部圆角导航与悬浮回到顶部按钮修正 */

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, LIVE_SOURCES, Store, Api } = MJ;
+  const { SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, MIGU_LIVE, LIVE_SOURCES, Store, Api } = MJ;
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
   const view = $('#view');
@@ -1034,6 +1034,70 @@
     return binary ? Api.proxyUrl(url) : '/api/proxy?live=1&u=' + encodeURIComponent(url);
   }
 
+  function miguGroups() { return (MIGU_LIVE && MIGU_LIVE.groups) || []; }
+  function miguGroup(id) { return miguGroups().find((g) => g.id === id) || miguGroups()[0]; }
+  function miguChannel(group, id) { return (group.channels || []).find((c) => c[0] === id) || group.channels[0]; }
+  function miguUrl(id) { return MIGU_LIVE.base + encodeURIComponent(id) + MIGU_LIVE.query; }
+  function miguSelection() {
+    const saved = Store.read(MJ.KEYS.miguLive, null);
+    const group = miguGroup(saved && saved.group);
+    if (!group || !group.channels || !group.channels.length) return null;
+    const ch = miguChannel(group, saved && saved.id);
+    return { group: group.id, id: ch[0], name: ch[1] };
+  }
+  function miguChannelChipsHtml(group, activeId) {
+    return group.channels.map((c) => `<button type="button" class="migu-ch${c[0] === activeId ? ' is-on' : ''}" data-migu-channel="${esc(c[0])}" role="tab" aria-selected="${c[0] === activeId}">${esc(c[1])}</button>`).join('');
+  }
+  function miguLiveHtml() {
+    const sel = miguSelection();
+    if (!sel) return '';
+    const group = miguGroup(sel.group);
+    const ch = miguChannel(group, sel.id);
+    const url = miguUrl(ch[0]);
+    return `<section class="migu-live" id="miguLive">
+      <div class="migu-live-top">
+        <div class="migu-live-title"><span class="migu-live-k">MIGU LIVE</span><h2>咪咕电视直播</h2></div>
+        <span class="migu-live-note">官方直播画面 · 只截取播放器</span>
+      </div>
+      <div class="migu-groups" role="tablist" aria-label="直播频道分类">
+        ${miguGroups().map((g) => `<button type="button" class="migu-group${g.id === group.id ? ' is-on' : ''}" data-migu-group="${esc(g.id)}" role="tab" aria-selected="${g.id === group.id}">${esc(g.name)}</button>`).join('')}
+      </div>
+      <div class="migu-frame">
+        <iframe id="miguFrame" class="migu-iframe" src="${esc(url)}" title="咪咕视频 ${esc(ch[1])} 直播" loading="eager" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="no-referrer"></iframe>
+      </div>
+      <div class="migu-now">
+        <span class="migu-live-badge"><i></i>LIVE</span>
+        <b id="miguNowName">${esc(ch[1])}</b>
+        <span class="migu-now-tip">点击画面播放</span>
+        <a class="migu-open" id="miguOpenLink" href="${esc(url)}" target="_blank" rel="noopener noreferrer">咪咕原页 ↗</a>
+      </div>
+      <div class="migu-channels" id="miguChannels" role="tablist" aria-label="${esc(group.name)}频道">${miguChannelChipsHtml(group, ch[0])}</div>
+    </section>`;
+  }
+  function selectMiguChannel(groupId, channelId) {
+    const group = miguGroup(groupId);
+    if (!group || !group.channels || !group.channels.length) return;
+    const ch = miguChannel(group, channelId);
+    const url = miguUrl(ch[0]);
+    Store.write(MJ.KEYS.miguLive, { group: group.id, id: ch[0] });
+    const frame = $('#miguFrame');
+    if (frame) { frame.src = url; frame.title = '咪咕视频 ' + ch[1] + ' 直播'; }
+    const open = $('#miguOpenLink');
+    if (open) open.href = url;
+    const now = $('#miguNowName');
+    if (now) now.textContent = ch[1];
+    $$('#miguLive [data-migu-group]').forEach((b) => {
+      const on = b.dataset.miguGroup === group.id;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    const box = $('#miguChannels');
+    if (box) {
+      box.innerHTML = miguChannelChipsHtml(group, ch[0]);
+      box.setAttribute('aria-label', group.name + '频道');
+    }
+  }
+
   function liveSourceGridHtml(activeId) {
     return LIVE_SOURCES.map((s) => {
       const c = liveCache.get(s.id);
@@ -1052,9 +1116,11 @@
   function livePageHtml(src) {
     return `<section class="live-page">
       <div class="page-head">
-        <div class="page-kicker"><span>LIVE TV / 直播</span><span>GITHUB M3U SOURCES</span></div>
-        <div class="page-title-row"><h1>电视<em>直播</em></h1><p id="liveMeta">正在读取直播源…</p></div>
+        <div class="page-kicker"><span>LIVE TV / 直播</span><span>MIGU + M3U</span></div>
+        <div class="page-title-row"><h1>电视<em>直播</em></h1><p id="liveMeta">正在读取备用直播源…</p></div>
       </div>
+      ${miguLiveHtml()}
+      <div class="live-subhead"><span>BACKUP M3U</span><b>备用电视源</b><i>公开 M3U 源 · 可切换 / 刷新</i></div>
       <div class="live-src-grid" id="liveSrcGrid">${liveSourceGridHtml(src.id)}</div>
       <div class="live-tools">
         <label class="live-search"><svg><use href="#i-search"/></svg><input id="liveSearchInput" type="search" placeholder="搜索频道 / 分类" autocomplete="off" spellcheck="false" aria-label="搜索频道"></label>
@@ -1084,7 +1150,7 @@
       const wrap = $('#liveGridWrap');
       if (wrap) wrap.innerHTML = liveGridSkeleton();
       const meta = $('#liveMeta');
-      if (meta) meta.textContent = '正在刷新直播源…';
+      if (meta) meta.textContent = '正在刷新备用直播源…';
     }
     try {
       let data = liveCache.get(src.id);
@@ -1106,9 +1172,9 @@
       state.live.loading = false;
       state.live.error = String(e && e.message || e);
       const meta = $('#liveMeta');
-      if (meta) meta.textContent = '直播源读取失败';
+      if (meta) meta.textContent = '备用直播源读取失败';
       const wrap = $('#liveGridWrap');
-      if (wrap) wrap.innerHTML = `<div class="live-error"><span>SOURCE OFFLINE</span><h2>直播源暂时读取失败</h2><p>${esc(state.live.error)} · 可重新加载或切换上方其它直播源。</p><button class="btn btn-primary" type="button" data-live-retry>重新加载</button></div>`;
+      if (wrap) wrap.innerHTML = `<div class="live-error"><span>SOURCE OFFLINE</span><h2>备用直播源暂时读取失败</h2><p>${esc(state.live.error)} · 上方咪咕直播不受影响，也可重新加载或切换其它 M3U 源。</p><button class="btn btn-primary" type="button" data-live-retry>重新加载</button></div>`;
     }
   }
 
@@ -1131,7 +1197,8 @@
     const srcGrid = $('#liveSrcGrid');
     if (srcGrid) srcGrid.innerHTML = liveSourceGridHtml(src.id);
     const meta = $('#liveMeta');
-    if (meta) meta.textContent = `${num(data.items.length)} 个频道 · ${num(data.groups.length)} 个分类 · ${src.name}`;
+    const miguCount = miguGroups().reduce((n, g) => n + (g.channels ? g.channels.length : 0), 0);
+    if (meta) meta.textContent = `咪咕 ${num(miguCount)} 频道 + 备用源 ${num(data.items.length)} 个频道 · ${src.name}`;
     const q = String(live.query || '').trim().toLowerCase();
     const byQuery = data.items.filter((x) => !q || x.name.toLowerCase().includes(q) || x.group.toLowerCase().includes(q));
     const counts = new Map();
@@ -1493,6 +1560,14 @@
 
     /* 电视直播页事件委托 */
     document.addEventListener('click', (e) => {
+      const mgroup = e.target.closest('[data-migu-group]');
+      if (mgroup) { selectMiguChannel(mgroup.dataset.miguGroup, ''); return; }
+      const mch = e.target.closest('[data-migu-channel]');
+      if (mch) {
+        const cur = miguSelection();
+        if (cur) selectMiguChannel(cur.group, mch.dataset.miguChannel);
+        return;
+      }
       const lsrc = e.target.closest('[data-live-source]');
       if (lsrc) {
         const id = lsrc.dataset.liveSource;
