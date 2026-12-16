@@ -1333,7 +1333,7 @@
       </div>
       <div class="migu-frame">
         <div class="migu-loading" id="miguLoading"><i></i><span>正在加载 ${esc(ch[1])} 直播画面…</span></div>
-        <iframe id="miguFrame" class="migu-iframe" src="${esc(url)}" title="咪咕视频 ${esc(ch[1])} 直播" loading="eager" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="no-referrer"></iframe>
+        <iframe id="miguFrame" class="migu-iframe" src="${esc(url)}" title="咪咕视频 ${esc(ch[1])} 直播" loading="eager" scrolling="no" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="no-referrer"></iframe>
       </div>
       <div class="migu-now">
         <span class="migu-live-badge"><i></i>LIVE</span>
@@ -1409,7 +1409,7 @@
       </div>
       <div class="local-frame${sel ? '' : ' is-empty'}" id="localFrameWrap">
         <div class="local-empty" id="localEmpty"${sel ? ' hidden' : ''}>选择一个官方地方台频道开始播放</div>
-        <iframe id="localFrame" data-channel="${sel ? esc(sel.id) : ''}"${sel ? ` src="${esc(url)}"` : ''} title="${sel ? esc('官方地方台 ' + sel.name + ' 直播') : '官方地方台直播'}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
+        <iframe id="localFrame" data-channel="${sel ? esc(sel.id) : ''}"${sel ? ` src="${esc(url)}"` : ''} title="${sel ? esc('官方地方台 ' + sel.name + ' 直播') : '官方地方台直播'}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen scrolling="no"></iframe>
       </div>
       <div class="migu-now" id="localNow"${sel ? '' : ' hidden'}>
         <span class="migu-live-badge"><i></i>LIVE</span>
