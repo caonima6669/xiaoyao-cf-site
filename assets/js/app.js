@@ -568,6 +568,7 @@
   }
 
   /* ---------------- search ---------------- */
+  const SEARCH_PAGE = 21; // 一页 21 条：桌面 7 列×3 行、手机 3 列×7 行，都是整行
   function searchLanding() {
     const recent = Store.recent();
     const hot = (state.home ? state.home.items : []).slice(0, 8);
@@ -628,9 +629,10 @@
     </a>`;
   }
 
-  async function loadLocalPosters(t, s) {
+  async function loadLocalPosters(t, s, only) {
     if (!s || !s.local || !s.local.items || !s.local.items.length) return;
-    const need = s.local.items.filter((it) => {
+    const pool = only && only.length ? only : s.local.items;
+    const need = pool.filter((it) => {
       const c = Api.getCached(it.source, it.id);
       return !(c && c.pic);
     });
@@ -668,8 +670,8 @@
       return;
     }
     if (s.local.total) {
-      let text = `片库命中 ${num(s.local.total)} 部 · 显示前 ${num(s.local.shown)} 部`;
-      if (s.local.partial) text += ' · 结果较多，输入更完整的片名更准';
+      let text = `片库命中 ${num(s.local.total)} 部 · 已显示 ${num(s.local.items.length)} 部`;
+      if (s.local.partial) text += ' · 结果较多，已按分类均匀抽样';
       if (s.onlineStarted && !s.onlineFinished) text += ' · 在线接口补充中…';
       status.innerHTML = `<span>${esc(text)}</span>${!s.onlineStarted ? ' <button type="button" class="s-supp-btn" data-online-supplement>在线接口补充</button>' : ''}`;
     } else {
@@ -677,6 +679,13 @@
         ? `片库没有找到“${s.q}”，正在用在线接口补充查询…`
         : `片库没有找到“${s.q}”`;
     }
+  }
+
+  function localHeadCountText(s) {
+    const l = s && s.local;
+    if (!l) return '';
+    const shown = l.items ? l.items.length : 0;
+    return `共 ${num(l.total)} 部 · 已显示 ${num(shown)} 部`;
   }
 
   function renderLocalSearch(s) {
@@ -688,8 +697,82 @@
         : `<div class="s-local-empty">片库没有找到“${esc(s.q)}”${s.onlineStarted && !s.onlineFinished ? '，正在等待在线接口补充…' : ''}</div>`;
       return;
     }
-    box.innerHTML = `<div class="s-local-head"><b>搜索结果</b><span>${num(s.local.total)} 部 · 直接点结果看详情</span></div>
-      <div class="s-local-list">${s.local.items.map(localSearchRow).join('')}</div>`;
+    box.innerHTML = `<div class="s-local-head"><b>搜索结果</b><span id="localHeadCount">${localHeadCountText(s)}</span></div>
+      <div class="s-local-list" id="localList">${s.local.items.map(localSearchRow).join('')}</div>
+      <div class="load-wrap s-local-more" id="searchMoreWrap"></div>`;
+    paintSearchMore(s);
+    watchSearchMore();
+  }
+
+  /* 搜索结果：滑到底自动续页（离底部还有 900px 就预取下一页，滚到之前已经加载好） */
+  let searchWatch = null;
+  function paintSearchMore(s) {
+    const wrap = $('#searchMoreWrap');
+    if (!wrap || !s || !s.local) return;
+    const l = s.local;
+    if (l.loading) { wrap.innerHTML = '<span class="end-note">正在加载更多…</span>'; return; }
+    if (l.errorMore) { wrap.innerHTML = '<button class="loadmore is-auto" type="button" data-loadmore="search">加载失败，点一下重试</button>'; return; }
+    if (l.hasMore) { wrap.innerHTML = '<button class="loadmore is-auto" type="button" data-loadmore="search">继续下滑 · 自动加载 <span>↓</span></button>'; return; }
+    wrap.innerHTML = `<span class="end-note">— 已显示全部 ${num(l.items.length)} 部 —</span>`;
+  }
+
+  function watchSearchMore() {
+    if (searchWatch) { searchWatch.disconnect(); searchWatch = null; }
+    const wrap = $('#searchMoreWrap');
+    const s = state.search;
+    if (!wrap || !s || !s.local || !s.local.hasMore || !('IntersectionObserver' in window)) return;
+    searchWatch = new IntersectionObserver((entries) => {
+      for (const en of entries) {
+        if (!en.isIntersecting) continue;
+        if (state.search !== s || !s.local || s.local.loading || !s.local.hasMore) continue;
+        loadMoreSearch(state.token);
+      }
+    }, { rootMargin: '0px 0px 900px 0px', threshold: 0 });
+    searchWatch.observe(wrap);
+  }
+
+  async function loadMoreSearch(t) {
+    const s = state.search;
+    if (!s || !s.local || s.local.loading || !s.local.hasMore) return;
+    const l = s.local;
+    l.loading = true;
+    l.errorMore = false;
+    paintSearchMore(s);
+    try {
+      const resp = await Api.localCatalogSearch(s.q, SEARCH_PAGE, l.offset);
+      if (t !== state.token || state.search !== s) return;
+      const items = (resp && resp.items) || [];
+      const seen = new Set(l.items.map((it) => it.source + ':' + it.id));
+      const add = items.filter((it) => it && !seen.has(it.source + ':' + it.id));
+      if (resp && typeof resp.total === 'number') l.total = resp.total;
+      if (resp && typeof resp.partial === 'boolean') l.partial = resp.partial;
+      l.offset += items.length;
+      l.items = l.items.concat(add);
+      l.hasMore = !!(resp && resp.hasMore) && items.length > 0;
+      const list = $('#localList');
+      if (list && add.length) list.insertAdjacentHTML('beforeend', add.map(localSearchRow).join(''));
+      const head = $('#localHeadCount');
+      if (head) head.textContent = localHeadCountText(s);
+      if (add.length) loadLocalPosters(t, s, add);
+      updateSearchStatus(s);
+    } catch (e) {
+      if (t !== state.token || state.search !== s) return;
+      l.errorMore = true;
+    } finally {
+      if (t === state.token && state.search === s) {
+        l.loading = false;
+        paintSearchMore(s);
+        watchSearchMore();
+        /* 一屏还没填满就继续补下一页 */
+        if (l.hasMore) {
+          const wrap = $('#searchMoreWrap');
+          const r = wrap ? wrap.getBoundingClientRect() : null;
+          if (r && r.top < window.innerHeight + 600) {
+            setTimeout(() => { if (state.search === s && !l.loading && l.hasMore) loadMoreSearch(t); }, 120);
+          }
+        }
+      }
+    }
   }
 
   function renderOnlineStatus(s) {
@@ -781,15 +864,24 @@
     Store.addSearch(q);
     let resp = null;
     try {
-      resp = await Api.localCatalogSearch(q, 60);
+      resp = await Api.localCatalogSearch(q, SEARCH_PAGE, 0);
     } catch (e) {
       if (t !== state.token || state.search !== s) return;
       s.localError = true;
     }
     if (t !== state.token || state.search !== s) return;
     if (resp && resp.ok) {
-      s.local = resp;
-      (resp.items || []).forEach((it) => {
+      const items = (resp.items || []).slice();
+      s.local = {
+        total: resp.total || 0,
+        items,
+        partial: !!resp.partial,
+        hasMore: !!resp.hasMore,
+        offset: (resp.offset || 0) + items.length,
+        loading: false,
+        errorMore: false,
+      };
+      items.forEach((it) => {
         s.localKeys.add(Api.titleKey(it.name) + '|' + (it.year || ''));
       });
     } else if (resp) {
@@ -1769,6 +1861,7 @@
     closeAccountMenu();
     closeRocketDock();
     clearHero();
+    if (searchWatch) { searchWatch.disconnect(); searchWatch = null; }
     const r = parseRoute();
     const t = ++state.token;
     const seg = r.parts[0] || 'home';
@@ -2018,6 +2111,7 @@
       const more = e.target.closest('[data-loadmore]');
       if (more) {
         if (more.dataset.loadmore === 'browse') loadMoreBrowse(state.token);
+        else if (more.dataset.loadmore === 'search') loadMoreSearch(state.token);
         else if (more.dataset.loadmore === 'home') {
           const h = state.home;
           if (!h) return;

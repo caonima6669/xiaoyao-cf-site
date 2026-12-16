@@ -561,10 +561,12 @@
   }
 
   /* 后台本地片库目录搜索：由 Worker 读目录索引并返回集数 / 线路数，前端不加载整库 */
-  async function localCatalogSearch(wd, limit) {
+  async function localCatalogSearch(wd, limit, offset) {
     const q = String(wd || '').trim();
-    if (!q) return { ok: true, q: '', total: 0, shown: 0, items: [], partial: false };
-    const r = await fetch('/api/local-search?q=' + encodeURIComponent(q) + '&limit=' + (limit || 60), {
+    if (!q) return { ok: true, q: '', total: 0, offset: 0, shown: 0, items: [], partial: false, hasMore: false };
+    const lim = limit || 21;
+    const off = offset || 0;
+    const r = await fetch('/api/local-search?q=' + encodeURIComponent(q) + '&limit=' + lim + '&offset=' + off, {
       method: 'GET',
       credentials: 'same-origin',
       headers: { accept: 'application/json' },

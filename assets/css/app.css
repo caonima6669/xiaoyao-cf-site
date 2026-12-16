@@ -1186,6 +1186,7 @@ body.is-live-playing{overflow:hidden}
 .s-local-head b{font-size:13px;color:var(--text)}
 .s-local-head span{font-size:11.5px;color:var(--dim)}
 .s-local-list{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
+.s-local-more{margin-top:26px}
 .s-poster{flex:none;width:100%;height:auto;aspect-ratio:2/3;border-radius:8px;border:1px solid var(--line)}
 .s-poster .img-ph{font-size:24px;color:var(--muted);opacity:.65}
 .s-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}

@@ -383,7 +383,53 @@ function json(obj, status = 200) {
 
 /* ---------------- server-side local catalog search ---------------- */
 const LS_BUCKETS = 64;
-const LS_MAX_CHUNKS = 32;
+// 索引按 CHUNK_SIZE=12000 切分，全库只有 30 片：单次请求能扫完所有候选分片，
+// 结果不再因分片上限被截断（Pages Functions 单次子请求上限 50，30 片 + gram 桶 < 40）。
+const LS_MAX_CHUNKS = 40;
+const LS_PAGE_DEFAULT = 21; // 桌面 7 列×3 行、手机 3 列×7 行，都是整行
+const LS_PAGE_MAX = 60;
+
+/* 同一关键词的命中列表在 isolate 内缓存 10 分钟：下滑加载第 2 页起直接切片返回，不再重扫分片 */
+const lsHitsCache = new Map();
+let lsHitsCacheItems = 0;
+const LS_HITS_TTL = 10 * 60 * 1000;
+const LS_HITS_MAX_KEYS = 6;
+const LS_HITS_MAX_ITEMS = 60000;
+
+function lsCacheGet(key) {
+  const hit = lsHitsCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.ts > LS_HITS_TTL) {
+    lsHitsCache.delete(key);
+    lsHitsCacheItems -= hit.items.length;
+    return null;
+  }
+  return hit;
+}
+
+function lsCachePut(key, entry) {
+  if (lsHitsCache.has(key)) {
+    lsHitsCacheItems -= lsHitsCache.get(key).items.length;
+    lsHitsCache.delete(key);
+  }
+  lsHitsCache.set(key, entry);
+  lsHitsCacheItems += entry.items.length;
+  while (lsHitsCache.size > LS_HITS_MAX_KEYS || lsHitsCacheItems > LS_HITS_MAX_ITEMS) {
+    const oldestKey = lsHitsCache.keys().next().value;
+    const oldest = lsHitsCache.get(oldestKey);
+    lsHitsCache.delete(oldestKey);
+    lsHitsCacheItems -= oldest.items.length;
+    if (oldestKey === key) break;
+  }
+}
+
+/* 候选分片超过上限时均匀抽样，避免只扫到排在前面的分类 */
+function lsSpread(arr, max) {
+  if (arr.length <= max) return arr;
+  const out = [];
+  for (let i = 0; i < max; i++) out.push(arr[Math.floor((i * arr.length) / max)]);
+  return out;
+}
 
 function lsBucketOf(gram) {
   let h = 2166136261;
@@ -406,59 +452,52 @@ async function lsAssetJson(env, url, path) {
   return res.json();
 }
 
-async function handleLocalSearch(env, url) {
-  const q = (url.searchParams.get('q') || '').trim();
-  const limitRaw = Number(url.searchParams.get('limit') || 60);
-  const limit = Math.min(Math.max(Number.isFinite(limitRaw) ? Math.floor(limitRaw) : 60, 1), 120);
-  if (!q) return json({ ok: true, q: '', total: 0, shown: 0, items: [], partial: false });
-  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!terms.length) return json({ ok: true, q, total: 0, shown: 0, items: [], partial: false });
+async function lsScanCatalog(env, url, terms, qLower) {
+  const meta = await lsAssetJson(env, url, '/data/catalog/search/meta.json');
+  const bucketCache = new Map();
+  async function getBucket(b) {
+    if (bucketCache.has(b)) return bucketCache.get(b);
+    const data = await lsAssetJson(env, url, `/data/catalog/search/g${String(b).padStart(2, '0')}.json`);
+    bucketCache.set(b, data);
+    return data;
+  }
+  const empty = { total: 0, partial: false, items: [] };
+  const termSets = [];
+  for (const term of terms) {
+    const chars = Array.from(term);
+    const grams = chars.length === 1
+      ? [term]
+      : chars.slice(0, -1).map((c, i) => c + chars[i + 1]);
+    const sets = [];
+    for (const g of grams) {
+      const bucket = await getBucket(lsBucketOf(g));
+      const list = bucket[g];
+      if (!Array.isArray(list) || !list.length) return empty;
+      sets.push(new Set(list));
+    }
+    if (!sets.length) continue;
+    sets.sort((a, b) => a.size - b.size);
+    const inter = new Set([...sets[0]].filter((n) => sets.every((s) => s.has(n))));
+    if (!inter.size) return empty;
+    termSets.push(inter);
+  }
+  termSets.sort((a, b) => a.size - b.size);
+  let candidates = [...termSets[0]].filter((n) => termSets.every((s) => s.has(n))).sort((a, b) => a - b);
+  if (!candidates.length) return empty;
+  const partial = candidates.length > LS_MAX_CHUNKS;
+  if (partial) candidates = lsSpread(candidates, LS_MAX_CHUNKS);
+  if (meta && typeof meta.chunks === 'number') {
+    candidates = candidates.filter((n) => n >= 0 && n < meta.chunks);
+  }
 
-  try {
-    const meta = await lsAssetJson(env, url, '/data/catalog/search/meta.json');
-    const bucketCache = new Map();
-    async function getBucket(b) {
-      if (bucketCache.has(b)) return bucketCache.get(b);
-      const data = await lsAssetJson(env, url, `/data/catalog/search/g${String(b).padStart(2, '0')}.json`);
-      bucketCache.set(b, data);
-      return data;
-    }
-    const termSets = [];
-    for (const term of terms) {
-      const chars = Array.from(term);
-      const grams = chars.length === 1
-        ? [term]
-        : chars.slice(0, -1).map((c, i) => c + chars[i + 1]);
-      const sets = [];
-      for (const g of grams) {
-        const bucket = await getBucket(lsBucketOf(g));
-        const list = bucket[g];
-        if (!Array.isArray(list) || !list.length) {
-          return json({ ok: true, q, total: 0, shown: 0, items: [], partial: false });
-        }
-        sets.push(new Set(list));
-      }
-      if (!sets.length) continue;
-      sets.sort((a, b) => a.size - b.size);
-      const inter = new Set([...sets[0]].filter((n) => sets.every((s) => s.has(n))));
-      if (!inter.size) return json({ ok: true, q, total: 0, shown: 0, items: [], partial: false });
-      termSets.push(inter);
-    }
-    termSets.sort((a, b) => a.size - b.size);
-    let candidates = [...termSets[0]].filter((n) => termSets.every((s) => s.has(n))).sort((a, b) => a - b);
-    if (!candidates.length) return json({ ok: true, q, total: 0, shown: 0, items: [], partial: false });
-    const partial = candidates.length > LS_MAX_CHUNKS;
-    if (partial) candidates = candidates.slice(0, LS_MAX_CHUNKS);
-    if (meta && typeof meta.chunks === 'number') {
-      candidates = candidates.filter((n) => n >= 0 && n < meta.chunks);
-    }
-
-    const docs = await Promise.all(candidates.map((n) =>
+  // 分片比原来大 5 倍，按小批并行取、扫完即弃，避免一次把全库解析结果都留在内存里
+  const hits = [];
+  const BATCH = 5;
+  for (let i = 0; i < candidates.length; i += BATCH) {
+    const batch = candidates.slice(i, i + BATCH);
+    const docs = await Promise.all(batch.map((n) =>
       lsAssetJson(env, url, `/data/catalog/search/c${String(n).padStart(3, '0')}.json`)
     ));
-    const qLower = q.toLowerCase();
-    let total = 0;
-    const hits = [];
     for (const doc of docs) {
       const catName = doc.name || doc.cat || '';
       const items = Array.isArray(doc.items) ? doc.items : [];
@@ -470,7 +509,6 @@ async function handleLocalSearch(env, url) {
         const lines = Number(rec[6] || 1);
         const hay = (name + ' ' + year + ' ' + typeName).toLowerCase();
         if (!terms.every((t) => hay.includes(t))) continue;
-        total++;
         const nl = name.toLowerCase();
         let score = 3;
         if (nl === qLower) score = 0;
@@ -480,16 +518,51 @@ async function handleLocalSearch(env, url) {
         hits.push({ id, name, year, typeName, source, episodes, lines, category: catName, score });
       }
     }
-    hits.sort((a, b) => {
-      if (a.score !== b.score) return a.score - b.score;
-      const ya = parseInt(a.year, 10) || 0;
-      const yb = parseInt(b.year, 10) || 0;
-      if (ya !== yb) return yb - ya;
-      return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
-    });
-    const shownItems = hits.slice(0, limit).map(({ score, ...it }) => it);
-    return json({ ok: true, q, total, shown: shownItems.length, items: shownItems, partial });
-  } catch (e) {
-    return json({ ok: false, error: String(e && e.message ? e.message : e), q, total: 0, shown: 0, items: [] }, 500);
   }
+  hits.sort((a, b) => {
+    if (a.score !== b.score) return a.score - b.score;
+    const ya = parseInt(a.year, 10) || 0;
+    const yb = parseInt(b.year, 10) || 0;
+    if (ya !== yb) return yb - ya;
+    if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+    return (Number(a.id) || 0) - (Number(b.id) || 0);
+  });
+  return { total: hits.length, partial, items: hits.map(({ score, ...it }) => it) };
+}
+
+async function handleLocalSearch(env, url) {
+  const q = (url.searchParams.get('q') || '').trim();
+  const limitRaw = Number(url.searchParams.get('limit') || LS_PAGE_DEFAULT);
+  const limit = Math.min(Math.max(Number.isFinite(limitRaw) ? Math.floor(limitRaw) : LS_PAGE_DEFAULT, 1), LS_PAGE_MAX);
+  const offsetRaw = Number(url.searchParams.get('offset') || 0);
+  const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? Math.floor(offsetRaw) : 0;
+  const empty = { ok: true, q, total: 0, offset, limit, shown: 0, items: [], partial: false, hasMore: false };
+  if (!q) return json(empty);
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return json(empty);
+
+  const cacheKey = terms.join(' ');
+  let entry = lsCacheGet(cacheKey);
+  if (!entry) {
+    try {
+      entry = await lsScanCatalog(env, url, terms, q.toLowerCase());
+      entry.ts = Date.now();
+      lsCachePut(cacheKey, entry);
+    } catch (e) {
+      return json({ ok: false, error: String(e && e.message ? e.message : e), q, total: 0, offset, limit, shown: 0, items: [], partial: false, hasMore: false }, 500);
+    }
+  }
+
+  const page = entry.items.slice(offset, offset + limit);
+  return json({
+    ok: true,
+    q,
+    total: entry.total,
+    offset,
+    limit,
+    shown: page.length,
+    items: page,
+    partial: !!entry.partial,
+    hasMore: offset + page.length < entry.total,
+  });
 }

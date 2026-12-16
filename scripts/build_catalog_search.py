@@ -18,7 +18,10 @@ from datetime import datetime, timedelta, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOG_DIR = os.path.join(ROOT, "data", "catalog")
 SEARCH_DIR = os.path.join(CATALOG_DIR, "search")
-CHUNK_SIZE = 2500
+# 全库约 30 万条，按 12000 条一片只切 30 片：
+# Pages Functions 单次请求可以一次扫完所有候选分片（含 gram 桶仍 < 50 子请求），
+# 搜索结果不再因分片上限被截断，分页也能拿到真实的 total。
+CHUNK_SIZE = 12000
 BUCKETS = 64
 
 
