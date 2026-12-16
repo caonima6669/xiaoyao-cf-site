@@ -963,6 +963,20 @@ body:has(.filter-bar) .subbar-links{display:none}
 }
 .migu-ch:hover{color:var(--text);border-color:var(--line-2)}
 .migu-ch.is-on{color:var(--accent);border-color:rgba(255,77,45,.55);background:var(--accent-soft)}
+/* 官方地方台直播：官网整页 iframe，按坐标裁剪出播放器 */
+.local-frame{
+  position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;overflow:clip;border:1px solid rgba(255,255,255,.12);
+  border-radius:14px;background:#000;
+}
+.local-frame iframe{
+  position:absolute;left:0;top:0;border:0;display:block;background:#000;transform-origin:0 0;
+}
+.local-frame.is-empty iframe{display:none}
+.local-empty{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;
+  color:var(--dim);font-size:12px;background:radial-gradient(ellipse at 50% 35%,rgba(255,77,45,.14),rgba(7,8,12,.92) 65%);
+}
+.local-live [hidden]{display:none!important}
 .live-subhead{display:flex;align-items:center;gap:9px;margin:2px 0 10px}
 .live-subhead span{font-size:9.5px;letter-spacing:.16em;color:var(--accent)}
 .live-subhead b{font-size:13px;font-weight:500}
@@ -1127,6 +1141,8 @@ body.is-live-playing{overflow:hidden}
   .migu-live-title h2{font-size:15px}
   .migu-group{height:28px;padding:0 12px;font-size:11.5px}
   .migu-frame{border-radius:10px}
+  .local-frame{border-radius:10px}
+  .local-live .migu-channels{max-height:200px}
   .migu-now{gap:6px;margin-top:9px}
   .migu-now b{font-size:13px}
   .migu-now-tip{font-size:10.5px}

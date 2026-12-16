@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, MIGU_LIVE, LIVE_SOURCES, Store, Api } = MJ;
+  const { SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, MIGU_LIVE, LOCAL_LIVE, LIVE_SOURCES, Store, Api } = MJ;
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
   const view = $('#view');
@@ -1108,6 +1108,86 @@
     }
   }
 
+  function localIsMobile() { return !!(window.matchMedia && window.matchMedia('(max-width: 900px)').matches); }
+  function localChannels() {
+    const all = (LOCAL_LIVE && LOCAL_LIVE.channels) || [];
+    return localIsMobile() ? all.filter((c) => c && c.m) : all.filter((c) => c && c.d);
+  }
+  function localChannel(id) { return localChannels().find((c) => c.id === id) || null; }
+  function localSelection() {
+    const saved = Store.read(MJ.KEYS.localLive, null);
+    return saved && saved.id ? localChannel(saved.id) : null;
+  }
+  function localCrop(ch) { return localIsMobile() && ch.m ? ch.m : ch.d; }
+  function localUrl(ch) { return localIsMobile() && ch.mobileUrl ? ch.mobileUrl : ch.url; }
+  function localChannelChipsHtml(activeId) {
+    return localChannels().map((c) => `<button type="button" class="migu-ch${c.id === activeId ? ' is-on' : ''}" data-local-channel="${esc(c.id)}" role="tab" aria-selected="${c.id === activeId}">${esc(c.name)}</button>`).join('');
+  }
+  function localLiveHtml() {
+    const list = localChannels();
+    const sel = localSelection();
+    const url = sel ? localUrl(sel) : '';
+    return `<section class="migu-live local-live" id="localLive">
+      <div class="migu-live-top">
+        <div class="migu-live-title"><span class="migu-live-k">LOCAL LIVE</span><h2>官方地方台</h2></div>
+        <span class="migu-live-note">${num(list.length)} 路官网画面 · 已筛稳定源</span>
+      </div>
+      <div class="local-frame${sel ? '' : ' is-empty'}" id="localFrameWrap">
+        <div class="local-empty" id="localEmpty"${sel ? ' hidden' : ''}>选择一个官方地方台频道开始播放</div>
+        <iframe id="localFrame" data-channel="${sel ? esc(sel.id) : ''}"${sel ? ` src="${esc(url)}"` : ''} title="${sel ? esc('官方地方台 ' + sel.name + ' 直播') : '官方地方台直播'}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
+      </div>
+      <div class="migu-now" id="localNow"${sel ? '' : ' hidden'}>
+        <span class="migu-live-badge"><i></i>LIVE</span>
+        <b id="localNowName">${sel ? esc(sel.name) : ''}</b>
+        <span class="migu-now-tip">官网直播画面</span>
+        <a class="migu-open" id="localOpenLink" href="${sel ? esc(url) : '#'}" target="_blank" rel="noopener noreferrer">官网原页 ↗</a>
+      </div>
+      <div class="migu-channels" id="localChannels" role="tablist" aria-label="官方地方台频道">${localChannelChipsHtml(sel && sel.id)}</div>
+    </section>`;
+  }
+  function layoutLocalFrame() {
+    const wrap = $('#localFrameWrap');
+    const frame = $('#localFrame');
+    const sel = localSelection();
+    if (!wrap || !frame || !sel) return;
+    const crop = localCrop(sel);
+    const width = wrap.clientWidth;
+    if (!crop || !width) return;
+    const scale = width / crop.w;
+    const vw = localIsMobile() && sel.mvw ? sel.mvw : sel.vw;
+    const vh = localIsMobile() && sel.mvh ? sel.mvh : sel.vh;
+    wrap.style.aspectRatio = crop.w + ' / ' + crop.h;
+    frame.style.width = vw + 'px';
+    frame.style.height = vh + 'px';
+    frame.style.transform = `scale(${scale}) translate(${-crop.x}px, ${-crop.y}px)`;
+  }
+  function selectLocalChannel(id) {
+    const ch = localChannel(id);
+    if (!ch) return;
+    Store.write(MJ.KEYS.localLive, { id: ch.id });
+    const wrap = $('#localFrameWrap');
+    const frame = $('#localFrame');
+    if (!wrap || !frame) return;
+    const url = localUrl(ch);
+    if (frame.dataset.channel !== ch.id) {
+      frame.src = url;
+      frame.dataset.channel = ch.id;
+      frame.title = '官方地方台 ' + ch.name + ' 直播';
+    }
+    wrap.classList.remove('is-empty');
+    const empty = $('#localEmpty');
+    if (empty) empty.hidden = true;
+    const now = $('#localNow');
+    if (now) now.hidden = false;
+    const name = $('#localNowName');
+    if (name) name.textContent = ch.name;
+    const link = $('#localOpenLink');
+    if (link) link.href = url;
+    const box = $('#localChannels');
+    if (box) box.innerHTML = localChannelChipsHtml(ch.id);
+    layoutLocalFrame();
+  }
+
   function liveSourceGridHtml(activeId) {
     return LIVE_SOURCES.map((s) => {
       const c = liveCache.get(s.id);
@@ -1125,18 +1205,21 @@
 
   function livePageHtml() {
     const miguCount = miguGroups().reduce((n, g) => n + (g.channels ? g.channels.length : 0), 0);
+    const localCount = localChannels().length;
     return `<section class="live-page">
       <div class="page-head">
-        <div class="page-kicker"><span>LIVE TV / 直播</span><span>MIGU LIVE</span></div>
-        <div class="page-title-row"><h1>电视<em>直播</em></h1><p id="liveMeta">${num(miguCount)} 个频道 · 央视 / 卫视 / 地方</p></div>
+        <div class="page-kicker"><span>LIVE TV / 直播</span><span>MIGU + LOCAL</span></div>
+        <div class="page-title-row"><h1>电视<em>直播</em></h1><p id="liveMeta">${num(miguCount)} 个咪咕频道 · ${num(localCount)} 路官方地方台</p></div>
       </div>
       ${miguLiveHtml()}
+      ${localLiveHtml()}
     </section>`;
   }
 
   function renderLive() {
     state.live = null;
     view.innerHTML = livePageHtml();
+    layoutLocalFrame();
   }
 
   async function loadLiveSource(t, sourceId, force) {
@@ -1558,6 +1641,16 @@
   function bind() {
     window.addEventListener('hashchange', router);
 
+    let localMobileMode = window.matchMedia('(max-width: 900px)').matches;
+    window.addEventListener('resize', () => {
+      const nowMobile = window.matchMedia('(max-width: 900px)').matches;
+      if (nowMobile !== localMobileMode) {
+        localMobileMode = nowMobile;
+        if (state.route === 'live') { renderLive(); return; }
+      }
+      if (state.route === 'live') layoutLocalFrame();
+    });
+
     /* 电视直播页事件委托 */
     document.addEventListener('click', (e) => {
       const mgroup = e.target.closest('[data-migu-group]');
@@ -1568,6 +1661,8 @@
         if (cur) selectMiguChannel(cur.group, mch.dataset.miguChannel);
         return;
       }
+      const llocal = e.target.closest('[data-local-channel]');
+      if (llocal) { selectLocalChannel(llocal.dataset.localChannel); return; }
       const lsrc = e.target.closest('[data-live-source]');
       if (lsrc) {
         const id = lsrc.dataset.liveSource;

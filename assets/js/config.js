@@ -330,6 +330,36 @@
     },
   ];
 
+  /* 官方地方台直播：只保留复测稳定的官网入口；坐标用于 iframe 只裁剪播放器 */
+  const LOCAL_LIVE = {
+    channels: [
+      { id: 'hebei-sat', name: '河北卫视', url: 'https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=0', vw: 1280, vh: 1000, d: { x: 76, y: 138, w: 928, h: 522 }, m: { x: 40, y: 138, w: 1200, h: 675 } },
+      { id: 'hebei-econ', name: '经济生活', url: 'https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=1', vw: 1280, vh: 1000, d: { x: 76, y: 138, w: 928, h: 522 }, m: { x: 40, y: 138, w: 1200, h: 675 } },
+      { id: 'hebei-city', name: '河北都市', url: 'https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=2', vw: 1280, vh: 1000, d: { x: 76, y: 138, w: 928, h: 522 }, m: { x: 40, y: 138, w: 1200, h: 675 } },
+      { id: 'hebei-sports', name: '文旅体育', url: 'https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=3', vw: 1280, vh: 1000, d: { x: 76, y: 138, w: 928, h: 522 }, m: { x: 40, y: 138, w: 1200, h: 675 } },
+      { id: 'hebei-kids', name: '少儿科教', url: 'https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=4', vw: 1280, vh: 1000, d: { x: 76, y: 138, w: 928, h: 522 }, m: { x: 40, y: 138, w: 1200, h: 675 } },
+      { id: 'hebei-farmer', name: '三农频道', url: 'https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=5', vw: 1280, vh: 1000, d: { x: 76, y: 138, w: 928, h: 522 }, m: { x: 40, y: 138, w: 1200, h: 675 } },
+      { id: 'hebei-shopping', name: '三佳购物', url: 'https://www.hebtv.com/19/19js/st/xdszb/index.shtml?index=6', vw: 1280, vh: 1000, d: { x: 76, y: 138, w: 928, h: 522 }, m: { x: 40, y: 138, w: 1200, h: 675 } },
+      { id: 'shanxi-sat', name: '山西卫视', url: 'https://www.sxrtv.com/tv/index.shtml', vw: 1280, vh: 1000, d: { x: 40, y: 256, w: 900, h: 506 }, m: { x: 40, y: 256, w: 900, h: 506 } },
+      { id: 'zhejiang-sat', name: '浙江卫视', url: 'https://www.cztv.com/liveTV/101', mobileUrl: 'https://zmtv.cztv.com/cmsh5-share/prod/cztv-tvLive/index.html?pageId=101', vw: 1280, vh: 1000, mvw: 390, mvh: 844, d: { x: 0, y: 219, w: 896, h: 504 }, m: { x: 0, y: 123, w: 390, h: 212 } },
+      { id: 'shaoxing-culture', name: '绍兴文化影视', url: 'http://www.shaoxing.com.cn/app/tv/75', vw: 1280, vh: 1000, d: { x: 40, y: 181, w: 900, h: 506 }, m: { x: 40, y: 181, w: 900, h: 506 } },
+      { id: 'jiangsu-news', name: '江苏新闻', url: 'https://live.jstv.com/?channelId=536', vw: 1280, vh: 1000, d: { x: 40, y: 114, w: 1200, h: 716 }, m: { x: 40, y: 114, w: 1200, h: 716 } },
+      { id: 'hainan-news', name: '海南新闻', url: 'https://www.hnntv.cn/live.html?playType=livePlay&channelId=3&referPage=home', vw: 1280, vh: 1000, d: { x: 40, y: 208, w: 880, h: 495 }, m: { x: 40, y: 208, w: 880, h: 495 } },
+      { id: 'hainan-culture', name: '海南文旅', url: 'https://www.hnntv.cn/live.html?playType=livePlay&channelId=6&referPage=home', vw: 1280, vh: 1000, d: { x: 40, y: 208, w: 880, h: 495 }, m: { x: 40, y: 208, w: 880, h: 495 } },
+      { id: 'hainan-ftz', name: '海南自贸', url: 'https://www.hnntv.cn/live.html?playType=livePlay&channelId=1&referPage=home', vw: 1280, vh: 1000, d: { x: 40, y: 208, w: 880, h: 495 }, m: { x: 40, y: 208, w: 880, h: 495 } },
+      { id: 'shandong-edu', name: '山东教育电视台', url: 'https://www.sdetv.com.cn/edu/pc/live/index.html', mobileUrl: 'https://wap.sdetv.com.cn/edu/phone/live/index.html', vw: 1280, vh: 1000, mvw: 390, mvh: 844, d: { x: 40, y: 208, w: 930, h: 520 }, m: { x: 0, y: 88, w: 390, h: 218 } },
+      { id: 'qingdao-news', name: '青岛新闻综合', url: 'http://www.qtv.com.cn/live/tv/index.shtml', vw: 1280, vh: 1000, d: { x: 40, y: 150, w: 880, h: 510 } },
+      { id: 'qingdao-2', name: '青岛2', url: 'http://www.qtv.com.cn/live/tv/tv_qtv2.shtml', vw: 1280, vh: 1000, d: { x: 40, y: 150, w: 880, h: 510 } },
+      { id: 'qingdao-4', name: '青岛4', url: 'http://www.qtv.com.cn/live/tv/tv_qtv4.shtml', vw: 1280, vh: 1000, d: { x: 40, y: 150, w: 880, h: 510 } },
+      { id: 'qingdao-5', name: '青岛5', url: 'http://www.qtv.com.cn/live/tv/tv_qtv5.shtml', vw: 1280, vh: 1000, d: { x: 40, y: 150, w: 880, h: 510 } },
+      { id: 'qingdao-6', name: '青岛6', url: 'http://www.qtv.com.cn/live/tv/tv_qtv6.shtml', vw: 1280, vh: 1000, d: { x: 40, y: 150, w: 880, h: 510 } },
+      { id: 'taian-2', name: '泰安2', url: 'http://live.1545ts.net/zhibotatv2.html', vw: 1280, vh: 1000, d: { x: 0, y: 150, w: 1280, h: 720 }, m: { x: 0, y: 150, w: 1280, h: 720 } },
+      { id: 'nanchang-news', name: '南昌新闻综合', url: 'https://www.nctv.net.cn/live?channel=1', vw: 1280, vh: 1000, d: { x: 99, y: 209, w: 850, h: 478 }, m: { x: 99, y: 209, w: 850, h: 478 } },
+      { id: 'fujian-travel', name: '福建旅游', url: 'https://live.fjtv.net/dspd/', vw: 1280, vh: 1000, d: { x: 40, y: 188, w: 843, h: 505 }, m: { x: 40, y: 188, w: 843, h: 505 } },
+      { id: 'xuchang-agri', name: '许昌农业科教', url: 'http://xctv.cn/3918', vw: 1280, vh: 1000, d: { x: 160, y: 478, w: 635, h: 357 }, m: { x: 160, y: 478, w: 635, h: 357 } },
+    ],
+  };
+
   /* 片库筛选：年份 / 地区（苹果CMS 通用参数） */
   const YEARS = ['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019'];
   const AREAS = ['大陆', '香港', '台湾', '美国', '韩国', '日本', '泰国', '印度', '英国', '法国', '其它'];
@@ -345,6 +375,7 @@
     cache: 'mj.cache.v1.',
     liveSource: 'mj.live.source.v1',
     miguLive: 'mj.live.migu.v1',
+    localLive: 'mj.live.local.v1',
   };
 
   function classifyType(name = '') {
@@ -362,6 +393,6 @@
   window.MJ = window.MJ || {};
   Object.assign(window.MJ, {
     SITE, SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, DATA_BASE, YEARS, AREAS,
-    MIGU_LIVE, LIVE_SOURCES, BLOCK_WORDS, BLOCK_IDS, KEYS, classifyType,
+    MIGU_LIVE, LOCAL_LIVE, LIVE_SOURCES, BLOCK_WORDS, BLOCK_IDS, KEYS, classifyType,
   });
 })();
