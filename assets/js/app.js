@@ -940,7 +940,7 @@
         added += 1;
       });
     };
-    // 先用本会话本地已加载的条目直接匹配（零请求），其余线路再并发查询
+    // 先用本会话本地已加载的条目直接匹配（零请求、立即出线路），其余线路再查多源匹配索引补齐
     const localMatched = new Set();
     Api.allCached().forEach((x) => {
       if (x.source === d.item.source || !x.groups || !x.groups.length) return;
@@ -951,24 +951,25 @@
     });
     if (added) refreshDetailPlay();
     const targets = SOURCES.filter((src) => src.id !== d.item.source && src.search !== false && !localMatched.has(src.id));
-    // 自动匹配（silent）只用本会话已加载的条目，不额外拉数据；点“匹配其它线路”才查多源匹配索引
+    // 自动匹配（silent）与手动按钮走同一条多源匹配索引：进详情页就自动把其它线路补齐，不用再手点
     let mIdx = null;
-    if (!silent) {
-      try { mIdx = await Api.matchIndex(d.item.name); } catch (_) { mIdx = null; }
-    }
+    try { mIdx = await Api.matchIndex(d.item.name); } catch (_) { mIdx = null; }
     const y4 = (v) => { const m = String(v || '').match(/\d{4}/); return m ? m[0] : ''; };
     const myYear = y4(d.item.year);
+    let hasMatch = false;
     await Promise.allSettled(targets.map(async (src) => {
       try {
         const cands = (mIdx && mIdx[src.id]) || [];
         if (!cands.length) return;
         const match = cands.find((c) => { const cy = y4(c.year); return !myYear || !cy || cy === myYear; });
         if (!match) return;
+        hasMatch = true;
         const full = await Api.detail(src.id, match.id);
         addGroups(src, full);
       } catch (_) {}
     }));
     d.enriching = false;
+    d.matchedOnce = true;
     if (t !== state.token || !state.detail) return;
     if (added) {
       refreshDetailPlay();
@@ -977,7 +978,8 @@
       toast((silent ? '已自动匹配 ' : '已找到 ') + added + ' 条线路', '选集上方可直接切换');
     } else if (!silent) {
       if (btn) { btn.disabled = false; btn.querySelector('span').textContent = '匹配其它线路'; }
-      toast('没有找到其它线路', '当前片源可能只在一条线路上有');
+      if (hasMatch) toast('其它线路已全部匹配', '当前已列出所有可用片源');
+      else toast('没有找到其它线路', '当前片源可能只在一条线路上有');
     }
   }
 
