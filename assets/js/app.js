@@ -623,6 +623,9 @@
   }
 
   async function loadLocalPosters(t, s, only) {
+    // 搜索结果的播放地址/海报都在远端静态桶里，逐条取一个桶太重（每条 300KB），
+    // 这里保留首字占位，点进详情时那一次取桶会把海报带回来。
+    return;
     if (!s || !s.local || !s.local.items || !s.local.items.length) return;
     const pool = only && only.length ? only : s.local.items;
     const need = pool.filter((it) => {
@@ -904,7 +907,7 @@
         if (item) {
           // keep the cached meta even when the detail request failed
         } else {
-          view.innerHTML = errorView('影片详情加载失败', '当前线路没有响应，或这部片已被移除。', 'back');
+          view.innerHTML = errorView('这部片没有收录地址', '当前线路的静态片库里没有它的播放地址，换一条线路或换个片名再试。', 'back');
           return;
         }
       }
@@ -1088,11 +1091,14 @@
     });
     if (added) refreshDetailPlay();
     const targets = SOURCES.filter((src) => src.id !== d.item.source && src.search !== false && !localMatched.has(src.id));
+    // 自动匹配（silent）只用本会话已加载的条目，不额外拉桶；点“匹配其它线路”才去目录里找
     let pool = [];
-    try {
-      const r = await Api.localCatalogSearch(d.item.name, 50, 0);
-      pool = (r && r.items) || [];
-    } catch (_) {}
+    if (!silent) {
+      try {
+        const r = await Api.localCatalogSearch(d.item.name, 50, 0);
+        pool = (r && r.items) || [];
+      } catch (_) {}
+    }
     await Promise.allSettled(targets.map(async (src) => {
       try {
         const match = pool.find((x) => x.source === src.id && sameTitle(x));
