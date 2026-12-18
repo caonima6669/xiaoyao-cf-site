@@ -1,3 +1,50 @@
+# ---- HTML 页面：安全头 + 不缓存（门禁页 / 主应用）----
+/
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+  Cache-Control: public, max-age=0, must-revalidate
+
+/app.html
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+  Cache-Control: public, max-age=0, must-revalidate
+
+# ---- 脚本 / 样式：文件名带 ?v= 版本号，长缓存 ----
+/assets/js/*
+  Cache-Control: public, max-age=604800, must-revalidate
+  X-Content-Type-Options: nosniff
+
+/assets/css/*
+  Cache-Control: public, max-age=604800, must-revalidate
+
+/assets/vendor/*
+  Cache-Control: public, max-age=604800, must-revalidate
+
+# ---- 图片 / 字体：长缓存 ----
+/assets/img/*
+  Cache-Control: public, max-age=604800
+
+/assets/gate/*
+  Cache-Control: public, max-age=604800
+
+/assets/fonts/*
+  Cache-Control: public, max-age=604800
+
+# ---- 数据 JSON：边缘缓存 + stale-while-revalidate ----
 /data/topcat/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
@@ -13,11 +60,8 @@
 /data/top-*.json
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-/assets/js/*
-  Cache-Control: private, max-age=3600
+/data/catalog/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-/assets/css/*
-  Cache-Control: private, max-age=3600
-
-/assets/vendor/*
-  Cache-Control: private, max-age=3600
+/data/*.json
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

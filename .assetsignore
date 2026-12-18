@@ -1,0 +1,13 @@
+# 不上传为静态资产的内部目录 / 文件（.gitignore 风格）
+# 采集脚本、部署配置、历史 Function 路由、本地缓存，均不对外提供
+scripts/
+deploy/
+.github/
+functions/
+.wrangler/
+**/__pycache__/
+
+# 根目录内部配置 / 声明
+THIRD_PARTY_NOTICES.md
+wrangler.toml
+.gitignore
