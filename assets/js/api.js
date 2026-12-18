@@ -637,7 +637,7 @@
   const LS_HITS_MAX_ITEMS = 60000;
   const CAT_TIMEOUT = 20000;
   const CAT_RETRIES = 1;
-  const CAT_BATCH = 16;
+  const CAT_BATCH = 8;
 
   const lsHitsCache = new Map();
   let lsHitsCacheItems = 0;
@@ -727,10 +727,12 @@
     const hits = [];
     for (let i = 0; i < candidates.length; i += CAT_BATCH) {
       const batch = candidates.slice(i, i + CAT_BATCH);
-      const docs = await Promise.all(batch.map((n) =>
+      const results = await Promise.allSettled(batch.map((n) =>
         localJson('/data/catalog/search/c' + String(n).padStart(3, '0') + '.json', CAT_TIMEOUT, CAT_RETRIES)
       ));
-      for (const doc of docs) {
+      for (const res of results) {
+        if (res.status !== 'fulfilled') continue;
+        const doc = res.value;
         const catName = doc.name || doc.cat || '';
         const items = Array.isArray(doc.items) ? doc.items : [];
         for (const rec of items) {
