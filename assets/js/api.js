@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType, KEYS } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261219b';
+  const DATA_V = '20261219c';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const mem = new Map();
   const inflight = new Map();
@@ -347,7 +347,7 @@
     const source = SOURCE_MAP[sourceId];
     if (!source) throw new Error('未知线路');
     const started = Date.now();
-    const doc = await localJson('data/home-' + sourceId + '.json');
+    const doc = await localJson(dv('data/home-' + sourceId + '.json'));
     if (!doc || !doc.cats) throw new Error('首页静态数据缺失');
     const cats = {};
     let count = 0;
@@ -385,7 +385,7 @@
     }
     const [doc, homeDoc] = await Promise.all([
       localJson(dv('data/topcat/' + sourceId + '/' + name + '.json')),
-      localJson('data/home-' + sourceId + '.json').catch(() => null),
+      localJson(dv('data/home-' + sourceId + '.json')).catch(() => null),
     ]);
     if (!doc || !Array.isArray(doc.items)) throw new Error('分类静态数据缺失');
     let raw = doc.items;
