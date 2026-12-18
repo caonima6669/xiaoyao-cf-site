@@ -5,14 +5,11 @@
   'use strict';
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType, KEYS } = MJ;
-  const PROXY = '/api/proxy?u=';
   const mem = new Map();
   const inflight = new Map();
   const itemCache = new Map();
   const status = {};
   SOURCES.forEach((s) => { status[s.id] = { state: 'idle', ms: 0, at: 0, count: 0 }; });
-
-  function proxyUrl(url) { return PROXY + encodeURIComponent(url); }
 
   // 封面一律直连，不再走本站代理；直连失败由 imgFail 占位。
   function imgUrl(pic) {
@@ -433,7 +430,7 @@
       const timer = setTimeout(() => ctrl.abort(), timeout);
       try {
         const doFetch = async () => {
-          const r = await fetch(proxyUrl(url), {
+          const r = await fetch(url, {
             signal: ctrl.signal,
             credentials: 'same-origin',
             headers: { accept: '*/*' },
@@ -477,7 +474,7 @@
 
   /* ── 上游资源站适配器（已废弃，仅保留代码便于回滚）──
      静态化后主站运行时不再调用 request/feed/byType/byTypes/classTree/search/searchAll；
-     getText 仍被直播备用源读取使用，勿删。 */
+     直播链路已整体移除，getText 仅服务于下面的废弃适配器。 */
   async function request(sourceId, params, opts) {
     const source = SOURCE_MAP[sourceId];
     if (!source) throw new Error('未知线路');
@@ -909,7 +906,7 @@
   }
 
   window.MJ.Api = {
-    proxyUrl, imgUrl, imgProxy, cleanText, titleKey, parseGroups,
+    imgUrl, imgProxy, cleanText, titleKey, parseGroups,
     feed, byType, byTypes, classTree, search, detail, searchAll, mergeItems,
     localHome, localTopcat, localCounts, localSearch, localCatalogSearch, localPosters,
     list,
