@@ -518,7 +518,8 @@
   function localSearchRow(it) {
     const src = SOURCE_MAP[it.source] || { id: it.source, short: it.source, color: '#999' };
     const cached = Api.getCached(it.source, it.id);
-    const pic = cached && cached.pic ? Api.imgUrl(cached.pic) : '';
+    const orig = cached && cached.pic ? cached.pic : (it.pic || '');
+    const pic = orig ? Api.imgUrl(orig) : '';
     const meta = [];
     if (it.year) meta.push(it.year);
     if (it.typeName) meta.push(it.typeName);
@@ -527,7 +528,7 @@
     return `<a class="s-row" href="#/detail/${esc(it.source)}/${esc(it.id)}" data-item-key="${esc(it.source + ':' + it.id)}">
       <span class="img-box s-poster">
         <span class="img-ph">${esc(firstChar(it.name))}</span>
-        ${pic ? `<img src="${esc(pic)}" data-orig="${esc(cached.pic)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
+        ${pic ? `<img src="${esc(pic)}" data-orig="${esc(orig)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
       </span>
       <span class="s-row-dot" style="--c:${src.color}"></span>
       <span class="s-row-main"><b>${esc(it.name)}</b><small>${esc(meta.join(' · ') || '影片')}</small></span>

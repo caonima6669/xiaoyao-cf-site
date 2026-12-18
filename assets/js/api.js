@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261219e';
+  const DATA_V = '20261219f';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -464,6 +464,7 @@
         const typeName = String(rec[3] || ''), source = String(rec[4] || '');
         const episodes = Number(rec[5] || 0);
         const lines = Number(rec[6] || 1);
+        const pic = rec[7] ? String(rec[7]) : '';
         const hay = (name + ' ' + year + ' ' + typeName).toLowerCase().replace(/\s+/g, '');
         if (!terms.every((t) => hay.includes(t))) continue;
         const nl = name.toLowerCase().replace(/\s+/g, '');
@@ -473,7 +474,7 @@
         else if (nl.startsWith(qKey)) score = 1;
         else if (nl.includes(qKey)) score = 2;
         else if (year && qKey.includes(year)) score = 2;
-        hits.push({ id, name, year, typeName, source, episodes, lines, category: catName, score });
+        hits.push({ id, name, year, typeName, source, episodes, lines, pic, category: catName, score });
       }
     };
     const report = (final) => {

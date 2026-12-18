@@ -23,6 +23,34 @@ SEARCH_DIR = os.path.join(CATALOG_DIR, "search")
 # 搜索结果不再因分片上限被截断，分页也能拿到真实的 total。
 CHUNK_SIZE = 12000
 BUCKETS = 64
+# detail 桶仓（本地副本）：从里面取每条片的海报 URL，直接写进搜索分片，
+# 用户搜索时海报随分片一起回来，不用再额外逐条去 detail 桶里找（0 额外请求）。
+DETAIL_DIR = os.environ.get("XIAOYAO_DETAIL_DIR") or os.path.join(os.path.dirname(ROOT), "xiaoyao-detail")
+
+
+def load_pic_map(detail_dir=DETAIL_DIR):
+    """扫 detail 桶：src|id -> pic。detail 行格式 [id,name,pic,year,typeName,remarks,from,url]"""
+    pic_map = {}
+    data_dir = os.path.join(detail_dir, "data")
+    if not os.path.isdir(data_dir):
+        print(f"[search-index] WARN detail dir not found: {data_dir}", flush=True)
+        return pic_map
+    for src in sorted(os.listdir(data_dir)):
+        sd = os.path.join(data_dir, src)
+        if not os.path.isdir(sd):
+            continue
+        for fn in sorted(os.listdir(sd)):
+            if not fn.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(sd, fn), encoding="utf-8") as f:
+                    doc = json.load(f)
+            except Exception:
+                continue
+            for row in doc.get("i") or []:
+                if isinstance(row, list) and len(row) > 2 and row[0] is not None and row[2]:
+                    pic_map[str(src) + "|" + str(row[0])] = str(row[2])
+    return pic_map
 
 
 def gram_bucket(gram):
@@ -52,8 +80,10 @@ def build_search_index(catalog_dir=CATALOG_DIR):
             except OSError:
                 pass
 
+    pic_map = load_pic_map()
     chunk_no = 0
     total = 0
+    pic_found = 0
     grams = {}  # gram -> list[chunk_no], filled by chunk sets to avoid duplicates
 
     for cat in cat_meta.get("categories") or []:
@@ -89,7 +119,10 @@ def build_search_index(catalog_dir=CATALOG_DIR):
                 year = str(year or "")
                 if isinstance(vid, int) and vid > 9007199254740991:
                     vid = str(vid)  # 超过 JS 安全整数 → 字符串避免丢精度
-                records.append([vid, name, year, sub_name, src_id, episodes, lines])
+                pic = pic_map.get(str(src_id) + "|" + str(vid), "")
+                if pic:
+                    pic_found += 1
+                records.append([vid, name, year, sub_name, src_id, episodes, lines, pic])
                 compact = compact_text(name, year, sub_name)
                 for i in range(len(compact)):
                     chunk_grams.add(compact[i])
@@ -118,7 +151,7 @@ def build_search_index(catalog_dir=CATALOG_DIR):
             json.dump(mapping, f, ensure_ascii=False, separators=(",", ":"))
 
     meta = {
-        "v": 1,
+        "v": 2,
         "updated": datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%dT%H:%M:%S+08:00"),
         "total": total,
         "chunks": chunk_no,
@@ -127,7 +160,7 @@ def build_search_index(catalog_dir=CATALOG_DIR):
     }
     with open(os.path.join(out_dir, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"[search-index] {chunk_no} chunks, {len(grams)} grams, {total} titles", flush=True)
+    print(f"[search-index] {chunk_no} chunks, {len(grams)} grams, {total} titles, pic {pic_found}/{total} ({pic_found*100.0/max(total,1):.1f}%)", flush=True)
     return meta
 
 
