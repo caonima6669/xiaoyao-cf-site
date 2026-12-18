@@ -326,7 +326,8 @@ async function handleProxy(request, url, ctx) {
 
   const finalUrl = upstream.url || target.toString();
   const ct = (upstream.headers.get('content-type') || '').toLowerCase();
-  let needRewrite = isPlaylist || ct.includes('mpegurl') || ct.includes('m3u8');
+  // 点播播放已改为浏览器直连上游 CDN，不再经代理重写分片；只有直播（live=1）仍需把 m3u8 里的子资源改写到同源代理
+  let needRewrite = liveMode && (isPlaylist || ct.includes('mpegurl') || ct.includes('m3u8'));
   let preText = null;
   let preBody = null;
   // 直播源里有些 HLS 地址不带 .m3u8 后缀：live=1 时按内容判断是否需要重写子资源；

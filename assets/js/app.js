@@ -1036,7 +1036,7 @@
           return `<button type="button" class="ep-btn${active ? ' is-watched' : ''}" data-ep="${idx}" title="${esc(ep.name)}"${active ? ' aria-current="true"' : ''}><span>${esc(ep.name)}</span></button>`;
         }).join('')}
       </div>
-      <p class="play-note"><svg><use href="#i-info"/></svg> 若当前线路播放失败，可点击「匹配其它线路」查找备用片源。</p>`;
+      <p class="play-note"><svg><use href="#i-info"/></svg> 只直连上游片源，不支持直连的线路会自动跳到下一条；也可点「匹配其它线路」补充片源。</p>`;
   }
 
   function refreshDetailPlay() {

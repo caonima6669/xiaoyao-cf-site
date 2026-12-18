@@ -48,7 +48,7 @@
       this.epIndex = opts.epIndex || 0;
       this.startTime = opts.startTime || 0;
       this.hls = null;
-      this.usingProxy = false;
+      this.failedGroups = new Set();
       this.currentUrl = '';
       this.duration = 0;
       this.hideTimer = 0;
@@ -97,7 +97,7 @@
           <div class="pl-error">
             <svg><use href="#i-info"/></svg>
             <p class="pl-error-msg">播放失败</p>
-            <div><button type="button" data-act="retry">重试</button><button type="button" data-act="proxy">代理播放</button></div>
+            <div><button type="button" data-act="retry">重试</button><button type="button" data-act="lines">换线路</button></div>
           </div>
           <div class="pl-next">
             <p>即将播放下一集</p>
@@ -177,8 +177,8 @@
           else if (act === 'pip') this.pip();
           else if (act === 'full') this.fullscreen();
           else if (act === 'episodes') this.toggleDrawer();
-          else if (act === 'retry') this.load(this.groupIndex, this.epIndex, true, this.video.currentTime, true);
-          else if (act === 'proxy') { this.usingProxy = true; this.start(this.currentUrl, true, this.video.currentTime); }
+          else if (act === 'retry') { this.failedGroups.delete(this.groupIndex); this.load(this.groupIndex, this.epIndex, true, this.video.currentTime, true); }
+          else if (act === 'lines') this.toggleDrawer();
           else if (act === 'nextnow') this.step(1);
           else if (act === 'cancelnext') this.cancelNext();
           return;
@@ -239,13 +239,9 @@
       });
       this.video.addEventListener('ended', () => this.onEnded());
       this.video.addEventListener('error', () => {
-        if (!this.currentUrl) return;
-        if (!this.usingProxy) {
-          this.usingProxy = true;
-          this.start(this.currentUrl, true, this.video.currentTime);
-        } else {
-          this.showError('线路暂时无法播放，请重试或切换剧集');
-        }
+        // 清空 src / 销毁 hls 触发的伪 error（currentSrc 为空）不算线路失败
+        if (!this.currentUrl || !this.video.currentSrc) return;
+        this.handleLineFail();
       });
 
       this.bindProgress();
@@ -346,7 +342,6 @@
       this.epIndex = ei;
       const ep = group.episodes[ei];
       this.currentUrl = ep.url;
-      this.usingProxy = false;
       this.startTime = startTime || 0;
       this.epNameEl.textContent = ep.name;
       const srcEl = this.root.querySelector('.pl-src');
@@ -366,15 +361,20 @@
       this.video.load();
       this.updateMediaSession(ep.name);
 
-      /* 巨量（jimaoys*）m3u8 校验 www Referer，浏览器直连必 403，从一开始就走同源代理 */
-      const needProxy = /^http:\/\//i.test(ep.url) || /^https?:\/\/(?:[^/]*\.)?jimaoys\d+\.com\//i.test(ep.url);
-      const url = needProxy ? Api.proxyUrl(ep.url) : ep.url;
-      if (needProxy) this.usingProxy = true;
+      /* 纯直连：不再经 /api/proxy 代理播放（m3u8、分片、key 全部由浏览器直连上游 CDN）。
+         http:// 在 https 页面会被当作混合内容拦掉；巨量（jimaoys*）校验 www Referer、浏览器直连必 403。
+         这两类地址直接判定不可用，自动换下一条线路。 */
+      if (/^http:\/\//i.test(ep.url) || /^https?:\/\/(?:[^/]*\.)?jimaoys\d+\.com\//i.test(ep.url)) {
+        this.handleLineFail();
+        return;
+      }
+      const url = ep.url;
       const isHls = /\.m3u8|m3u8/i.test(ep.url);
 
       if (isHls) {
         try {
           await loadHls();
+          if (this.groupIndex !== gi || this.epIndex !== ei || this.currentUrl !== ep.url) return;
           if (!window.Hls || !window.Hls.isSupported()) {
             this.video.src = url;
             if (autoplay) this.safePlay();
@@ -401,12 +401,8 @@
           });
           hls.on(Hls.Events.ERROR, (evt, data) => {
             if (!data || !data.fatal) return;
-            if (!this.usingProxy) {
-              this.usingProxy = true;
-              this.start(ep.url, true, this.video.currentTime);
-            } else {
-              this.showError('线路暂时无法播放，请重试或切换剧集');
-            }
+            if (this.hls !== hls) return;
+            this.handleLineFail();
           });
         } catch (err) {
           this.showError('播放内核加载失败');
@@ -417,32 +413,31 @@
       }
     }
 
-    start(rawUrl, autoplay, at) {
-      const url = this.usingProxy ? Api.proxyUrl(rawUrl) : (/^http:\/\//i.test(rawUrl) ? Api.proxyUrl(rawUrl) : rawUrl);
-      this.destroyHls();
-      this.errorBox.classList.remove('is-on');
-      this.root.classList.add('is-loading');
-      const isHls = /m3u8/i.test(rawUrl);
-      if (isHls && window.Hls && window.Hls.isSupported()) {
-        const Hls = window.Hls;
-        const hls = new Hls({ enableWorker: true, maxBufferLength: 32, backBufferLength: 30 });
-        this.hls = hls;
-        hls.loadSource(url);
-        hls.attachMedia(this.video);
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          this.levels = hls.levels || [];
-          this.renderQuality();
-          if (at > 1) this.video.currentTime = at;
-          if (autoplay) this.safePlay();
-        });
-        hls.on(Hls.Events.ERROR, (e, d) => {
-          if (d && d.fatal) this.showError('线路暂时无法播放，请重试或切换剧集');
-        });
-      } else {
-        this.video.src = url;
-        if (at > 1) this.video.currentTime = at;
-        if (autoplay) this.safePlay();
+    /* 直连失败：把当前线路记为不可用，自动换到下一条还没失败过的线路（同集数，越界取最后一集）；
+       全部线路都失败才弹错误框。不再有代理回退。 */
+    handleLineFail() {
+      const groups = this.item.groups || [];
+      if (!groups.length) { this.showError('该片源暂无可播放线路'); return; }
+      this.failedGroups.add(this.groupIndex);
+      let nextGi = -1;
+      for (let k = 1; k < groups.length; k++) {
+        const cand = (this.groupIndex + k) % groups.length;
+        if (this.failedGroups.has(cand)) continue;
+        const g = groups[cand];
+        if (g && g.episodes && g.episodes.length) { nextGi = cand; break; }
       }
+      if (nextGi === -1) {
+        this.showError('已试过的线路都不支持直连播放，换一部或稍后再试');
+        return;
+      }
+      const nextGroup = groups[nextGi];
+      const label = groupLabel(nextGroup) || ('线路 ' + (nextGi + 1));
+      if (MJ.toast) MJ.toast('当前线路不支持直连，已自动切换到「' + label + '」');
+      this.groupIndex = nextGi;
+      this.epIndex = Math.min(this.epIndex, nextGroup.episodes.length - 1);
+      [...this.root.querySelectorAll('[data-group]')].forEach((b) => b.classList.toggle('is-on', Number(b.dataset.group) === nextGi));
+      this.renderEpisodes();
+      this.load(nextGi, this.epIndex, true);
     }
 
     destroyHls() {
