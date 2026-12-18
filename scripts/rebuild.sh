@@ -99,7 +99,7 @@ deploy_main() {
     --exclude='latest-*.json' \
     --exclude='latest18-*.json' \
     --exclude='catalog-*.json' \
-    ./app.html ./index.html ./favicon.ico ./robots.txt ./version.txt ./_headers ./sw.js \
+    ./app.html ./portal.html ./index.html ./favicon.ico ./robots.txt ./version.txt ./_headers ./sw.js \
     ./assets/ ./data/ \
     .deploy-dist/
   echo "    部署包: $(du -sh .deploy-dist | cut -f1)，$(find .deploy-dist -type f | wc -l) 个文件"

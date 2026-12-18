@@ -653,7 +653,7 @@ img{display:block;border:0}
   function unlock(){
     body.classList.add('unlocking');
     setTimeout(function(){ body.classList.add('flashing'); }, 620);
-    setTimeout(function(){ location.replace('app.html'); }, 1320);
+    setTimeout(function(){ location.replace('portal.html'); }, 1320);
   }
   function shake(){
     body.classList.remove('shake');
@@ -696,7 +696,7 @@ img{display:block;border:0}
 })();
 </script>
 <script>
-if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=20261219i').catch(function () {}); }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=20261219j').catch(function () {}); }); }
 </script>
 </body>
 </html>

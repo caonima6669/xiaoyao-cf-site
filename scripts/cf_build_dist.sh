@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 rm -rf .deploy-dist && mkdir -p .deploy-dist
-for item in app.html index.html favicon.ico robots.txt version.txt _headers sw.js assets data; do
+for item in app.html portal.html index.html favicon.ico robots.txt version.txt _headers sw.js assets data; do
   if [ -e "$item" ]; then cp -a "$item" .deploy-dist/; fi
 done
 rm -rf .deploy-dist/data/pages
