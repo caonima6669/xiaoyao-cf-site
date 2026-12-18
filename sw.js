@@ -12,12 +12,16 @@
  */
 'use strict';
 
-const SW_V = '20261219h';
+const SW_V = '20261219i';
 const CACHE = 'xy-static-' + SW_V;
 const CROSS_HOSTS = {
   'xiaoyao-detail.pages.dev': 1,
   'xiaoyao-list.pages.dev': 1,
   'xiaoyao-list2.pages.dev': 1,
+  'xiaoyao-list3.pages.dev': 1,
+  'xiaoyao-list4.pages.dev': 1,
+  'xiaoyao-list5.pages.dev': 1,
+  'xiaoyao-list6.pages.dev': 1,
 };
 /* 永不缓存：SW 脚本自身、版本文件 */
 const SKIP_PATHS = { '/sw.js': 1, '/version.txt': 1 };

@@ -12,7 +12,7 @@
 # 阶段（按依赖顺序）：
 #   catalog  合并 bf/kc 分片进 data/catalog（清 jl 遗留，幂等）→ 重建搜索索引 → 重建匹配索引
 #   detail   bf/kc 详情桶（build_detail_new_sources.py，全量直建；不再用旧 build_detail_buckets.py）
-#   list     片库分页仓 xiaoyao-list2（全量 build_list_index.py --page-size 200；--only 走增量 merge，不删别的源）
+#   list     片库分页仓池 xiaoyao-list2~6（update_list_sources.py 选仓/迁移，95% 自动滚下一仓）
 #   topcat   分类首屏 + counts.json（split_top_categories.py --counts）
 #   all      以上全部
 #
@@ -24,9 +24,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# 片库分页仓：旧仓 /home/user/xiaoyao-list 已冻结（19,136/20,000 文件，快满），
-# 后续所有片库更新/重建都写新仓 /home/user/xiaoyao-list2（当前 bf/kc，2,824 页，余量充足）。
-LIST_DIR="${LIST_DIR:-/home/user/xiaoyao-list2}"
+# 片库分页仓池：旧仓 /home/user/xiaoyao-list 已冻结；更新走 xiaoyao-list2~6，
+# 单仓到 95%（19000 文件）自动把源滚到下一仓（scripts/update_list_sources.py 负责选仓）。
+LIST_POOL="${LIST_POOL:-/home/user/xiaoyao-list2 /home/user/xiaoyao-list3 /home/user/xiaoyao-list4 /home/user/xiaoyao-list5 /home/user/xiaoyao-list6}"
 DETAIL_DIR="${DETAIL_DIR:-/home/user/xiaoyao-detail}"
 LIST_CACHE="${LIST_CACHE:-/home/user/list_shard_cache}"
 ONLY=""
@@ -68,32 +68,14 @@ run_detail() {
   python3 scripts/build_detail_new_sources.py --srcs "$srcs" --out "$DETAIL_DIR"
 }
 
-# 片库仓容量检查：CF Pages Free 单项目上限 20000 文件
-list_quota() {
-  local dir="$1" n pct
-  n=$(find "$dir" -type f | wc -l | tr -d ' ')
-  pct=$(( n * 100 / 20000 ))
-  echo "    片库仓文件数: $n / 20000 (${pct}%)，余量 $(( 20000 - n ))"
-  if [[ "$n" -ge 19990 ]]; then
-    echo "!! 片库仓 $dir 已达上限（$n/20000），停止部署：请新建下一个片库仓，用 update_list_sources.py --out <新仓目录> --srcs <源> 迁走部分源" >&2
-    return 1
-  fi
-  if [[ "$n" -ge 19500 ]]; then
-    echo "!! 警告：片库仓已用 ${pct}%（≥19500），快满了！请尽快新建下一个片库仓并迁走源" >&2
-  elif [[ "$n" -ge 18000 ]]; then
-    echo "! 提示：片库仓已用 ${pct}%（≥18000），接近 20000 上限，下次更新前考虑拆分新仓" >&2
-  fi
-}
-
 run_list() {
-  if [[ -n "$ONLY" ]]; then
-    echo "==> [list] 增量更新片库分页仓 $LIST_DIR（only=$ONLY）"
-    python3 scripts/update_list_sources.py --srcs "$ONLY" --out "$LIST_DIR" --cache "$LIST_CACHE" --page-size 200
-  else
-    echo "==> [list] 全量重建片库分页仓 $LIST_DIR（200 条/页，控制在 2 万文件内）"
-    python3 scripts/build_list_index.py --out "$LIST_DIR" --cache "$LIST_CACHE" --page-size 200
+  local srcs="$ONLY"
+  if [[ -z "$srcs" ]]; then
+    srcs="$(python3 -c "import json;print(','.join(json.load(open('data/pages/index.json'))['sources'].keys()))")"
   fi
-  list_quota "$LIST_DIR"
+  echo "==> [list] 更新片库分页仓池（$LIST_POOL；srcs=$srcs，95% 自动滚下一仓）"
+  # shellcheck disable=SC2086
+  python3 scripts/update_list_sources.py --srcs "$srcs" --pool $LIST_POOL --cache "$LIST_CACHE" --page-size 200
 }
 
 run_topcat() {
@@ -126,10 +108,14 @@ deploy_main() {
 }
 
 deploy_list() {
-  echo "==> 部署片库索引仓 xiaoyao-list2"
-  list_quota "$LIST_DIR"
-  CLOUDFLARE_API_TOKEN="$(cat "$HOME/.cf_token")" \
-    wrangler pages deploy "$LIST_DIR" --project-name=xiaoyao-list --branch=main
+  local d name
+  for d in $LIST_POOL; do
+    [[ -d "$d" ]] || continue
+    name="$(basename "$d")"
+    echo "==> 部署片库索引仓 $name"
+    CLOUDFLARE_API_TOKEN="$(cat "$HOME/.cf_token")" \
+      wrangler pages deploy "$d" --project-name="$name" --branch=main
+  done
 }
 
 deploy_detail() {

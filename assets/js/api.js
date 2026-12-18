@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261219h';
+  const DATA_V = '20261219i';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -292,10 +292,11 @@
 
   /* 后台本地片库目录搜索：由 Worker 读目录索引并返回集数 / 线路数，前端不加载整库 */
   // ── 本地静态分页索引（片库）──
-  // 独立 Pages 项目：xiaoyao-list（旧仓，已冻结）+ xiaoyao-list2（新仓，后续更新都写这里）。
-  // 运行时读两个仓的 meta.json 决定每个源走哪个仓（list2 里的源优先）；只读静态分页文件，不调上游接口。
+  // 独立 Pages 项目池：xiaoyao-list（旧仓，已冻结）+ xiaoyao-list2~6（新仓池，更新到 95% 自动滚到下一仓）。
+  // 运行时读各仓 meta.json 决定每个源走哪个仓（越靠后的仓优先级越高）；只读静态分页文件，不调上游接口。
   const LIST_ORIGIN = 'https://xiaoyao-list.pages.dev';
-  const LIST_ORIGINS = [LIST_ORIGIN, 'https://xiaoyao-list2.pages.dev'];
+  const LIST_ORIGINS = [LIST_ORIGIN, 'https://xiaoyao-list2.pages.dev', 'https://xiaoyao-list3.pages.dev',
+    'https://xiaoyao-list4.pages.dev', 'https://xiaoyao-list5.pages.dev', 'https://xiaoyao-list6.pages.dev'];
   const listCache = new Map();
   let listRoutesPromise = null;
   function listRoutes() {
@@ -305,7 +306,7 @@
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null)
       )).then((docs) => {
-        if (!docs[0] && !docs[1]) { listRoutesPromise = null; return {}; }
+        if (!docs.some((d) => d && d.sources)) { listRoutesPromise = null; return {}; }
         const route = {};
         docs.forEach((doc, i) => {
           if (doc && doc.sources) Object.keys(doc.sources).forEach((s) => { route[s] = LIST_ORIGINS[i]; });
