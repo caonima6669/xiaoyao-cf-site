@@ -298,28 +298,37 @@
      缺失或解析失败时由调用方回退到上游实时接口。 */
   const localPromises = new Map();
 
-  function localJson(path, timeout) {
+  function localJson(path, timeout, retries) {
     if (localPromises.has(path)) return localPromises.get(path);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const p = (async () => {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), timeout || 8000);
-      try {
-        const r = await fetch(path, {
-          credentials: 'same-origin',
-          headers: { accept: 'application/json' },
-          signal: ctrl.signal,
-        });
-        if (r.status === 401) {
-          location.replace('/?access=1');
-          throw new Error('登录已过期');
+      const attempts = Math.max(0, retries | 0) + 1;
+      let lastErr;
+      for (let a = 0; a < attempts; a++) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeout || 8000);
+        try {
+          const r = await fetch(path, {
+            credentials: 'same-origin',
+            headers: { accept: 'application/json' },
+            signal: ctrl.signal,
+          });
+          if (r.status === 401) {
+            location.replace('/?access=1');
+            throw new Error('登录已过期');
+          }
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const ct = (r.headers.get('content-type') || '').toLowerCase();
+          if (ct && ct.indexOf('json') < 0) throw new Error('非 JSON 响应');
+          return await r.json();
+        } catch (e) {
+          lastErr = e;
+        } finally {
+          clearTimeout(timer);
         }
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const ct = (r.headers.get('content-type') || '').toLowerCase();
-        if (ct && ct.indexOf('json') < 0) throw new Error('非 JSON 响应');
-        return await r.json();
-      } finally {
-        clearTimeout(timer);
+        if (a < attempts - 1) await wait(300 * (a + 1));
       }
+      throw lastErr;
     })();
     localPromises.set(path, p);
     p.catch(() => { if (localPromises.get(path) === p) localPromises.delete(path); });
@@ -626,6 +635,9 @@
   const LS_HITS_TTL = 10 * 60 * 1000;
   const LS_HITS_MAX_KEYS = 6;
   const LS_HITS_MAX_ITEMS = 60000;
+  const CAT_TIMEOUT = 20000;
+  const CAT_RETRIES = 1;
+  const CAT_BATCH = 16;
 
   const lsHitsCache = new Map();
   let lsHitsCacheItems = 0;
@@ -674,12 +686,12 @@
   }
 
   async function lsScanCatalog(terms) {
-    const meta = await localJson('/data/catalog/search/meta.json');
+    const meta = await localJson('/data/catalog/search/meta.json', CAT_TIMEOUT, CAT_RETRIES);
     const bucketCache = new Map();
     async function getBucket(b) {
       const key = 'g' + String(b).padStart(2, '0');
       if (bucketCache.has(key)) return bucketCache.get(key);
-      const data = await localJson('/data/catalog/search/' + key + '.json');
+      const data = await localJson('/data/catalog/search/' + key + '.json', CAT_TIMEOUT, CAT_RETRIES);
       bucketCache.set(key, data);
       return data;
     }
@@ -691,9 +703,9 @@
         ? [term]
         : chars.slice(0, -1).map((c, i) => c + chars[i + 1]);
       const sets = [];
-      for (const g of grams) {
-        const bucket = await getBucket(lsBucketOf(g));
-        const list = bucket[g];
+      const buckets = await Promise.all(grams.map((g) => getBucket(lsBucketOf(g))));
+      for (let i = 0; i < grams.length; i++) {
+        const list = buckets[i][grams[i]];
         if (!Array.isArray(list) || !list.length) return empty;
         sets.push(new Set(list));
       }
@@ -713,11 +725,10 @@
     }
 
     const hits = [];
-    const BATCH = 5;
-    for (let i = 0; i < candidates.length; i += BATCH) {
-      const batch = candidates.slice(i, i + BATCH);
+    for (let i = 0; i < candidates.length; i += CAT_BATCH) {
+      const batch = candidates.slice(i, i + CAT_BATCH);
       const docs = await Promise.all(batch.map((n) =>
-        localJson('/data/catalog/search/c' + String(n).padStart(3, '0') + '.json')
+        localJson('/data/catalog/search/c' + String(n).padStart(3, '0') + '.json', CAT_TIMEOUT, CAT_RETRIES)
       ));
       for (const doc of docs) {
         const catName = doc.name || doc.cat || '';
