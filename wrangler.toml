@@ -1,6 +1,5 @@
 name = "xiaoyao"
 compatibility_date = "2026-12-14"
 
-[assets]
-directory = ".deploy-dist"
-not_found_handling = "single-page-application"
+# Pages 构建产物目录（CI 归集白名单文件到此，见 .github/workflows/cf-pages.yml）
+pages_build_output_dir = ".deploy-dist"
