@@ -1,6 +1,6 @@
 /**
  * 幕间 MUJIAN — Cloudflare Pages advanced-mode Worker
- * 静态资源 + 登录门禁 + 第三方接口 / HLS 代理
+ * 静态资源回源 + 本地搜索接口 + 直播 HLS 代理（门禁为前端本地校验，不经本 Worker）
  */
 
 const API_HOSTS = new Set([
@@ -26,8 +26,6 @@ const MEDIA_RE = /\.(m3u8|ts|m4s|mp4|m4v|key|aac|vtt|srt|jpg|jpeg|png|webp|gif|a
 const PLAYLIST_RE = /\.m3u8(\?|$)/i;
 const IMAGE_RE = /\.(jpg|jpeg|png|webp|gif|avif|svg|ico)(\?|$)/i;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-const COOKIE = 'mj_auth';
-const SESSION_DAYS = 7;
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -36,17 +34,8 @@ const CORS = {
   'access-control-expose-headers': 'Content-Length, Content-Range, Accept-Ranges',
 };
 
-// 门禁页本身及其资源保持公开，其余静态文件（data / js / css / 分片）都要登录
-const PUBLIC_PATHS = new Set(['/', '/index.html', '/favicon.ico', '/robots.txt', '/version.txt']);
-const PUBLIC_PREFIXES = ['/assets/gate/', '/assets/img/', '/assets/fonts/'];
 // 仓库内部文件：即使登录也不对外提供，避免泄露口令、采集脚本与部署配置
 const INTERNAL_RE = /^\/(?:scripts|deploy|\.github)(?:\/|$)|^\/(?:setup\.md|third_party_notices\.md|readme\.md|wrangler\.toml|_headers|_worker\.js|\.gitignore|package\.json|package-lock\.json)$/i;
-
-function isPublicPath(p) {
-  const s = p.toLowerCase();
-  if (PUBLIC_PATHS.has(s)) return true;
-  return PUBLIC_PREFIXES.some((pre) => s.startsWith(pre));
-}
 
 function notFound() {
   return new Response('Not Found', {
@@ -74,34 +63,19 @@ export default {
     path = path.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
     const gatePath = path.toLowerCase().replace(/\/+$/, '') || '/';
 
-    if (path === '/api/login') return handleLogin(request, env, url);
-    if (path === '/api/logout') return handleLogout(url);
-    if (path === '/api/session') return handleSession(request, env);
     if (path === '/api/health') return json({ ok: true, t: Date.now() });
 
     if (path === '/api/proxy') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-      if (!(await isAuthed(request, env))) return json({ error: 'unauthorized' }, 401);
       return handleProxy(request, url, ctx);
     }
 
     if (path === '/api/local-search') {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-      if (!(await isAuthed(request, env))) return json({ error: 'unauthorized' }, 401);
       return handleLocalSearch(env, url);
     }
 
     if (INTERNAL_RE.test(gatePath)) return notFound();
-
-    const authed = await isAuthed(request, env);
-
-    // 影视站入口需要登录；门禁页与它的图片/音频保持公开
-    // 注意：Pages 会把 /app.html 308 到 /app，这里不能再反向跳回，否则死循环
-    if (gatePath === '/app.html' || gatePath === '/app') {
-      if (!authed) return Response.redirect(new URL('/?access=1', url).toString(), 302);
-    } else if (!isPublicPath(gatePath) && !authed) {
-      return notFound();
-    }
 
     const res = await env.ASSETS.fetch(request);
     const out = new Response(res.body, {
@@ -131,95 +105,6 @@ export default {
     return out;
   },
 };
-
-/* ---------------- auth ---------------- */
-async function handleLogin(request, env, url) {
-  if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-  let body = {};
-  try { body = await request.json(); } catch (_) {}
-  const expected = '123456'; // 口令固定为 123456，不再读取后台环境变量
-  const got = String(body.password || '');
-  if (!safeEqual(got, expected)) {
-    await new Promise((r) => setTimeout(r, 280));
-    return json({ ok: false, error: 'Passcode not recognised.' }, 401);
-  }
-  const token = await makeToken(env);
-  const secure = url.protocol === 'https:' ? '; Secure' : '';
-  const cookie = `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`;
-  return new Response(JSON.stringify({ ok: true }), {
-    status: 200,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-      'set-cookie': cookie,
-    },
-  });
-}
-
-function handleLogout(url) {
-  const secure = url.protocol === 'https:' ? '; Secure' : '';
-  return new Response(JSON.stringify({ ok: true }), {
-    status: 200,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-      'set-cookie': `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`,
-    },
-  });
-}
-
-async function handleSession(request, env) {
-  const ok = await isAuthed(request, env);
-  return json({ ok }, ok ? 200 : 401);
-}
-
-async function isAuthed(request, env) {
-  const cookie = parseCookies(request.headers.get('cookie') || '')[COOKIE];
-  if (!cookie) return false;
-  return verifyToken(cookie, env);
-}
-
-function parseCookies(str) {
-  const out = {};
-  str.split(';').forEach((part) => {
-    const i = part.indexOf('=');
-    if (i < 0) return;
-    out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
-  });
-  return out;
-}
-
-function safeEqual(a, b) {
-  if (a.length !== b.length) return false;
-  let out = 0;
-  for (let i = 0; i < a.length; i++) out |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return out === 0;
-}
-
-async function hmac(env, text) {
-  const secret = String(env.SESSION_SECRET || 'mujian-studio-session-v1-2026');
-  const key = await crypto.subtle.importKey(
-    'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
-  );
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function makeToken(env) {
-  const exp = Date.now() + SESSION_DAYS * 86400000;
-  const sig = await hmac(env, 'v1:' + exp);
-  return exp + '.' + sig;
-}
-
-async function verifyToken(token, env) {
-  const i = token.indexOf('.');
-  if (i < 1) return false;
-  const exp = Number(token.slice(0, i));
-  const sig = token.slice(i + 1);
-  if (!exp || exp < Date.now()) return false;
-  const good = await hmac(env, 'v1:' + exp);
-  return safeEqual(sig, good);
-}
 
 /* ---------------- proxy ---------------- */
 async function handleProxy(request, url, ctx) {

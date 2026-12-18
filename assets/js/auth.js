@@ -1,11 +1,12 @@
 /* =========================================================
-   Shared gate helpers — server cookie first, local fallback
+   纯静态门禁：浏览器本地校验，不发任何后端请求
+   本地兜底口令 123456（base64），通过后写 localStorage 会话
    ========================================================= */
 (function () {
   'use strict';
   const KEY = 'lc.session.v1';
   const DAY = 86400000;
-  const LOCAL_PASS = 'MTIzNDU2'; // 123456, only used when no Worker is present
+  const LOCAL_PASS = 'MTIzNDU2'; // 123456
 
   function setLocal() {
     try {
@@ -30,34 +31,6 @@
     try { sessionStorage.removeItem(KEY); } catch (_) {}
   }
 
-  async function serverSession() {
-    const res = await fetch('/api/session', { cache: 'no-store', credentials: 'same-origin' });
-    if (res.status === 404) return null; // static preview, no Worker
-    if (!res.ok) return false;
-    const data = await res.json().catch(() => ({}));
-    return !!data.ok;
-  }
-
-  async function login(password) {
-    try {
-      const res = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ password }),
-      });
-      if (res.status === 404) return localLogin(password);
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.ok) {
-        setLocal();
-        return { ok: true };
-      }
-      return { ok: false, message: data.error || 'Passcode not recognised.' };
-    } catch (_) {
-      return localLogin(password);
-    }
-  }
-
   function localLogin(password) {
     if (password === atob(LOCAL_PASS)) {
       setLocal();
@@ -66,18 +39,16 @@
     return { ok: false, message: 'Passcode not recognised.' };
   }
 
-  async function hasSession() {
-    try {
-      const ok = await serverSession();
-      if (ok === null) return hasLocal();
-      return ok;
-    } catch (_) {
-      return hasLocal();
-    }
+  // 纯静态：会话只认本地存储，不再询问服务端
+  function login(password) {
+    return Promise.resolve(localLogin(password));
+  }
+
+  function hasSession() {
+    return Promise.resolve(hasLocal());
   }
 
   async function logout() {
-    try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch (_) {}
     clearLocal();
   }
 

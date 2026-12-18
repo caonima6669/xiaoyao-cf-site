@@ -645,16 +645,7 @@ img{display:block;border:0}
     return { ok:false, msg:'口令不正确' };
   }
   function check(v){
-    return fetch('/api/login', {
-      method:'POST', credentials:'same-origin',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ password:v })
-    }).then(function(res){
-      if (res.ok) return { ok:true };
-      if (res.status === 404) return localCheck(v);
-      if (res.status === 429) return { ok:false, msg:'尝试过于频繁，请稍后再试' };
-      return { ok:false, msg:'口令不正确' };
-    }).catch(function(){ return localCheck(v); });
+    return Promise.resolve(localCheck(v));
   }
 
   /* ---------- 成功序列 ---------- */
