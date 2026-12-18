@@ -362,9 +362,9 @@
       this.updateMediaSession(ep.name);
 
       /* 纯直连：不再经 /api/proxy 代理播放（m3u8、分片、key 全部由浏览器直连上游 CDN）。
-         http:// 在 https 页面会被当作混合内容拦掉；巨量（jimaoys*）校验 www Referer、浏览器直连必 403。
-         这两类地址直接判定不可用，自动换下一条线路。 */
-      if (/^http:\/\//i.test(ep.url) || /^https?:\/\/(?:[^/]*\.)?jimaoys\d+\.com\//i.test(ep.url)) {
+         http:// 在 https 页面会被当作混合内容拦掉，直接判定不可用、换下一条线路；
+         其余地址（含巨量 jimaoys*，实测多数节点已放开 Referer）先试直连，失败了再换线路。 */
+      if (/^http:\/\//i.test(ep.url)) {
         this.handleLineFail();
         return;
       }

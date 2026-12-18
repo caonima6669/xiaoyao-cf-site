@@ -598,10 +598,6 @@
         <div class="search-status" id="searchStatus">正在搜索片库…</div>
       </div>
       <div class="search-local" id="localResults"><div class="s-local-sk">${Array.from({ length: 6 }).map(() => '<div class="sk sk-line"></div>').join('')}</div></div>
-      <div class="search-online" id="onlineSection" hidden>
-        <div class="search-online-head"><b>在线接口补充</b><span id="onlineStatus"></span></div>
-        <div class="poster-grid" id="onlineResults"></div>
-      </div>
     </section>`;
   }
 
@@ -670,7 +666,7 @@
       let text = `片库命中 ${num(s.local.total)} 部 · 已显示 ${num(s.local.items.length)} 部`;
       if (s.local.partial) text += ' · 结果较多，已按分类均匀抽样';
       if (s.onlineStarted && !s.onlineFinished) text += ' · 在线接口补充中…';
-      status.innerHTML = `<span>${esc(text)}</span>${!s.onlineStarted ? ' <button type="button" class="s-supp-btn" data-online-supplement>在线接口补充</button>' : ''}`;
+      status.innerHTML = `<span>${esc(text)}</span>`;
     } else {
       status.textContent = s.onlineDone < SOURCES.length
         ? `片库没有找到“${s.q}”，正在用在线接口补充查询…`
@@ -887,9 +883,6 @@
     renderLocalSearch(s);
     loadLocalPosters(t, s);
     updateSearchStatus(s);
-    if (!s.local || !s.local.total || s.local.total < 12) {
-      startOnlineSupplement(t, s);
-    }
   }
 
   /* ---------------- detail ---------------- */
@@ -1095,13 +1088,16 @@
     });
     if (added) refreshDetailPlay();
     const targets = SOURCES.filter((src) => src.id !== d.item.source && src.search !== false && !localMatched.has(src.id));
+    let pool = [];
+    try {
+      const r = await Api.localCatalogSearch(d.item.name, 50, 0);
+      pool = (r && r.items) || [];
+    } catch (_) {}
     await Promise.allSettled(targets.map(async (src) => {
       try {
-        const r = await Api.search(src.id, d.item.name, 1);
-        const match = (r.items || []).find(sameTitle);
+        const match = pool.find((x) => x.source === src.id && sameTitle(x));
         if (!match) return;
-        let full = match;
-        if (!full.groups || !full.groups.length) full = await Api.detail(src.id, match.id);
+        const full = await Api.detail(src.id, match.id);
         addGroups(src, full);
       } catch (_) {}
     }));
@@ -2250,8 +2246,6 @@
       }
       const clearRecent = e.target.closest('[data-clear-recent]');
       if (clearRecent) { Store.clearRecent(); renderSearch(state.token, ''); return; }
-      const supp = e.target.closest('[data-online-supplement]');
-      if (supp && state.search) { startOnlineSupplement(state.token, state.search); return; }
       const chip = e.target.closest('[data-search-chip]');
       if (chip) { location.hash = '#/search?q=' + encodeURIComponent(chip.dataset.searchChip); return; }
       const clearSearch = e.target.closest('[data-clear-search]');

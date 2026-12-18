@@ -614,49 +614,74 @@
     return data;
   }
 
+  /* 详情不再请求上游接口：构建期已把全库播放地址切成静态桶（每源 512 桶），
+     打开一部片只取一个桶（约 300KB，边缘缓存 + 浏览器缓存）。 */
+  const DETAIL_ORIGIN = 'https://xiaoyao-detail.pages.dev';
+  const DETAIL_BUCKETS = 512;
+  const bucketCache = new Map();
+
+  function bucketNo(id) {
+    let h = 2166136261;
+    const s = String(id);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h % DETAIL_BUCKETS;
+  }
+
+  function bucketMap(sourceId, id) {
+    const no = bucketNo(id);
+    const key = sourceId + '#' + no;
+    let p = bucketCache.get(key);
+    if (!p) {
+      const url = DETAIL_ORIGIN + '/data/' + encodeURIComponent(sourceId) + '/d' + String(no).padStart(3, '0') + '.json';
+      p = fetch(url, { cache: 'force-cache', credentials: 'omit' })
+        .then((r) => (r.ok ? r.json() : { i: [] }))
+        .then((doc) => {
+          const m = new Map();
+          (doc.i || []).forEach((row) => { if (Array.isArray(row) && row.length > 1) m.set(String(row[0]), row); });
+          return m;
+        })
+        .catch(() => new Map());
+      bucketCache.set(key, p);
+    }
+    return p;
+  }
+
   async function detail(sourceId, id) {
     const cached = itemCache.get(sourceId + ':' + id);
     if (cached && cached.groups && cached.groups.length) return cached;
     const source = SOURCE_MAP[sourceId];
     if (!source) throw new Error('未知线路');
-    let r;
-    try {
-      r = await request(sourceId, { ac: 'detail', ids: id }, { timeout: Math.max(15000, source.timeout || 0) });
-    } catch (e) {
-      r = await request(sourceId, { ac: 'videolist', ids: id }, { timeout: Math.max(15000, source.timeout || 0) });
-    }
-    const item = r.items.find((x) => String(x.id) === String(id)) || r.items[0] || cached;
-    if (!item) throw new Error('未找到影片');
+    const map = await bucketMap(sourceId, id);
+    const row = map.get(String(id));
+    if (!row) throw new Error('本线路没有收录这部片');
+    const item = fromJson(source, {
+      vod_id: row[0],
+      vod_name: row[1],
+      vod_pic: row[2],
+      vod_year: row[3],
+      type_name: row[4],
+      vod_remarks: row[5],
+      vod_play_from: row[6],
+      vod_play_url: row[7],
+    });
+    if (!item) throw new Error('本线路没有收录这部片');
     return item;
   }
 
-  /* 目录搜索没有存海报：对显示的结果按线路批量抓取详情里的海报（不写入目录） */
+  /* 目录搜索没有存海报：按 id 取静态桶里的海报地址，不再请求上游 */
   async function localPosters(items) {
-    const groups = new Map();
-    (items || []).forEach((it) => {
+    const out = {};
+    await Promise.allSettled((items || []).map(async (it) => {
       if (!it || !it.source || !it.id) return;
       const cached = itemCache.get(it.source + ':' + it.id);
       if (cached && cached.pic) return;
-      if (!groups.has(it.source)) groups.set(it.source, []);
-      groups.get(it.source).push(it.id);
-    });
-    const out = {};
-    const tasks = [];
-    groups.forEach((ids, sourceId) => {
-      const source = SOURCE_MAP[sourceId];
-      if (!source) return;
-      const uniq = [...new Set(ids)];
-      for (let i = 0; i < uniq.length; i += 20) {
-        const batch = uniq.slice(i, i + 20);
-        tasks.push(request(sourceId, { ac: 'detail', ids: batch.join(',') }, { timeout: source.timeout || 13000 })
-          .then((r) => {
-            (r.items || []).forEach((it) => {
-              if (it && it.pic) out[sourceId + ':' + it.id] = it.pic;
-            });
-          }).catch(() => {}));
-      }
-    });
-    await Promise.allSettled(tasks);
+      const map = await bucketMap(it.source, it.id);
+      const row = map.get(String(it.id));
+      if (row && row[2]) out[it.source + ':' + it.id] = row[2];
+    }));
     return out;
   }
 
