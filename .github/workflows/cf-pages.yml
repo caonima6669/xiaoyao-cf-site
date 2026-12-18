@@ -19,8 +19,15 @@ jobs:
         run: npx --yes wrangler@3 pages project create xiaoyao --production-branch=main || true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Collect public assets
+        run: |
+          mkdir -p .deploy-dist
+          rsync -a --relative \
+            ./app.html ./index.html ./favicon.ico ./robots.txt ./version.txt ./_headers \
+            ./assets/ ./data/ \
+            .deploy-dist/
       - name: Deploy
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          command: pages deploy . --project-name=xiaoyao --branch=main
+          command: pages deploy .deploy-dist --project-name=xiaoyao --branch=main

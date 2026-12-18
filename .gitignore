@@ -3,3 +3,5 @@ data/pages/*-raw/
 build_ry.log
 __pycache__/
 .wrangler/
+
+.deploy-dist/
