@@ -35,7 +35,7 @@ RAW_REPOS = {
 PRIORITY = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy"]
 BLOCK_IDS = {
     "ff": {35},
-    "yy": {19, 61, 118},
+    "yy": {19, 118},
     "hy": {49},
     "ry": {35},
     "jy": {31, 47},
@@ -89,7 +89,7 @@ def classify_type(tname):
         return "variety"
     if re.search(r"纪录|记录", s):
         return "doc"
-    if re.search(r"伦理|倫理|福利|擦边|擦邊", s):
+    if re.search(r"福利|擦边|擦邊", s):
         return "blocked"
     if re.search(r"剧|连续", s):
         return "tv"

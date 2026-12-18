@@ -88,7 +88,7 @@ def build_search_index(catalog_dir=CATALOG_DIR):
                 name = str(name or "")
                 year = str(year or "")
                 if isinstance(vid, int) and vid > 9007199254740991:
-                    vid = str(vid)  # 超过 JS 安全整数（巨量 18 位 id）→ 字符串避免丢精度
+                    vid = str(vid)  # 超过 JS 安全整数 → 字符串避免丢精度
                 records.append([vid, name, year, sub_name, src_id, episodes, lines])
                 compact = compact_text(name, year, sub_name)
                 for i in range(len(compact)):

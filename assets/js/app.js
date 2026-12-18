@@ -950,17 +950,18 @@
     });
     if (added) refreshDetailPlay();
     const targets = SOURCES.filter((src) => src.id !== d.item.source && src.search !== false && !localMatched.has(src.id));
-    // 自动匹配（silent）只用本会话已加载的条目，不额外拉桶；点“匹配其它线路”才去目录里找
-    let pool = [];
+    // 自动匹配（silent）只用本会话已加载的条目，不额外拉数据；点“匹配其它线路”才查多源匹配索引
+    let mIdx = null;
     if (!silent) {
-      try {
-        const r = await Api.localCatalogSearch(d.item.name, 50, 0);
-        pool = (r && r.items) || [];
-      } catch (_) {}
+      try { mIdx = await Api.matchIndex(d.item.name); } catch (_) { mIdx = null; }
     }
+    const y4 = (v) => { const m = String(v || '').match(/\d{4}/); return m ? m[0] : ''; };
+    const myYear = y4(d.item.year);
     await Promise.allSettled(targets.map(async (src) => {
       try {
-        const match = pool.find((x) => x.source === src.id && sameTitle(x));
+        const cands = (mIdx && mIdx[src.id]) || [];
+        if (!cands.length) return;
+        const match = cands.find((c) => { const cy = y4(c.year); return !myYear || !cy || cy === myYear; });
         if (!match) return;
         const full = await Api.detail(src.id, match.id);
         addGroups(src, full);

@@ -5,6 +5,9 @@
   'use strict';
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType, KEYS } = MJ;
+  /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
+  const DATA_V = '20261219b';
+  const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const mem = new Map();
   const inflight = new Map();
   const itemCache = new Map();
@@ -121,14 +124,14 @@
       const t = timeTs(b.updatedAt) - timeTs(a.updatedAt);
       if (t !== 0) return t;
       if (typeof a.id === 'number' && typeof b.id === 'number') return b.id - a.id;
-      /* 超长 id（巨量 18 位）以字符串保存，按数值字符串比较长度再比较字典序 */
+      /* 超长 id 以字符串保存，按数值字符串比较长度再比较字典序 */
       const sa = String(b.id || ''), sb = String(a.id || '');
       if (sa.length !== sb.length) return sa.length - sb.length;
       return sa < sb ? -1 : sa > sb ? 1 : 0;
     });
   }
 
-  /* 上游 vod_id 可能是 18 位整数（巨量）：JS Number 会丢精度导致详情查不到，
+  /* 上游 vod_id 可能是超长整数：JS Number 会丢精度导致详情查不到，
      超过安全整数范围时保留字符串原样，普通小 id 仍转数字保持兼容。 */
   function normId(v) {
     const raw = (v === undefined || v === null) ? '' : String(v).trim();
@@ -376,8 +379,12 @@
     if (!source) throw new Error('未知线路');
     const started = Date.now();
     const name = String(catKey || 'all') + (subKey ? '-' + subKey : '');
+    if (subKey && !localSubIds(sourceId, catKey, subKey)) {
+      /* 该线路没有配置这个子分类（上游无此类型）：返回空列表而不是 404 报错 */
+      return { items: [], total: 0, updated: '' };
+    }
     const [doc, homeDoc] = await Promise.all([
-      localJson('data/topcat/' + sourceId + '/' + name + '.json'),
+      localJson(dv('data/topcat/' + sourceId + '/' + name + '.json')),
       localJson('data/home-' + sourceId + '.json').catch(() => null),
     ]);
     if (!doc || !Array.isArray(doc.items)) throw new Error('分类静态数据缺失');
@@ -420,7 +427,7 @@
   let countsPromise = null;
   function localCounts() {
     if (!countsPromise) {
-      countsPromise = localJson('data/topcat/counts.json').catch(() => {
+      countsPromise = localJson(dv('data/topcat/counts.json')).catch(() => {
         countsPromise = null;
         return null;
       });
@@ -695,12 +702,12 @@
   }
 
   async function lsScanCatalog(terms, onProgress) {
-    const meta = await localJson('/data/catalog/search/meta.json', CAT_TIMEOUT, CAT_RETRIES);
+    const meta = await localJson(dv('/data/catalog/search/meta.json'), CAT_TIMEOUT, CAT_RETRIES);
     const bucketCache = new Map();
     async function getBucket(b) {
       const key = 'g' + String(b).padStart(2, '0');
       if (bucketCache.has(key)) return bucketCache.get(key);
-      const data = await localJson('/data/catalog/search/' + key + '.json', CAT_TIMEOUT, CAT_RETRIES);
+      const data = await localJson(dv('/data/catalog/search/' + key + '.json'), CAT_TIMEOUT, CAT_RETRIES);
       bucketCache.set(key, data);
       return data;
     }
@@ -772,7 +779,7 @@
       while (queue.length) {
         const n = queue.shift();
         try {
-          const doc = await localJson('/data/catalog/search/c' + String(n).padStart(3, '0') + '.json', CAT_TIMEOUT, CAT_RETRIES);
+          const doc = await localJson(dv('/data/catalog/search/c' + String(n).padStart(3, '0') + '.json'), CAT_TIMEOUT, CAT_RETRIES);
           scanDoc(doc);
         } catch (e) {
           failed++;
@@ -882,7 +889,7 @@
     const key = sourceId + '#' + no;
     let p = bucketCache.get(key);
     if (!p) {
-      const url = DETAIL_ORIGIN + '/data/' + encodeURIComponent(sourceId) + '/d' + String(no).padStart(3, '0') + '.json';
+      const url = dv(DETAIL_ORIGIN + '/data/' + encodeURIComponent(sourceId) + '/d' + String(no).padStart(3, '0') + '.json');
       p = fetch(url, { cache: 'force-cache', credentials: 'omit' })
         .then((r) => (r.ok ? r.json() : { i: [] }))
         .then((doc) => {
@@ -918,6 +925,38 @@
     return item;
   }
 
+  /* 「匹配其它线路」多源索引（data/match/mXXX.json，构建期由 detail 桶生成）：
+     titleKey -> { 源id: [{id, year}] }，点按钮时才取 1 个哈希桶。 */
+  const MATCH_BUCKETS = 128;
+  const matchCache = new Map();
+  async function matchIndex(title) {
+    const k = titleKey(title);
+    if (!k) return {};
+    let h = 2166136261;
+    for (const ch of k) {
+      h ^= ch.codePointAt(0);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    const no = h % MATCH_BUCKETS;
+    const key = 'm' + no;
+    let p = matchCache.get(key);
+    if (!p) {
+      p = localJson(dv('/data/match/m' + String(no).padStart(3, '0') + '.json'), 15000, 1).catch(() => null);
+      matchCache.set(key, p);
+    }
+    const doc = await p;
+    if (!doc || !doc.m) return {};
+    const rows = doc.m[k] || [];
+    const srcs = doc.s || [];
+    const out = {};
+    rows.forEach((r) => {
+      const sid = srcs[r[0]];
+      if (!sid) return;
+      (out[sid] = out[sid] || []).push({ id: r[1], year: String(r[2] || '') });
+    });
+    return out;
+  }
+
   /* 目录搜索没有存海报：按 id 取静态桶里的海报地址，不再请求上游 */
   async function localPosters(items) {
     const out = {};
@@ -949,7 +988,7 @@
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(item);
     });
-    const priority = { lz: 5, ff: 4, hy: 3, ry: 3, bd: 2, hh: 2, jy: 2, jl: 2, yy: 1, sub: 1 };
+    const priority = { lz: 5, ff: 4, hy: 3, ry: 3, bd: 2, hh: 2, jy: 2, bf: 2, kc: 2, yy: 1, sub: 1 };
     const out = [];
     map.forEach((group) => {
       group.sort((a, b) => (priority[b.source] || 0) - (priority[a.source] || 0));
@@ -967,7 +1006,7 @@
   window.MJ.Api = {
     imgUrl, imgProxy, cleanText, titleKey, parseGroups,
     feed, byType, byTypes, classTree, search, detail, searchAll, mergeItems,
-    localHome, localTopcat, localCounts, localSearch, localCatalogSearch, localPosters,
+    localHome, localTopcat, localCounts, localSearch, localCatalogSearch, localPosters, matchIndex,
     list,
     sortNewest,
     getCached: (source, id) => itemCache.get(source + ':' + id) || null,

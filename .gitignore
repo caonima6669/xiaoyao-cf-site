@@ -1,5 +1,6 @@
 data/pages/ry-raw/
 data/pages/*-raw/
+data/pages/*/
 build_ry.log
 __pycache__/
 .wrangler/

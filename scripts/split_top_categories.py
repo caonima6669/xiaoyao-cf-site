@@ -19,7 +19,7 @@ OUT = os.path.join(DATA, "topcat")
 # Dedicated shard repo (large bodies live here, not in the main repo).
 SHARD = os.environ.get("SHARD_DIR") or os.path.join(ROOT, "..", "mujian-shard-04")
 LIMIT = 120
-SOURCES = ("lz", "ff", "yy", "hy", "ry", "bd", "hh", "sub", "jy", "jl")
+SOURCES = ("lz", "ff", "yy", "hy", "ry", "bd", "hh", "sub", "jy", "bf", "kc")
 
 
 def shard_path(file, source):
@@ -89,7 +89,7 @@ def build_counts(cats):
                        ((json.load(open(os.path.join(DATA, "pages", "index.json")))
                          .get("sources") or {}).get(source) or {}).get("pages", [])]
         bodies_local = all(os.path.exists(os.path.join(DATA, "pages", f)) for f in local_pages)
-        if source in ("jy", "jl") or not bodies_local:
+        if source == "jy" or not bodies_local:
             result[source] = _counts_from_top(source, cats)
             print(f"{source}: counted " + ", ".join(f"{k}={v}" for k, v in result[source].items()
                                                 if k in ("all", "movie", "tv", "variety", "anime")))

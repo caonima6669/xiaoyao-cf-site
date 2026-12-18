@@ -695,5 +695,8 @@ img{display:block;border:0}
   });
 })();
 </script>
+<script>
+if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=20261219b').catch(function () {}); }); }
+</script>
 </body>
 </html>

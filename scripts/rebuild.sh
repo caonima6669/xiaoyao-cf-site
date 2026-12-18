@@ -10,7 +10,7 @@
 #   bash scripts/rebuild.sh --stage topcat
 #
 # 阶段：catalog（主站搜索目录）/ list（片库索引仓 xiaoyao-list）/
-#       detail（详情桶仓 xiaoyao-detail，含 jl）/ topcat（分类首屏）/ all（默认）
+#       detail（详情桶仓 xiaoyao-detail）/ topcat（分类首屏）/ all（默认）
 # 注意：topcat 取主仓 data/top-<源>.json，分片不在本地时计数回退 top 文件，不依赖在线分片仓。
 
 set -euo pipefail
@@ -57,8 +57,6 @@ run_list() {
 run_detail() {
   echo "==> [detail] 重建详情桶仓 $DETAIL_DIR"
   python3 scripts/build_detail_buckets.py --out "$DETAIL_DIR" --cache /tmp/detail_shard_cache "${only_arg[@]}"
-  echo "==> [detail] 补 jl 详情（直连 juliang 上游批量取）"
-  python3 scripts/build_detail_jl.py "$DETAIL_DIR"
 }
 
 run_topcat() {
@@ -77,7 +75,7 @@ deploy_main() {
   echo "==> 归集并部署主站 xiaoyao"
   mkdir -p .deploy-dist
   rsync -a --relative \
-    ./app.html ./index.html ./favicon.ico ./robots.txt ./version.txt ./_headers \
+    ./app.html ./index.html ./favicon.ico ./robots.txt ./version.txt ./_headers ./sw.js \
     ./assets/ ./data/ \
     .deploy-dist/
   wrangler pages deploy .deploy-dist --project-name=xiaoyao --branch=main --commit-dirty=true

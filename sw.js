@@ -1,0 +1,89 @@
+/* 逍遥 XIAOYAO — 纯静态 Service Worker（浏览器本地缓存，零 Worker / 零后端）
+ *
+ * 目的：把「重复访问」产生的 Cloudflare 请求降到 0。
+ *   - 首次打开：正常请求并顺手存进浏览器 Cache Storage
+ *   - 之后翻页 / 重开 / 再搜同一个词：直接本地命中，不发网络请求
+ *   - 发新版：sw.js 的 SW_V 与 app.html 注册参数一起 bump → 新 SW 激活 → 清旧缓存重新拉新数据
+ *
+ * 只处理 GET；只缓存：
+ *   1) 同源（tv8.us.ci 等本站域名）的静态资源与 data/ JSON
+ *   2) 详情桶仓 / 片库索引仓（固定 pages.dev 域名）
+ * 其它跨域请求（海报图、视频流等）一律放行不拦截。
+ */
+'use strict';
+
+const SW_V = '20261219b';
+const CACHE = 'xy-static-' + SW_V;
+const CROSS_HOSTS = {
+  'xiaoyao-detail.pages.dev': 1,
+  'xiaoyao-list.pages.dev': 1,
+};
+/* 永不缓存：SW 脚本自身、版本文件 */
+const SKIP_PATHS = { '/sw.js': 1, '/version.txt': 1 };
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((k) => k.indexOf('xy-static-') === 0 && k !== CACHE).map((k) => caches.delete(k)));
+    } catch (_) {}
+    try { await self.clients.claim(); } catch (_) {}
+  })());
+});
+
+function isCacheable(res) {
+  if (!res) return false;
+  if (!res.ok) return false;
+  if (res.status !== 200) return false; // 206 部分响应不缓存
+  return res.type === 'basic' || res.type === 'cors';
+}
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  let url;
+  try { url = new URL(req.url); } catch (_) { return; }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  const sameOrigin = url.origin === self.location.origin;
+  const crossOk = !sameOrigin && !!CROSS_HOSTS[url.hostname];
+  if (!sameOrigin && !crossOk) return;
+  if (sameOrigin && SKIP_PATHS[url.pathname]) return;
+  if (req.headers.has('range')) return;
+
+  /* 导航（打开 app.html / index.html）：门禁跳转带 ?t=时间戳，缓存键归一化成「源+路径」，
+     这样不管查询串怎么变都命中同一份 HTML */
+  const isNav = req.mode === 'navigate';
+  const pagePath = url.pathname === '/' ? '/index.html' : url.pathname;
+  const normUrl = url.origin + pagePath + (url.search || '');
+  const key = isNav ? (url.origin + pagePath) : normUrl;
+
+  event.respondWith((async () => {
+    let cache = null;
+    try { cache = await caches.open(CACHE); } catch (_) {}
+    if (cache) {
+      try {
+        const hit = await cache.match(key, { ignoreVary: true });
+        if (hit) return hit;
+      } catch (_) {}
+    }
+    try {
+      const res = await fetch(req);
+      if (cache && isCacheable(res)) {
+        try { await cache.put(key, res.clone()); } catch (_) {}
+      }
+      return res;
+    } catch (err) {
+      if (cache) {
+        try {
+          const hit = await cache.match(key, { ignoreVary: true });
+          if (hit) return hit;
+        } catch (_) {}
+      }
+      throw err;
+    }
+  })());
+});

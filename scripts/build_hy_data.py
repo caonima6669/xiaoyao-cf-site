@@ -35,8 +35,8 @@ TYPE_CAT = {
 }
 PARENT = {"movie": 1, "tv": 2, "variety": 3, "anime": 4, "doc": 1,
           "short": 6, "sports": 0}
-BLOCK_IDS = {8, 49}
-BLOCK_WORDS = re.compile(r"福利|倫理|伦理|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級", re.I)
+BLOCK_IDS = {49}
+BLOCK_WORDS = re.compile(r"福利|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級", re.I)
 
 
 def get(url, timeout=35, retries=2):

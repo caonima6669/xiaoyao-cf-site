@@ -72,81 +72,87 @@
       color: '#f472b6', note: '新增 · 片库全',
     },
     {
-      id: 'jl', name: '巨量线路', short: '巨量', en: 'JULIANG',
-      api: 'https://api.juliang.live/api/provide/vod/',
-      format: 'json', detail: 'ac=detail&ids=', timeout: 18000,
-      color: '#34d399', note: '新增 · 片库大',
+      id: 'bf', name: '暴风线路', short: '暴风', en: 'BAOFENG',
+      api: 'https://apibfzy.com/api.php/provide/vod/at/xml/',
+      format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#60a5fa', note: '新增 · 片库全',
+    },
+    {
+      id: 'kc', name: '快车线路', short: '快车', en: 'KUAICHE',
+      api: 'https://caiji.kuaichezy.top/api.php/provide/vod/from/kcm3u8/at/xml/',
+      format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#fbbf24', note: '新增 · 直连 m3u8',
     },
   ];
 
   const SOURCE_MAP = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
 
   const CATEGORIES = [
-    { key: 'all', name: '全部', en: 'ALL', ids: { lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], jy: [] , jl: []}, subs: [] },
+    { key: 'all', name: '全部', en: 'ALL', ids: { lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], jy: [], bf: [], kc: []}, subs: [] },
     {
       key: 'movie', name: '电影', en: 'FILMS',
-      ids: { lz: [6, 7, 8, 9, 10, 11, 12, 20], ff: [6, 7, 8, 9, 10, 11, 12, 20], yy: [5, 6, 7, 8, 9, 10, 11], hy: [9,10,11,12,13,14,15,16,23,31], ry: [6,7,8,9,10,11,12,20,45,47], bd: [6,7,8,9,10,11,12,39], hh: [2,9,10,11,12,13,14,15,23,34,35,36,37,39], jy: [2,8,9,10,11,12,13,14,15] , jl: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 112, 113, 114, 115, 116, 117, 118, 119, 120, 190, 192, 199]},
+      ids: { lz: [6, 7, 8, 9, 10, 11, 12, 20, 34], ff: [6, 7, 8, 9, 10, 11, 12, 20, 34], yy: [5, 6, 7, 8, 9, 10, 11, 61], hy: [8, 9,10,11,12,13,14,15,16,23,31], ry: [6,7,8,9,10,11,12,20,45,47], bd: [6,7,8,9,10,11,12,39,55], hh: [2,8,9,10,11,12,13,14,15,23,34,35,36,37,39], jy: [2,8,9,10,11,12,13,14,15], bf: [20,21,22,23,24,25,26,27,28,29], kc: [6,7,8,9,10,11,12,55,56,57,58,59,60,62,70,71]},
       subs: [
-        { key: 'action', name: '动作片', en: 'ACTION', ids: { lz: [6], ff: [6], yy: [5], hy: [9], ry: [6], bd: [6], hh: [9], jy: [9] , jl: [101]} },
-        { key: 'comedy', name: '喜剧片', en: 'COMEDY', ids: { lz: [7], ff: [7], yy: [6], hy: [11], ry: [7], bd: [7], hh: [11], jy: [11] , jl: [102]} },
-        { key: 'romance', name: '爱情片', en: 'ROMANCE', ids: { lz: [8], ff: [8], yy: [7], hy: [10], ry: [8], bd: [8], hh: [10], jy: [10] , jl: [103]} },
-        { key: 'scifi', name: '科幻片', en: 'SCI-FI', ids: { lz: [9], ff: [9], yy: [8], hy: [12], ry: [9], bd: [9], hh: [12], jy: [12] , jl: [104]} },
-        { key: 'horror', name: '恐怖片', en: 'HORROR', ids: { lz: [10], ff: [10], yy: [9], hy: [13], ry: [10], bd: [10], hh: [13], jy: [13] , jl: [105]} },
-        { key: 'drama', name: '剧情片', en: 'DRAMA', ids: { lz: [11], ff: [11], yy: [10], hy: [14], ry: [11], bd: [11], hh: [14], jy: [14] , jl: [106]} },
-        { key: 'war', name: '战争片', en: 'WAR', ids: { lz: [12], ff: [12], yy: [11], hy: [15], ry: [12], bd: [12], hh: [15], jy: [15] , jl: [112]} },
-        { key: 'docfilm', name: '纪录电影', en: 'DOC FILM', ids: { lz: [20], ff: [20], yy: [20], hy: [16], ry: [20], bd: [], hh: [], jy: [] , jl: [115]} },
-        { key: 'animation', name: '动画电影', en: 'ANIMATION', ids: { lz: [49], ff: [49], yy: [41], hy: [23], ry: [47], bd: [39], hh: [23], jy: [23] , jl: [116]} },
-        { key: 'ethic', name: '伦理片', en: 'ETHIC', ids: { lz: [34], ff: [34], yy: [], hy: [8], ry: [], bd: [55], hh: [8], sub: [22], jy: [8] , jl: [190]} },
+        { key: 'action', name: '动作片', en: 'ACTION', ids: { lz: [6], ff: [6], yy: [5], hy: [9], ry: [6], bd: [6], hh: [9], jy: [9], bf: [21], kc: [6]} },
+        { key: 'comedy', name: '喜剧片', en: 'COMEDY', ids: { lz: [7], ff: [7], yy: [6], hy: [11], ry: [7], bd: [7], hh: [11], jy: [11], bf: [22], kc: [7]} },
+        { key: 'romance', name: '爱情片', en: 'ROMANCE', ids: { lz: [8], ff: [8], yy: [7], hy: [10], ry: [8], bd: [8], hh: [10], jy: [10], bf: [25], kc: [8]} },
+        { key: 'scifi', name: '科幻片', en: 'SCI-FI', ids: { lz: [9], ff: [9], yy: [8], hy: [12], ry: [9], bd: [9], hh: [12], jy: [12], bf: [24], kc: [9]} },
+        { key: 'horror', name: '恐怖片', en: 'HORROR', ids: { lz: [10], ff: [10], yy: [9], hy: [13], ry: [10], bd: [10], hh: [13], jy: [13], bf: [23], kc: [10]} },
+        { key: 'drama', name: '剧情片', en: 'DRAMA', ids: { lz: [11], ff: [11], yy: [10], hy: [14], ry: [11], bd: [11], hh: [14], jy: [14], bf: [26], kc: [11]} },
+        { key: 'war', name: '战争片', en: 'WAR', ids: { lz: [12], ff: [12], yy: [11], hy: [15], ry: [12], bd: [12], hh: [15], jy: [15], bf: [27], kc: [12]} },
+        { key: 'docfilm', name: '纪录电影', en: 'DOC FILM', ids: { lz: [20], ff: [20], yy: [20], hy: [16], ry: [20], bd: [], hh: [], jy: [], bf: [28], kc: []} },
+        { key: 'animation', name: '动画电影', en: 'ANIMATION', ids: { lz: [49], ff: [49], yy: [41], hy: [23], ry: [47], bd: [39], hh: [23], jy: [23], bf: [], kc: []} },
+        { key: 'ethic', name: '伦理片', en: 'ETHIC', ids: { lz: [34], ff: [34], yy: [61], hy: [8], ry: [], bd: [55], hh: [8], sub: [22], jy: [8], bf: [29], kc: [55,56,57,58,59,60]} },
       ],
     },
     {
       key: 'tv', name: '剧集', en: 'SERIES',
-      ids: { lz: [13,14,15,16,21,22,23,24], ff: [13, 14, 15, 16, 21, 22, 23, 24], yy: [2, 12, 13, 14, 15, 16, 17, 18, 54], hy: [3,4,5,6,7,20,28], ry: [13,14,15,16,21,22,23,24], bd: [13,14,15,16,17,18,19,23], hh: [3,4,5,6,7,20,28], jy: [3,4,5,6,7,20,28] , jl: [201, 202, 203, 204, 205, 206, 207, 208, 299]},
+      ids: { lz: [13,14,15,16,21,22,23,24], ff: [13, 14, 15, 16, 21, 22, 23, 24], yy: [2, 12, 13, 14, 15, 16, 17, 18, 54], hy: [3,4,5,6,7,20,28], ry: [13,14,15,16,21,22,23,24], bd: [13,14,15,16,17,18,19,23], hh: [3,4,5,6,7,20,28], jy: [3,4,5,6,7,20,28], bf: [30,31,32,33,34,35,36,37,38], kc: [13,14,15,16,17,18,19,23,72]},
       subs: [
-        { key: 'mainland', name: '大陆剧', en: 'MAINLAND', ids: { lz: [13], ff: [13], yy: [12], hy: [20], ry: [13], bd: [13], hh: [20], jy: [20] , jl: [201]} },
-        { key: 'hktw', name: '港台剧', en: 'HK / TW', ids: { lz: [14, 21], ff: [14, 21], yy: [13, 16], hy: [4,28], ry: [14,21], bd: [17,18], hh: [4,28], jy: [4,28] , jl: [202, 203]} },
-        { key: 'jpk', name: '日韩剧', en: 'JP / KR', ids: { lz: [15, 22], ff: [15, 22], yy: [14, 18], hy: [5,6], ry: [15,22], bd: [15,16], hh: [5,6], jy: [5,6] , jl: [204, 205]} },
-        { key: 'western', name: '欧美剧', en: 'US / EU', ids: { lz: [16], ff: [16], yy: [15], hy: [3], ry: [16], bd: [14], hh: [3], jy: [3] , jl: [206]} },
-        { key: 'thai', name: '泰国剧', en: 'THAI', ids: { lz: [24], ff: [24], yy: [17], hy: [7], ry: [24], bd: [19], hh: [7], jy: [7] , jl: [207]} },
-        { key: 'overseas', name: '海外剧', en: 'OVERSEAS', ids: { lz: [23], ff: [23], yy: [54], hy: [], ry: [23], bd: [23], hh: [], jy: [] , jl: [299]} },
+        { key: 'mainland', name: '大陆剧', en: 'MAINLAND', ids: { lz: [13], ff: [13], yy: [12], hy: [20], ry: [13], bd: [13], hh: [20], jy: [20], bf: [31], kc: [13]} },
+        { key: 'hktw', name: '港台剧', en: 'HK / TW', ids: { lz: [14, 21], ff: [14, 21], yy: [13, 16], hy: [4,28], ry: [14,21], bd: [17,18], hh: [4,28], jy: [4,28], bf: [33,35], kc: [17,18]} },
+        { key: 'jpk', name: '日韩剧', en: 'JP / KR', ids: { lz: [15, 22], ff: [15, 22], yy: [14, 18], hy: [5,6], ry: [15,22], bd: [15,16], hh: [5,6], jy: [5,6], bf: [34,36], kc: [15,16]} },
+        { key: 'western', name: '欧美剧', en: 'US / EU', ids: { lz: [16], ff: [16], yy: [15], hy: [3], ry: [16], bd: [14], hh: [3], jy: [3], bf: [32], kc: [14]} },
+        { key: 'thai', name: '泰国剧', en: 'THAI', ids: { lz: [24], ff: [24], yy: [17], hy: [7], ry: [24], bd: [19], hh: [7], jy: [7], bf: [38], kc: [19]} },
+        { key: 'overseas', name: '海外剧', en: 'OVERSEAS', ids: { lz: [23], ff: [23], yy: [54], hy: [], ry: [23], bd: [23], hh: [], jy: [], bf: [37], kc: [23]} },
       ],
     },
     {
       key: 'variety', name: '综艺', en: 'VARIETY',
-      ids: { lz: [25,26,27,28], ff: [25, 26, 27, 28], yy: [62, 63, 64, 65], hy: [38,39,40,41], ry: [25,26,27,28], bd: [25,26,27,28], hh: [27,30,31,32,33], jy: [36,37,38,39] , jl: [401, 402, 403, 404, 405, 406, 407, 499]},
+      ids: { lz: [25,26,27,28], ff: [25, 26, 27, 28], yy: [62, 63, 64, 65], hy: [38,39,40,41], ry: [25,26,27,28], bd: [25,26,27,28], hh: [27,30,31,32,33], jy: [36,37,38,39], bf: [45,46,47,48,49], kc: [25,26,27,28,47]},
       subs: [
-        { key: 'mainland', name: '大陆综艺', en: 'MAINLAND', ids: { lz: [25], ff: [25], yy: [62], hy: [38], ry: [25], bd: [25], hh: [30], jy: [36] , jl: [401]} },
-        { key: 'hktw', name: '港台综艺', en: 'HK / TW', ids: { lz: [26], ff: [26], yy: [63], hy: [40], ry: [26], bd: [27], hh: [32], jy: [38] , jl: [402, 403]} },
-        { key: 'jpk', name: '日韩综艺', en: 'JP / KR', ids: { lz: [27], ff: [27], yy: [64], hy: [39], ry: [27], bd: [26], hh: [31], jy: [37] , jl: [404, 405]} },
-        { key: 'western', name: '欧美综艺', en: 'US / EU', ids: { lz: [28], ff: [28], yy: [65], hy: [41], ry: [28], bd: [28], hh: [33], jy: [39] , jl: [406]} },
+        { key: 'mainland', name: '大陆综艺', en: 'MAINLAND', ids: { lz: [25], ff: [25], yy: [62], hy: [38], ry: [25], bd: [25], hh: [30], jy: [36], bf: [46], kc: [25]} },
+        { key: 'hktw', name: '港台综艺', en: 'HK / TW', ids: { lz: [26], ff: [26], yy: [63], hy: [40], ry: [26], bd: [27], hh: [32], jy: [38], bf: [47], kc: [27]} },
+        { key: 'jpk', name: '日韩综艺', en: 'JP / KR', ids: { lz: [27], ff: [27], yy: [64], hy: [39], ry: [27], bd: [26], hh: [31], jy: [37], bf: [48], kc: [26]} },
+        { key: 'western', name: '欧美综艺', en: 'US / EU', ids: { lz: [28], ff: [28], yy: [65], hy: [41], ry: [28], bd: [28], hh: [33], jy: [39], bf: [49], kc: [28]} },
       ],
     },
     {
       key: 'anime', name: '动漫', en: 'ANIME',
-      ids: { lz: [29,30,31,32,33,52], ff: [4, 29, 30, 31, 32, 33], yy: [41, 66, 67, 68, 69, 70, 117], hy: [24,25,26,50], ry: [29,30,31,32,33], bd: [29,30,31], hh: [24,25,26,53], jy: [23,24,25,26,48] , jl: [301, 302, 303, 304, 305, 306, 307, 399, 701]},
+      ids: { lz: [29,30,31,32,33,52], ff: [4, 29, 30, 31, 32, 33], yy: [41, 66, 67, 68, 69, 70, 117], hy: [24,25,26,50], ry: [29,30,31,32,33], bd: [29,30,31], hh: [24,25,26,53], jy: [23,24,25,26,48], bf: [39,40,41,42,43,44,50,68], kc: [29,30,31,39,44,45,63,75]},
       subs: [
-        { key: 'domestic', name: '国产动漫', en: 'CN', ids: { lz: [29], ff: [29], yy: [66], hy: [24], ry: [29], bd: [29], hh: [24], jy: [24] , jl: [301]} },
-        { key: 'jpk', name: '日韩动漫', en: 'JP / KR', ids: { lz: [30], ff: [30], yy: [67], hy: [25], ry: [30], bd: [30], hh: [25], jy: [25] , jl: [302, 304]} },
-        { key: 'western', name: '欧美动漫', en: 'US / EU', ids: { lz: [31], ff: [31], yy: [68], hy: [26], ry: [31], bd: [31], hh: [26], jy: [26] , jl: [303]} },
-        { key: 'hktw', name: '港台动漫', en: 'HK / TW', ids: { lz: [32], ff: [32], yy: [69], hy: [], ry: [32], bd: [], hh: [], jy: [] , jl: []} },
-        { key: 'overseas', name: '海外动漫', en: 'OVERSEAS', ids: { lz: [33], ff: [33], yy: [70], hy: [], ry: [33], bd: [], hh: [], jy: [] , jl: []} },
-        { key: 'ai', name: 'AI漫剧', en: 'AI COMIC', ids: { lz: [52], ff: [], yy: [117], hy: [50], ry: [], bd: [], hh: [53], jy: [48] , jl: [307, 701]} },
+        { key: 'domestic', name: '国产动漫', en: 'CN', ids: { lz: [29], ff: [29], yy: [66], hy: [24], ry: [29], bd: [29], hh: [24], jy: [24], bf: [40], kc: [29]} },
+        { key: 'jpk', name: '日韩动漫', en: 'JP / KR', ids: { lz: [30], ff: [30], yy: [67], hy: [25], ry: [30], bd: [30], hh: [25], jy: [25], bf: [41], kc: [30]} },
+        { key: 'western', name: '欧美动漫', en: 'US / EU', ids: { lz: [31], ff: [31], yy: [68], hy: [26], ry: [31], bd: [31], hh: [26], jy: [26], bf: [42], kc: [31]} },
+        { key: 'hktw', name: '港台动漫', en: 'HK / TW', ids: { lz: [32], ff: [32], yy: [69], hy: [], ry: [32], bd: [], hh: [], jy: [], bf: [43], kc: [44]} },
+        { key: 'overseas', name: '海外动漫', en: 'OVERSEAS', ids: { lz: [33], ff: [33], yy: [70], hy: [], ry: [33], bd: [], hh: [], jy: [], bf: [44], kc: [45]} },
+        { key: 'ai', name: 'AI漫剧', en: 'AI COMIC', ids: { lz: [52], ff: [], yy: [117], hy: [50], ry: [], bd: [], hh: [53], jy: [48], bf: [68], kc: []} },
       ],
     },
-    { key: 'doc', name: '纪录', en: 'DOCS', ids: { lz: [20], ff: [20], yy: [20], hy: [16], ry: [20], bd: [], hh: [16], jy: [16] , jl: [115]}, subs: [] },
+    { key: 'doc', name: '纪录', en: 'DOCS', ids: { lz: [20], ff: [20], yy: [20], hy: [16], ry: [20], bd: [], hh: [16], jy: [16], bf: [28], kc: [20,74]}, subs: [] },
     {
       key: 'short', name: '短剧', en: 'SHORTS',
-      ids: { lz: [46], ff: [36], yy: [83], hy: [42,43,44,45,46,47,48], ry: [46], bd: [54], hh: [45,46,47,48,49,50,51], jy: [40,41,42,43,44,45,46] , jl: [501, 502, 503, 504, 505, 506, 599]},
+      ids: { lz: [46], ff: [36], yy: [83], hy: [42,43,44,45,46,47,48], ry: [46], bd: [54], hh: [45,46,47,48,49,50,51], jy: [40,41,42,43,44,45,46], bf: [58,59,60,61,62,63,64,65,66], kc: [54,64,65,66,67,68,69]},
       subs: [],
     },
     {
       key: 'sports', name: '体育', en: 'SPORTS',
-      ids: { lz: [36, 37, 38, 39, 40], ff: [], yy: [], hy: [29,32,33,35], ry: [37,38,39], bd: [48], hh: [40,41,42,43,44], jy: [29,32,33,34,35] , jl: []},
+      ids: { lz: [36, 37, 38, 39, 40], ff: [], yy: [], hy: [29,32,33,35], ry: [37,38,39], bd: [48], hh: [40,41,42,43,44], jy: [29,32,33,34,35], bf: [53,54,55,56,57], kc: [49,50]},
       subs: [
-        { key: 'football', name: '足球', en: 'FOOTBALL', ids: { lz: [37], ff: [], yy: [], hy: [32], ry: [37], bd: [], hh: [41], jy: [32] , jl: []} },
-        { key: 'basketball', name: '篮球', en: 'BASKETBALL', ids: { lz: [38], ff: [], yy: [], hy: [33], ry: [38], bd: [], hh: [42], jy: [33] , jl: []} },
-        { key: 'tennis', name: '网球', en: 'TENNIS', ids: { lz: [39], ff: [], yy: [], hy: [], ry: [39], bd: [], hh: [], jy: [] , jl: []} },
-        { key: 'snooker', name: '斯诺克', en: 'SNOOKER', ids: { lz: [40], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], jy: [] , jl: []} },
+        { key: 'football', name: '足球', en: 'FOOTBALL', ids: { lz: [37], ff: [], yy: [], hy: [32], ry: [37], bd: [], hh: [41], jy: [32], bf: [54], kc: [50]} },
+        { key: 'basketball', name: '篮球', en: 'BASKETBALL', ids: { lz: [38], ff: [], yy: [], hy: [33], ry: [38], bd: [], hh: [42], jy: [33], bf: [55], kc: [49]} },
+        { key: 'tennis', name: '网球', en: 'TENNIS', ids: { lz: [39], ff: [], yy: [], hy: [], ry: [39], bd: [], hh: [], jy: [], bf: [56], kc: []} },
+        { key: 'snooker', name: '斯诺克', en: 'SNOOKER', ids: { lz: [40], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], jy: [], bf: [57], kc: []} },
       ],
     },
   ];
@@ -155,9 +161,9 @@
   // SUBO (sub) type ids.
   const SUB_IDS = {
     all: { ids: [], subs: {} },
-    movie: { ids: [1, 6, 7, 8, 9, 10, 11, 12, 13],
+    movie: { ids: [1, 6, 7, 8, 9, 10, 11, 12, 13, 22],
       subs: { action: [6], comedy: [12], romance: [7], scifi: [8], horror: [11],
-              drama: [10], war: [9], docfilm: [], animation: [13] } },
+              drama: [10], war: [9], docfilm: [], animation: [13], ethic: [22] } },
     tv: { ids: [2, 14, 15, 16, 17, 18, 20, 21],
       subs: { mainland: [14], hktw: [15, 18], jpk: [16, 20], western: [17], thai: [21], overseas: [] } },
     variety: { ids: [4, 33, 34, 35, 36], subs: { mainland: [33], hktw: [35], jpk: [34], western: [36] } },
@@ -180,14 +186,15 @@
   const BLOCK_IDS = {
     lz: [],
     ff: [35],
-    yy: [19, 61, 118],
+    yy: [19, 118],
     hy: [49],
     ry: [35],
     bd: [],
     hh: [],
     sub: [44],
     jy: [31, 47],
-    jl: [121, 122, 191, 590, 601, 602, 603, 604, 605],
+    bf: [51, 52],
+    kc: [51, 53, 61, 73],
   };
 
 
@@ -212,7 +219,7 @@
     if (/动漫|动画|漫剧/.test(s)) return 'anime';
     if (/综艺/.test(s)) return 'variety';
     if (/纪录|记录/.test(s)) return 'doc';
-    if (/伦理|倫理|福利|擦边|擦邊/.test(s)) return 'blocked';
+    if (/福利|擦边|擦邊/.test(s)) return 'blocked';
     if (/剧|连续/.test(s)) return 'tv';
     if (/电影|片/.test(s)) return 'movie';
     return '';

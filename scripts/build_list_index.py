@@ -14,7 +14,6 @@ Output:
   - 分类映射读 scripts/catalog_type_map.json（map[src][tid] = {cat, sub}）；
     映射缺失时按 type_name 关键词兜底归类；归类为 blocked 的条目直接剔除。
   - 屏蔽规则（BLOCK_IDS / BLOCK_WORDS）与 scripts/auto_update.py 保持同步，勿复制第二份规则源。
-  - jl 没有分片包，首版不进片库（excluded 标记），只能从搜索/详情进入。
 """
 import argparse
 import json
@@ -34,10 +33,10 @@ BLOCK_WORDS = re.compile(
     r"福利|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級|电影解说|解说|预告", re.I
 )
 BLOCK_IDS = {
-    "lz": {34, 45}, "ff": {34, 35, 45}, "yy": {19, 61, 118, 93},
-    "hy": {8, 49, 31}, "ry": {35, 45}, "bd": {55}, "hh": {8, 39},
-    "sub": {22, 28, 44}, "jy": {31, 47},
-    "jl": {121, 122, 191, 590, 601, 602, 603, 604, 605},
+    "lz": {45}, "ff": {35, 45}, "yy": {19, 118, 93},
+    "hy": {49, 31}, "ry": {35, 45}, "bd": set(), "hh": {39},
+    "sub": {28, 44}, "jy": {31, 47},
+    "bf": {51, 52}, "kc": {51, 53, 61, 73},
 }
 
 RAW_REPOS = {"jy": "mujian-shard-04"}
@@ -78,7 +77,7 @@ def classify_fallback(type_name):
         return "variety"
     if re.search(r"纪录|记录", s):
         return "doc"
-    if re.search(r"伦理|倫理|福利|擦边|擦邊", s):
+    if re.search(r"福利|擦边|擦邊", s):
         return "blocked"
     if re.search(r"剧|连续", s):
         return "tv"
@@ -122,7 +121,7 @@ def clean(v, limit=120):
     return str(v or "").strip()[:limit]
 
 
-def build(out_dir, cache_dir, only=None):
+def build(out_dir, cache_dir, only=None, page_size=PAGE_SIZE):
     pages_index = json.load(open(PAGES_INDEX, encoding="utf-8"))["sources"]
     type_map = json.load(open(TYPE_MAP_PATH, encoding="utf-8"))["map"]
     os.makedirs(cache_dir, exist_ok=True)
@@ -191,9 +190,6 @@ def build(out_dir, cache_dir, only=None):
             continue
         print(f"{src}: {seen} titles", flush=True)
 
-    # jl 无分片包，首版排除
-    excluded.append("jl")
-
     meta_sources = {}
     total_pages = 0
     total_items = 0
@@ -210,9 +206,9 @@ def build(out_dir, cache_dir, only=None):
         records = [t[2] for t in tuples]
         cat_dir = os.path.join(list_root, src, cat)
         os.makedirs(cat_dir, exist_ok=True)
-        pages = (len(records) + PAGE_SIZE - 1) // PAGE_SIZE
+        pages = (len(records) + page_size - 1) // page_size
         for i in range(pages):
-            chunk = records[i * PAGE_SIZE:(i + 1) * PAGE_SIZE]
+            chunk = records[i * page_size:(i + 1) * page_size]
             page_doc = {
                 "cat": cat,
                 "source": src,
@@ -254,7 +250,7 @@ def build(out_dir, cache_dir, only=None):
     meta = {
         "v": 1,
         "updated": updated,
-        "pageSize": PAGE_SIZE,
+        "pageSize": page_size,
         "total": total_items,
         "pages": total_pages,
         "sources": meta_sources,
@@ -270,5 +266,6 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="/home/user/xiaoyao-list")
     ap.add_argument("--cache", default="/tmp/list_shard_cache")
     ap.add_argument("--only", default="")
+    ap.add_argument("--page-size", type=int, default=PAGE_SIZE)
     a = ap.parse_args()
-    build(a.out, a.cache, only=set(filter(None, a.only.split(","))) or None)
+    build(a.out, a.cache, only=set(filter(None, a.only.split(","))) or None, page_size=a.page_size)

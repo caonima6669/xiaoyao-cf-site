@@ -46,10 +46,11 @@ SUB = "https://subocj.com/api.php/provide/vod/from/subm3u8/at/xml/"
 # JINYING: direct upstream; the scheduled job still goes through our own /api/proxy
 # pattern (same as hh/sub) so a runner-side block never silently stops updates.
 JY = "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/xml/"
-JL = "https://api.juliang.live/api/provide/vod/"
+BF = "https://apibfzy.com/api.php/provide/vod/at/xml/"
+KC = "https://caiji.kuaichezy.top/api.php/provide/vod/from/kcm3u8/at/xml/"
 
 BLOCK_WORDS = re.compile(r"福利|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級", re.I)
-BLOCK_IDS = {"lz": {34, 45}, "ff": {34, 35, 45}, "yy": {19, 61, 118, 93}, "hy": {8, 49, 31}, "ry": {35, 45}, "bd": {55}, "hh": {8, 39}, "sub": {22, 28, 44}, "jy": {31, 47}, "jl": {121, 122, 191, 590, 601, 602, 603, 604, 605}}
+BLOCK_IDS = {"lz": {45}, "ff": {35, 45}, "yy": {19, 118, 93}, "hy": {49, 31}, "ry": {35, 45}, "bd": set(), "hh": {39}, "sub": {28, 44}, "jy": {31, 47}, "bf": {51, 52}, "kc": {51, 53, 61, 73}}
 HY_TYPE_CAT = {
     3: "tv", 4: "tv", 5: "tv", 6: "tv", 7: "tv", 20: "tv", 28: "tv",
     9: "movie", 10: "movie", 11: "movie", 12: "movie", 13: "movie",
@@ -100,17 +101,31 @@ JY_TYPE_CAT = {
     29: "sports", 32: "sports", 33: "sports", 34: "sports", 35: "sports",
     16: "doc",
 }
-JL_TYPE_CAT = {
-    101: "movie", 102: "movie", 103: "movie", 104: "movie", 105: "movie", 106: "movie",
-    107: "movie", 108: "movie", 109: "movie", 110: "movie", 112: "movie", 113: "movie",
-    114: "movie", 115: "movie", 116: "movie", 117: "movie", 118: "movie", 119: "movie",
-    120: "movie", 190: "movie", 192: "movie", 199: "movie",
-    201: "tv", 202: "tv", 203: "tv", 204: "tv", 205: "tv", 206: "tv", 207: "tv", 208: "tv", 299: "tv",
-    301: "anime", 302: "anime", 303: "anime", 304: "anime", 305: "anime", 306: "anime",
-    307: "anime", 399: "anime", 701: "anime",
-    401: "variety", 402: "variety", 403: "variety", 404: "variety", 405: "variety",
-    406: "variety", 407: "variety", 499: "variety",
-    501: "short", 502: "short", 503: "short", 504: "short", 505: "short", 506: "short", 599: "short",
+BF_TYPE_CAT = {
+    20: "movie", 21: "movie", 22: "movie", 23: "movie", 24: "movie",
+    25: "movie", 26: "movie", 27: "movie", 28: "movie", 29: "movie",
+    30: "tv", 31: "tv", 32: "tv", 33: "tv", 34: "tv", 35: "tv",
+    36: "tv", 37: "tv", 38: "tv",
+    45: "variety", 46: "variety", 47: "variety", 48: "variety", 49: "variety",
+    39: "anime", 40: "anime", 41: "anime", 42: "anime", 43: "anime",
+    44: "anime", 50: "anime", 68: "anime",
+    58: "short", 59: "short", 60: "short", 61: "short", 62: "short",
+    63: "short", 64: "short", 65: "short", 66: "short",
+    53: "sports", 54: "sports", 55: "sports", 56: "sports", 57: "sports",
+}
+KC_TYPE_CAT = {
+    6: "movie", 7: "movie", 8: "movie", 9: "movie", 10: "movie",
+    11: "movie", 12: "movie", 62: "movie", 70: "movie", 71: "movie",
+    55: "movie", 56: "movie", 57: "movie", 58: "movie", 59: "movie", 60: "movie",
+    13: "tv", 14: "tv", 15: "tv", 16: "tv", 17: "tv", 18: "tv",
+    19: "tv", 23: "tv", 72: "tv",
+    25: "variety", 26: "variety", 27: "variety", 28: "variety", 47: "variety",
+    29: "anime", 30: "anime", 31: "anime", 39: "anime", 44: "anime",
+    45: "anime", 63: "anime", 75: "anime",
+    20: "doc", 74: "doc",
+    54: "short", 64: "short", 65: "short", 66: "short", 67: "short",
+    68: "short", 69: "short",
+    49: "sports", 50: "sports",
 }
 CATS = ("movie", "tv", "variety", "anime", "short", "doc", "sports")
 
@@ -198,7 +213,7 @@ def classify(name):
         return "variety"
     if re.search(r"纪录|记录", text):
         return ""
-    if re.search(r"伦理|倫理|福利|擦边|擦邊", text):
+    if re.search(r"福利|擦边|擦邊", text):
         return "blocked"
     if re.search(r"剧|连续", text):
         return "tv"
@@ -221,8 +236,8 @@ SUB_TYPE_CAT = {
 
 def category(item):
     src = item.get("source")
-    if src in ("hy", "ry", "bd", "hh", "sub", "jy", "jl"):
-        table = {"hy": HY_TYPE_CAT, "ry": RY_TYPE_CAT, "bd": BD_TYPE_CAT, "hh": HH_TYPE_CAT, "sub": SUB_TYPE_CAT, "jy": JY_TYPE_CAT, "jl": JL_TYPE_CAT}[src]
+    if src in ("hy", "ry", "bd", "hh", "sub", "jy", "bf", "kc"):
+        table = {"hy": HY_TYPE_CAT, "ry": RY_TYPE_CAT, "bd": BD_TYPE_CAT, "hh": HH_TYPE_CAT, "sub": SUB_TYPE_CAT, "jy": JY_TYPE_CAT, "bf": BF_TYPE_CAT, "kc": KC_TYPE_CAT}[src]
         try:
             return table.get(int(item.get("type_id") or 0), "")
         except (TypeError, ValueError):
@@ -258,10 +273,10 @@ def item_from_json(v, source):
     if pic.startswith("//"):
         pic = "https:" + pic
     return {
-        # 巨量 18 位 id 超过 JS 安全整数：以字符串写入静态 JSON，避免浏览器丢精度
+        # 超长 id 超过 JS 安全整数：以字符串写入静态 JSON，避免浏览器丢精度
         "vod_id": str(vid) if vid > 9007199254740991 else vid,
         "vod_name": name,
-        "vod_sub": htmllib.unescape(s(v.get("vod_sub"), 120)) if source == "jl" else s(v.get("vod_sub"), 120),
+        "vod_sub": s(v.get("vod_sub"), 120),
         "vod_pic": pic,
         "type_id": tid,
         "type_id_1": tid1,
@@ -269,7 +284,7 @@ def item_from_json(v, source):
         "vod_year": s(v.get("vod_year"), 12),
         "vod_area": s(v.get("vod_area"), 40),
         "vod_lang": s(v.get("vod_lang"), 30),
-        "vod_remarks": htmllib.unescape(s(v.get("vod_remarks"), 120)) if source == "jl" else s(v.get("vod_remarks"), 120),
+        "vod_remarks": s(v.get("vod_remarks"), 120),
         "vod_time": s(v.get("vod_time"), 40),
         "vod_score": s(v.get("vod_douban_score") or v.get("vod_score"), 12),
         "vod_play_from": s(v.get("vod_play_from"), 20000),
@@ -424,7 +439,8 @@ def update_home(source, fresh):
     return True
 
 
-CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "jl"]
+CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "bf", "kc"]
+CATALOG_SOURCE_BIT = {"lz": 1, "ff": 2, "hy": 4, "ry": 8, "bd": 16, "hh": 32, "jy": 64, "yy": 128, "bf": 256, "kc": 1024}
 CATALOG_TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
 
 
@@ -446,7 +462,7 @@ def catalog_classify(tname):
         return "variety"
     if re.search(r"纪录|记录", t):
         return "doc"
-    if re.search(r"伦理|倫理|福利|擦边|擦邊", t):
+    if re.search(r"福利|擦边|擦邊", t):
         return "blocked"
     if re.search(r"剧|连续", t):
         return "tv"
@@ -550,7 +566,7 @@ def update_catalog(fresh_by_source):
             if source not in srcs:
                 srcs.append(source)
             src_idx = srcs.index(source)
-            bit = 1 << (CATALOG_SOURCE_ORDER.index(source) if source in CATALOG_SOURCE_ORDER else 30)
+            bit = CATALOG_SOURCE_BIT.get(source, 1 << 30)
             episodes = catalog_episodes(it)
             row = [vid, name, year, sub_idx, src_idx, episodes, bit]
             old_idx = lookup[cat].get(key)
@@ -558,7 +574,7 @@ def update_catalog(fresh_by_source):
                 old = items[old_idx]
                 old_src = srcs[old[4]] if isinstance(old[4], int) and 0 <= old[4] < len(srcs) else ""
                 old_rank = CATALOG_SOURCE_ORDER.index(old_src) if old_src in CATALOG_SOURCE_ORDER else 99
-                old_mask = int(old[6]) if len(old) > 6 and old[6] else (1 << (CATALOG_SOURCE_ORDER.index(old_src)) if old_src in CATALOG_SOURCE_ORDER else 0)
+                old_mask = int(old[6]) if len(old) > 6 and old[6] else (CATALOG_SOURCE_BIT.get(old_src, 0) if old_src in CATALOG_SOURCE_ORDER else 0)
                 merged_mask = old_mask | bit
                 old_ep = int(old[5]) if len(old) > 5 and old[5] else 0
                 merged_ep = episodes if (episodes and rank_new <= old_rank) else (old_ep or episodes)
@@ -623,10 +639,10 @@ def update_catalog(fresh_by_source):
 def main():
     overall = False
     fresh_by_source = {}
-    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml", "jl": "json"}.items():
+    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml", "bf": "xml", "kc": "xml"}.items():
         try:
-            fresh, total = (fetch_json_today({"lz": LZ, "ff": FF, "jl": JL}[source], source)
-                        if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB, "jy": JY}[source], source))
+            fresh, total = (fetch_json_today({"lz": LZ, "ff": FF}[source], source)
+                        if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB, "jy": JY, "bf": BF, "kc": KC}[source], source))
             if not fresh:
                 print(f"{source}: no updates today ({TODAY}), nothing to do", file=sys.stderr)
                 continue
