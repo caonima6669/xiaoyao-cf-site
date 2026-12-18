@@ -137,7 +137,7 @@ async function handleLogin(request, env, url) {
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
   let body = {};
   try { body = await request.json(); } catch (_) {}
-  const expected = String(env.SITE_PASSCODE || '123456');
+  const expected = '123456'; // 口令固定为 123456，不再读取后台环境变量
   const got = String(body.password || '');
   if (!safeEqual(got, expected)) {
     await new Promise((r) => setTimeout(r, 280));
@@ -197,7 +197,7 @@ function safeEqual(a, b) {
 }
 
 async function hmac(env, text) {
-  const secret = String(env.SESSION_SECRET || 'mujian-studio-session-v1-2026') + '::' + String(env.SITE_PASSCODE || '123456');
+  const secret = String(env.SESSION_SECRET || 'mujian-studio-session-v1-2026');
   const key = await crypto.subtle.importKey(
     'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
   );
