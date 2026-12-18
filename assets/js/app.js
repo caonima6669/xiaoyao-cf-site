@@ -183,41 +183,21 @@
     view.innerHTML = homeSkeleton();
     const ORDER = ['movie', 'tv', 'anime', 'variety', 'short'];
     try {
-      // 优先用 data/home-<源>.json + counts.json 渲染首页，不依赖上游实时接口
-      let sections = null;
-      try {
-        const [local, counts] = await Promise.all([Api.localHome(state.source), Api.localCounts()]);
-        const sc = (counts && counts[state.source]) || {};
-        sections = ORDER.map((k) => {
-          const cat = CAT_MAP[k];
-          const list = (local.cats[k] || []).filter((x) => x.pic).slice(0, 12);
-          return { cat, list, total: Number(sc[k]) || 0, local: true };
-        });
-        if (!sections.some((sec) => sec.list.length)) sections = null;
-      } catch (_) { sections = null; }
-      // 静态数据缺失/为空时回退到原来的上游实时接口
-      if (!sections) sections = await Promise.all(ORDER.map((k) => fetchSection(CAT_MAP[k])));
+      // 只读 data/home-<源>.json + counts.json 静态首屏，不再回退上游实时接口
+      const [local, counts] = await Promise.all([Api.localHome(state.source), Api.localCounts()]);
+      const sc = (counts && counts[state.source]) || {};
+      const sections = ORDER.map((k) => {
+        const cat = CAT_MAP[k];
+        const list = (local.cats[k] || []).filter((x) => x.pic).slice(0, 12);
+        return { cat, list, total: Number(sc[k]) || 0, local: true };
+      });
       if (t !== state.token) return;
       state.home = { items: sections.flatMap((x) => x.list) };
       renderHomeView(sections);
     } catch (e) {
       if (t !== state.token) return;
-      view.innerHTML = errorView('线路暂时没有响应', '第三方接口可能正在维护，或当前网络无法访问。可以切换线路，或稍后重试。', 'home');
+      view.innerHTML = errorView('线路暂时没有响应', '静态片库数据加载失败。可以切换线路，或稍后重试。', 'home');
       paintStatus();
-    }
-  }
-
-  // 首页单个分类区块：按配置里该主分类的 tid 列表聚合，取前 12 张有海报的
-  async function fetchSection(cat) {
-    const tids = tidsFor(cat);
-    try {
-      const data = tids.length > 1
-        ? await Api.byTypes(state.source, tids, 1, {})
-        : await Api.byType(state.source, tids[0] || 0, 1, {});
-      const list = (data.items || []).filter((x) => x.pic).slice(0, 12);
-      return { cat, list, total: Number(data.total) || 0 };
-    } catch (_) {
-      return { cat, list: [], total: 0 };
     }
   }
 
@@ -255,15 +235,6 @@
       </div>`;
 
     paintStatus();
-  }
-
-  function appendHomeGrid(more) {
-    const grid = $('#latestGrid');
-    if (!grid) return;
-    const html = more.slice(0, 18).map((x) => posterCard(x)).join('');
-    grid.insertAdjacentHTML('beforeend', html);
-    const btn = $('[data-loadmore="home"]');
-    if (btn && more.length < 18) btn.textContent = '已加载全部';
   }
 
   function sourceStatusRows() {
@@ -323,7 +294,7 @@
     if (!state.browse) {
       state.browse = {
         cat: 'all', sub: '', order: 'time', year: '', area: '',
-        page: 0, pagecount: 1, items: [], total: 0, loading: false,
+        page: 0, pagecount: 1, allItems: [], items: [], total: 0, loading: false,
       };
     }
     return state.browse;
@@ -331,11 +302,6 @@
 
   function subFor(cat, subKey) {
     return (cat.subs || []).find((x) => x.key === subKey) || null;
-  }
-  function tidsFor(cat, subKey) {
-    const sub = subFor(cat, subKey);
-    const ids = (sub ? sub.ids : cat.ids)[state.source] || [];
-    return ids.map(Number).filter(Boolean);
   }
 
   function browseSkeleton() {
@@ -350,65 +316,40 @@
     const sk = subKey || '';
     if (b.cat !== cat.key || b.sub !== sk) {
       state.browse = { cat: cat.key, sub: sk, order: b.order || 'time', year: b.year || '', area: b.area || '',
-        page: 0, pagecount: 1, items: [], total: 0, loading: false };
+        page: 0, pagecount: 1, allItems: [], items: [], total: 0, loading: false };
     }
     view.innerHTML = browseSkeleton();
     await loadBrowse(t);
   }
 
-  /* 实际请求的类型 id：选了二级就只查二级，否则查该主分类下全部配置 tid */
-  function queryTids(cat) {
-    return tidsFor(cat, ensureBrowse().sub);
-  }
-
   async function loadBrowse(t) {
     const b = ensureBrowse();
     const cat = CAT_MAP[b.cat] || CAT_MAP.all;
-    const tids = queryTids(cat);
-    const opts = { year: b.year, area: b.area, order: b.order };
     b.loading = true;
     try {
-      let data;
-      if (cat.key !== 'all' && !tids.length) {
-        data = { items: [], page: 1, pagecount: 1, total: 0 };
-      } else {
-        // 无筛选、按最新排序时，首屏优先读 data/topcat/<源>/<分类>.json（最新 120 条 + 真实总数）
-        let localOk = false;
-        if (!b.year && !b.area && b.order !== 'hits') {
-          try {
-            const loc = await Api.localTopcat(state.source, cat.key, b.sub);
-            data = {
-              items: loc.items,
-              page: 1,
-              total: loc.total,
-              pagecount: Math.max(1, Math.ceil((loc.total || loc.items.length) / 20)),
-              local: true,
-            };
-            localOk = true;
-          } catch (_) { localOk = false; }
-        }
-        if (!localOk) {
-          data = tids.length > 1
-            ? await Api.byTypes(state.source, tids, 1, opts)
-            : await Api.byType(state.source, tids[0] || 0, 1, opts);
-        }
-      }
+      // 只读 xiaoyao-list 静态分页文件；年份/地区在已加载页内前端过滤
+      const data = await Api.list(state.source, cat.key, b.sub, 1, {});
       if (t !== state.token) return;
       b.page = 1;
       b.pagecount = data.pagecount || 1;
       b.total = data.total || data.items.length;
-      b.items = data.items || [];
-      b.staticFirst = !!data.local;
+      b.allItems = data.items || [];
+      b.items = filterBrowse(b.allItems, b);
       remember(b.items);
       renderBrowseView(cat, b);
       paintStatus();
     } catch (e) {
       if (t !== state.token) return;
-      view.innerHTML = errorView('片库加载失败', '当前线路没有响应。切换线路或稍后重试。', 'browse');
+      view.innerHTML = errorView('片库加载失败', '当前线路的静态片库索引没有响应。切换线路或稍后重试。', 'browse');
       paintStatus();
     } finally {
       b.loading = false;
     }
+  }
+
+  function filterBrowse(items, b) {
+    return (items || []).filter((x) =>
+      (!b.year || x.year === b.year) && (!b.area || x.area === b.area));
   }
 
   function chip(label, attr, value, active) {
@@ -436,10 +377,6 @@
       <div class="filter-bar">
         <div class="cat-tabs">
           ${LIB_CATS.map((c) => `<a href="#/browse/${c.key}" class="${c.key === cat.key ? 'is-on' : ''}">${esc(c.name)}<small>${esc(c.en)}</small></a>`).join('')}
-        </div>
-        <div class="sort-tabs">
-          <button type="button" data-order="time" class="${b.order === 'time' ? 'is-on' : ''}">最新</button>
-          <button type="button" data-order="hits" class="${b.order === 'hits' ? 'is-on' : ''}">最热</button>
         </div>
       </div>
 
@@ -490,59 +427,28 @@
     const b = state.browse;
     if (!b || b.loading || b.page >= b.pagecount) return;
     const cat = CAT_MAP[b.cat] || CAT_MAP.all;
-    const tids = queryTids(cat);
-    const opts = { year: b.year, area: b.area, order: b.order };
     b.loading = true;
     const btn = $('[data-loadmore="browse"]');
     if (btn) { btn.disabled = true; btn.innerHTML = '正在加载…'; }
     try {
-      const fetchPage = (pg) => (tids.length > 1
-        ? Api.byTypes(state.source, tids, pg, opts)
-        : Api.byType(state.source, tids[0] || 0, pg, opts));
-      let add = [];
-      if (b.staticFirst) {
-        // 首屏来自 topcat 的全局最新 120 条：
-        // - 单 tid 子分类：本地 120 条 ≈ 上游前 6 页，续页从第 7 页起取；
-        // - 多 tid 合并分类：上游每页是各 tid 各自一段合并，前几页里仍可能有
-        //   本地 120 条之外的条目，必须从第 1 页起逐页补，否则会漏片。
-        const multi = tids.length > 1;
-        let page = multi ? 1 : Math.max(2, Math.floor((b.items.length || 0) / 20) + 1);
-        let last = null;
-        for (let i = 0; i < 8; i++) {
-          const d = await fetchPage(page);
-          if (t !== state.token) return;
-          last = d;
-          const exist = new Set(b.items.map((x) => x.key));
-          add = (d.items || []).filter((x) => !exist.has(x.key));
-          b.page = page;
-          b.pagecount = d.pagecount || b.pagecount;
-          if (!multi) {
-            // 上游页大小不是 20 时重新对齐，避免跨页漏片
-            const per = Math.max(1, Math.round((d.total || 0) / Math.max(1, d.pagecount || 1)));
-            const ideal = Math.max(2, Math.floor((b.items.length || 0) / per) + 1);
-            if (page > ideal) { page = ideal; b.page = page; continue; }
-          }
-          if (add.length || page >= b.pagecount) break;
-          page += 1;
-        }
-        if (!last) return;
-        b.staticFirst = false;
-      } else {
-        const next = b.page + 1;
-        const data = await fetchPage(next);
-        if (t !== state.token) return;
-        b.page = next;
-        b.pagecount = data.pagecount || b.pagecount;
-        const exist = new Set(b.items.map((x) => x.key));
-        add = (data.items || []).filter((x) => !exist.has(x.key));
-      }
-      b.items = b.items.concat(add);
+      // 顺序续页：p001 → p002 …，按 key 去重；不再复用上游每页 20 的偏移对齐
+      const next = b.page + 1;
+      const data = await Api.list(state.source, cat.key, b.sub, next, {});
+      if (t !== state.token) return;
+      const exist = new Set(b.allItems.map((x) => x.key));
+      const add = (data.items || []).filter((x) => !exist.has(x.key));
+      b.page = data.page || next;
+      b.pagecount = data.pagecount || b.pagecount;
+      b.total = data.total || b.total;
+      b.allItems = b.allItems.concat(add);
+      b.items = filterBrowse(b.allItems, b);
       remember(add);
       const grid = $('#browseGrid');
-      if (grid) grid.insertAdjacentHTML('beforeend', add.map((x) => posterCard(x)).join(''));
+      if (grid) grid.innerHTML = b.items.map((x) => posterCard(x)).join('');
       if (btn) {
         if (b.page >= b.pagecount) {
-          $('.load-wrap').innerHTML = '<span class="end-note">— 已到达片库尽头 —</span>';
+          const wrap = $('.load-wrap');
+          if (wrap) wrap.innerHTML = '<span class="end-note">— 已到达片库尽头 —</span>';
         } else {
           btn.disabled = false;
           btn.innerHTML = '继续下滑 · 自动加载 <span>↓</span>';
@@ -580,7 +486,7 @@
         </form>
         ${recent.length ? `<div class="search-block"><span class="search-label">最近搜索</span><div class="chips">${recent.map((q) => `<button type="button" data-search-chip="${esc(q)}">${esc(q)}</button>`).join('')}</div><button class="text-btn" data-clear-recent>清空</button></div>` : ''}
         ${hot.length ? `<div class="search-block"><span class="search-label">正在热播</span><div class="chips">${hot.map((x) => `<button type="button" data-search-chip="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div></div>` : ''}
-        <div class="search-note"><svg><use href="#i-spark"/></svg><p>先查片库目录，直接返回集数和线路数；没有收录或结果较少时，自动用在线接口补充，速度更快也更稳。</p></div>
+        <div class="search-note"><svg><use href="#i-spark"/></svg><p>先查本地片库目录，直接返回集数和线路数；没有收录的片子换个关键词试试。</p></div>
       </div>
     </section>`;
   }
@@ -658,7 +564,7 @@
     const status = $('#searchStatus');
     if (!status) return;
     if (s.localError) {
-      status.innerHTML = `目录服务暂时不可用，已切换在线接口查询${s.onlineFinished ? '' : '…'}`;
+      status.textContent = '目录搜索暂时不可用，请稍后重试。';
       return;
     }
     if (!s.local) {
@@ -668,12 +574,9 @@
     if (s.local.total) {
       let text = `片库命中 ${num(s.local.total)} 部 · 已显示 ${num(s.local.items.length)} 部`;
       if (s.local.partial) text += ' · 结果较多，已按分类均匀抽样';
-      if (s.onlineStarted && !s.onlineFinished) text += ' · 在线接口补充中…';
       status.innerHTML = `<span>${esc(text)}</span>`;
     } else {
-      status.textContent = s.onlineDone < SOURCES.length
-        ? `片库没有找到“${s.q}”，正在用在线接口补充查询…`
-        : `片库没有找到“${s.q}”`;
+      status.textContent = `片库没有找到“${s.q}”`;
     }
   }
 
@@ -689,8 +592,8 @@
     if (!box) return;
     if (!s.local || !s.local.items || !s.local.items.length) {
       box.innerHTML = s.localError
-        ? '<div class="s-local-empty">目录搜索失败，下面用在线接口继续查。</div>'
-        : `<div class="s-local-empty">片库没有找到“${esc(s.q)}”${s.onlineStarted && !s.onlineFinished ? '，正在等待在线接口补充…' : ''}</div>`;
+        ? '<div class="s-local-empty">目录搜索失败，请稍后重试。</div>'
+        : `<div class="s-local-empty">片库没有找到“${esc(s.q)}”</div>`;
       return;
     }
     box.innerHTML = `<div class="s-local-head"><b>搜索结果</b><span id="localHeadCount">${localHeadCountText(s)}</span></div>
@@ -771,78 +674,6 @@
     }
   }
 
-  function renderOnlineStatus(s) {
-    const st = $('#onlineStatus');
-    if (!st) return;
-    const parts = SOURCES.map((src) => {
-      const c = s.counts[src.id];
-      let text = '查询中…';
-      if (c === 'error') text = '超时';
-      else if (c === 'unsupported') text = '无搜索';
-      else if (typeof c === 'number') text = c + ' 条';
-      return `<span class="search-src ${c === 'error' ? 'err' : typeof c === 'number' ? 'ok' : ''}"><i style="--c:${src.color}"></i>${src.short} <b>${text}</b></span>`;
-    }).join('');
-    let head = '正在查询在线接口…';
-    if (s.onlineFinished) {
-      head = s.onlineAll && s.onlineAll.length
-        ? `补充 ${num(Api.mergeItems(s.onlineAll).length)} 部（已去重）`
-        : '在线接口没有找到更多结果';
-    }
-    st.innerHTML = `<span class="s-online-note">${esc(head)}</span><span class="s-srcs">${parts}</span>`;
-  }
-
-  function startOnlineSupplement(t, s) {
-    if (!s || s.onlineStarted) return;
-    s.onlineStarted = true;
-    s.onlineAll = [];
-    s.onlineKeys = new Set();
-    s.counts = {};
-    s.onlineDone = 0;
-    s.onlineFinished = false;
-    const sec = $('#onlineSection');
-    if (sec) sec.hidden = false;
-    const grid = $('#onlineResults');
-    if (grid) grid.innerHTML = Array.from({ length: 6 }).map(() => '<div class="sk-card"><div class="sk sk-poster"></div><div class="sk sk-line"></div></div>').join('');
-    updateSearchStatus(s);
-    renderOnlineStatus(s);
-    Promise.resolve(Api.searchAll(s.q, (src, r) => {
-      if (t !== state.token || state.search !== s) return;
-      s.onlineDone += 1;
-      if (r.error) { s.counts[src.id] = 'error'; renderOnlineStatus(s); return; }
-      if (r.unsupported) { s.counts[src.id] = 'unsupported'; renderOnlineStatus(s); return; }
-      const items = (r.items || []).filter((x) => x.name);
-      s.counts[src.id] = items.length;
-      remember(items);
-      items.forEach((x) => {
-        const key = Api.titleKey(x.name) + '|' + (x.year || '');
-        if (s.localKeys.has(key)) return;
-        if (!s.onlineKeys.has(key)) { s.onlineKeys.add(key); s.onlineAll.push(x); }
-      });
-      const merged = Api.mergeItems(s.onlineAll);
-      const g = $('#onlineResults');
-      if (g) g.innerHTML = merged.map((x) => posterCard(x)).join('');
-      renderOnlineStatus(s);
-    })).then(() => {
-      if (t !== state.token || state.search !== s) return;
-      finishOnlineSupplement(s);
-    });
-  }
-
-  function finishOnlineSupplement(s) {
-    if (!s || s.onlineFinished) return;
-    s.onlineFinished = true;
-    renderOnlineStatus(s);
-    updateSearchStatus(s);
-    if (s.local && s.local.total) return;
-    if (s.onlineAll && s.onlineAll.length) return;
-    const sec = $('#onlineSection');
-    if (sec) sec.hidden = true;
-    const box = $('#localResults');
-    if (box) {
-      box.innerHTML = `<div class="empty-state search-empty"><span>NO RESULT</span><h2>没有找到这部片</h2><p>片库和在线接口都没有结果，换一个关键词试试。</p><button type="button" data-clear-search>重新搜索</button></div>`;
-    }
-  }
-
   async function renderSearch(t, q) {
     if (!q) {
       view.innerHTML = searchLanding();
@@ -853,8 +684,6 @@
     view.innerHTML = searchSkeleton(q);
     const s = {
       q, local: null, localError: false, localKeys: new Set(),
-      onlineStarted: false, onlineFinished: false, onlineAll: [], onlineKeys: new Set(),
-      counts: {}, onlineDone: 0,
     };
     state.search = s;
     Store.addSearch(q);
@@ -2173,18 +2002,6 @@
       if (more) {
         if (more.dataset.loadmore === 'browse') loadMoreBrowse(state.token);
         else if (more.dataset.loadmore === 'search') loadMoreSearch(state.token);
-        else if (more.dataset.loadmore === 'home') {
-          const h = state.home;
-          if (!h) return;
-          more.disabled = true; more.innerHTML = '正在加载…';
-          Api.feed(state.source, 3).then((d) => {
-            const add = (d.items || []).filter((x) => !h.items.some((i) => i.key === x.key));
-            remember(add);
-            h.items = h.items.concat(add);
-            appendHomeGrid(add);
-            more.disabled = false; more.innerHTML = '加载更多 <span>↓</span>';
-          }).catch(() => { more.disabled = false; more.innerHTML = '加载失败，点击重试'; });
-        }
         return;
       }
       const copy = e.target.closest('[data-copy]');
@@ -2212,20 +2029,6 @@
         const wrap = $('.detail-desc-wrap');
         wrap.classList.toggle('is-open');
         descToggle.innerHTML = wrap.classList.contains('is-open') ? '收起简介 <span>－</span>' : '展开简介 <span>＋</span>';
-        return;
-      }
-      const order = e.target.closest('[data-order]');
-      if (order) {
-        ensureBrowse().order = order.dataset.order;
-        loadBrowse(state.token);
-        window.scrollTo({ top: 0, behavior: 'instant' });
-        return;
-      }
-      const sub = e.target.closest('[data-sub]');
-      if (sub) {
-        ensureBrowse().sub = Number(sub.dataset.sub) || 0;
-        loadBrowse(state.token);
-        window.scrollTo({ top: 0, behavior: 'instant' });
         return;
       }
       const yr = e.target.closest('[data-year]');
@@ -2261,13 +2064,6 @@
         Store.clearHistory();
         renderHistory(state.token);
         toast('观看记录已清空');
-        return;
-      }
-      const refresh = e.target.closest('[data-refresh-status]');
-      if (refresh) {
-        paintStatus();
-        Promise.allSettled(SOURCES.map((s) => Api.feed(s.id, 1))).then(() => paintStatus());
-        toast('正在检测线路…');
         return;
       }
     });

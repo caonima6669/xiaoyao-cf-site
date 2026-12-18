@@ -14,25 +14,15 @@
 
   function proxyUrl(url) { return PROXY + encodeURIComponent(url); }
 
-  // 这几家图床校验 Referer（无 Referer 直接 418/503），从第一次请求就走代理
-  const IMG_REFERER_HOSTS = /(^|\.)(doubanio\.com|feifeiacc\.vip)$/i;
-
+  // 封面一律直连，不再走本站代理；直连失败由 imgFail 占位。
   function imgUrl(pic) {
     if (!pic) return '';
     let u = String(pic).trim();
     if (u.startsWith('//')) u = 'https:' + u;
-    if (u.startsWith('http://')) return proxyUrl(u);
-    try {
-      if (IMG_REFERER_HOSTS.test(new URL(u).hostname)) return proxyUrl(u);
-    } catch (_) {}
+    if (u.startsWith('http://')) u = 'https://' + u.slice(7);
     return u;
   }
-  function imgProxy(pic) {
-    if (!pic) return '';
-    let u = String(pic).trim();
-    if (u.startsWith('//')) u = 'https:' + u;
-    return proxyUrl(u);
-  }
+  function imgProxy(pic) { return imgUrl(pic); }
 
   function cleanText(html) {
     if (!html) return '';
@@ -485,6 +475,9 @@
     return p;
   }
 
+  /* ── 上游资源站适配器（已废弃，仅保留代码便于回滚）──
+     静态化后主站运行时不再调用 request/feed/byType/byTypes/classTree/search/searchAll；
+     getText 仍被直播备用源读取使用，勿删。 */
   async function request(sourceId, params, opts) {
     const source = SOURCE_MAP[sourceId];
     if (!source) throw new Error('未知线路');
@@ -575,6 +568,59 @@
   }
 
   /* 后台本地片库目录搜索：由 Worker 读目录索引并返回集数 / 线路数，前端不加载整库 */
+  // ── 本地静态分页索引（片库）──
+  // 独立 Pages 项目 xiaoyao-list；运行时只读静态分页文件，不调上游接口。
+  const LIST_ORIGIN = 'https://xiaoyao-list.pages.dev';
+  const listCache = new Map();
+
+  function rowToItem(source, row) {
+    const id = String(row[0] || '');
+    const item = {
+      key: source.id + ':' + id,
+      source: source.id,
+      sourceName: source.name,
+      id,
+      name: String(row[1] || '').trim(),
+      pic: row[2] || '',
+      year: String(row[3] || ''),
+      area: row[4] || '',
+      remarks: row[5] || '',
+      typeName: row[6] || '',
+      score: row[7] && Number(row[7]) > 0 ? Number(row[7]).toFixed(1) : '',
+      typeId: 0, typeId1: 0, sub: '', lang: '', actor: '', director: '',
+      desc: '', hits: 0, updatedAt: '', groups: [],
+    };
+    return blocked(source.id, 0, item.typeName, item.name) ? null : item;
+  }
+
+  async function listPage(sourceId, catKey, page) {
+    const source = SOURCE_MAP[sourceId] || SOURCES[0];
+    const no = String(page).padStart(3, '0');
+    const url = LIST_ORIGIN + '/list/' + encodeURIComponent(source.id) + '/' + encodeURIComponent(catKey) + '/p' + no + '.json';
+    let p = listCache.get(url);
+    if (!p) {
+      p = fetch(url, { cache: 'force-cache', credentials: 'omit' })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+        .then((doc) => ({
+          page: doc.page || 1,
+          pagecount: doc.pages || 1,
+          total: doc.total || 0,
+          local: true,
+          items: (doc.items || []).map((row) => rowToItem(source, row)).filter(Boolean),
+        }))
+        .catch((e) => {
+          listCache.delete(url);
+          throw e;
+        });
+      listCache.set(url, p);
+    }
+    return p;
+  }
+
+  async function list(sourceId, catKey, _subKey, page, _opts) {
+    return listPage(sourceId, catKey, Math.max(1, page || 1));
+  }
+
   async function localCatalogSearch(wd, limit, offset) {
     const q = String(wd || '').trim();
     if (!q) return { ok: true, q: '', total: 0, offset: 0, shown: 0, items: [], partial: false, hasMore: false };
@@ -721,6 +767,7 @@
     proxyUrl, imgUrl, imgProxy, cleanText, titleKey, parseGroups,
     feed, byType, byTypes, classTree, search, detail, searchAll, mergeItems,
     localHome, localTopcat, localCounts, localSearch, localCatalogSearch, localPosters,
+    list,
     sortNewest,
     getCached: (source, id) => itemCache.get(source + ':' + id) || null,
     allCached: () => [...itemCache.values()],
