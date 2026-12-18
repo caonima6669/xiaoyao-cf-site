@@ -635,7 +635,7 @@
   const LS_HITS_TTL = 10 * 60 * 1000;
   const LS_HITS_MAX_KEYS = 6;
   const LS_HITS_MAX_ITEMS = 60000;
-  const CAT_TIMEOUT = 20000;
+  const CAT_TIMEOUT = 15000;
   const CAT_RETRIES = 1;
   const CAT_BATCH = 8;
 
@@ -685,7 +685,16 @@
     return h % LS_BUCKETS;
   }
 
-  async function lsScanCatalog(terms) {
+  function lsCmpHits(a, b) {
+    if (a.score !== b.score) return a.score - b.score;
+    const ya = parseInt(a.year, 10) || 0;
+    const yb = parseInt(b.year, 10) || 0;
+    if (ya !== yb) return yb - ya;
+    if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+    return (Number(a.id) || 0) - (Number(b.id) || 0);
+  }
+
+  async function lsScanCatalog(terms, onProgress) {
     const meta = await localJson('/data/catalog/search/meta.json', CAT_TIMEOUT, CAT_RETRIES);
     const bucketCache = new Map();
     async function getBucket(b) {
@@ -725,47 +734,62 @@
     }
 
     const hits = [];
-    for (let i = 0; i < candidates.length; i += CAT_BATCH) {
-      const batch = candidates.slice(i, i + CAT_BATCH);
-      const results = await Promise.allSettled(batch.map((n) =>
-        localJson('/data/catalog/search/c' + String(n).padStart(3, '0') + '.json', CAT_TIMEOUT, CAT_RETRIES)
-      ));
-      for (const res of results) {
-        if (res.status !== 'fulfilled') continue;
-        const doc = res.value;
-        const catName = doc.name || doc.cat || '';
-        const items = Array.isArray(doc.items) ? doc.items : [];
-        for (const rec of items) {
-          if (!Array.isArray(rec) || rec.length < 5) continue;
-          const id = rec[0], name = String(rec[1] || ''), year = String(rec[2] || '');
-          const typeName = String(rec[3] || ''), source = String(rec[4] || '');
-          const episodes = Number(rec[5] || 0);
-          const lines = Number(rec[6] || 1);
-          const hay = (name + ' ' + year + ' ' + typeName).toLowerCase().replace(/\s+/g, '');
-          if (!terms.every((t) => hay.includes(t))) continue;
-          const nl = name.toLowerCase().replace(/\s+/g, '');
-          const qKey = terms.join('');
-          let score = 3;
-          if (nl === qKey) score = 0;
-          else if (nl.startsWith(qKey)) score = 1;
-          else if (nl.includes(qKey)) score = 2;
-          else if (year && qKey.includes(year)) score = 2;
-          hits.push({ id, name, year, typeName, source, episodes, lines, category: catName, score });
-        }
+    const totalChunks = candidates.length;
+    let done = 0;
+    let failed = 0;
+    let lastReport = 0;
+    const scanDoc = (doc) => {
+      const catName = doc.name || doc.cat || '';
+      const items = Array.isArray(doc.items) ? doc.items : [];
+      for (const rec of items) {
+        if (!Array.isArray(rec) || rec.length < 5) continue;
+        const id = rec[0], name = String(rec[1] || ''), year = String(rec[2] || '');
+        const typeName = String(rec[3] || ''), source = String(rec[4] || '');
+        const episodes = Number(rec[5] || 0);
+        const lines = Number(rec[6] || 1);
+        const hay = (name + ' ' + year + ' ' + typeName).toLowerCase().replace(/\s+/g, '');
+        if (!terms.every((t) => hay.includes(t))) continue;
+        const nl = name.toLowerCase().replace(/\s+/g, '');
+        const qKey = terms.join('');
+        let score = 3;
+        if (nl === qKey) score = 0;
+        else if (nl.startsWith(qKey)) score = 1;
+        else if (nl.includes(qKey)) score = 2;
+        else if (year && qKey.includes(year)) score = 2;
+        hits.push({ id, name, year, typeName, source, episodes, lines, category: catName, score });
       }
-    }
-    hits.sort((a, b) => {
-      if (a.score !== b.score) return a.score - b.score;
-      const ya = parseInt(a.year, 10) || 0;
-      const yb = parseInt(b.year, 10) || 0;
-      if (ya !== yb) return yb - ya;
-      if (a.name !== b.name) return a.name < b.name ? -1 : 1;
-      return (Number(a.id) || 0) - (Number(b.id) || 0);
-    });
-    return { total: hits.length, partial, items: hits.map(({ score, ...it }) => it) };
+    };
+    const report = (final) => {
+      if (!onProgress) return;
+      const now = Date.now();
+      if (!final && now - lastReport < 250) return;
+      lastReport = now;
+      onProgress({ items: hits.slice().sort(lsCmpHits), done, chunks: totalChunks, failed, final: !!final });
+    };
+    /* 并发池：一个分片回来就立刻发下一个，不按批等最慢的那个；单个超时/失败只跳过自己 */
+    const queue = candidates.slice();
+    const worker = async () => {
+      while (queue.length) {
+        const n = queue.shift();
+        try {
+          const doc = await localJson('/data/catalog/search/c' + String(n).padStart(3, '0') + '.json', CAT_TIMEOUT, CAT_RETRIES);
+          scanDoc(doc);
+        } catch (e) {
+          failed++;
+        }
+        done++;
+        report(false);
+      }
+    };
+    const poolSize = Math.min(CAT_BATCH, queue.length);
+    await Promise.all(Array.from({ length: poolSize }, () => worker()));
+    hits.sort(lsCmpHits);
+    const outItems = hits.map(({ score, ...it }) => it);
+    if (onProgress) onProgress({ items: hits.slice(), done, chunks: totalChunks, failed, final: true });
+    return { total: outItems.length, partial, items: outItems, failed, chunks: totalChunks };
   }
 
-  async function localCatalogSearch(wd, limit, offset) {
+  async function localCatalogSearch(wd, limit, offset, onProgress) {
     const q = String(wd || '').trim();
     const empty = { ok: true, q, total: 0, offset: 0, limit: LS_PAGE_DEFAULT, shown: 0, items: [], partial: false, hasMore: false };
     if (!q) return empty;
@@ -777,9 +801,29 @@
     const key = terms.join(' ');
     let entry = lsCacheGet(key);
     if (!entry) {
-      entry = await lsScanCatalog(terms);
+      const progressCb = onProgress ? (prog) => {
+        const sorted = prog.items;
+        const page = sorted.slice(off, off + lim).map(({ score, ...it }) => it);
+        onProgress({
+          ok: true, q,
+          total: sorted.length,
+          offset: off,
+          limit: lim,
+          shown: page.length,
+          items: page,
+          partial: false,
+          scanning: !prog.final,
+          scanDone: prog.done,
+          scanTotal: prog.chunks,
+          scanFailed: prog.failed,
+          hasMore: false,
+        });
+      } : null;
+      const scanned = await lsScanCatalog(terms, progressCb);
+      entry = { total: scanned.total, partial: scanned.partial, items: scanned.items, failed: scanned.failed || 0 };
       entry.ts = Date.now();
-      lsCachePut(key, entry);
+      /* 有分片超时/失败时命中不全，不写缓存，下次搜索可重试补齐 */
+      if (!entry.failed) lsCachePut(key, entry);
     }
     const page = entry.items.slice(off, off + lim);
     return {
@@ -790,6 +834,8 @@
       shown: page.length,
       items: page,
       partial: !!entry.partial,
+      scanning: false,
+      scanFailed: entry.failed || 0,
       hasMore: off + page.length < entry.total,
     };
   }

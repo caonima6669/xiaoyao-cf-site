@@ -576,13 +576,20 @@
       return;
     }
     if (!s.local) {
-      status.textContent = '正在搜索片库…';
+      status.textContent = s.localScanning ? '正在搜索片库…' : '正在搜索片库…';
       return;
     }
     if (s.local.total) {
       let text = `片库命中 ${num(s.local.total)} 部 · 已显示 ${num(s.local.items.length)} 部`;
-      if (s.local.partial) text += ' · 结果较多，已按分类均匀抽样';
+      if (s.local.scanning) {
+        text += ` · 正在继续扫描（${s.local.scanDone || 0}/${s.local.scanTotal || 0}）`;
+      } else if (s.local.partial) {
+        text += ' · 结果较多，已按分类均匀抽样';
+      }
+      if (s.local.scanFailed) text += ` · ${num(s.local.scanFailed)} 个分片超时已跳过，可再搜一次重试`;
       status.innerHTML = `<span>${esc(text)}</span>`;
+    } else if (s.local.scanning) {
+      status.textContent = `正在搜索片库…（${s.local.scanDone || 0}/${s.local.scanTotal || 0}）`;
     } else {
       status.textContent = `片库没有找到“${s.q}”`;
     }
@@ -617,6 +624,7 @@
     const wrap = $('#searchMoreWrap');
     if (!wrap || !s || !s.local) return;
     const l = s.local;
+    if (l.scanning) { wrap.innerHTML = `<span class="end-note">正在继续扫描片库…（${num(l.scanDone || 0)}/${num(l.scanTotal || 0)}）</span>`; return; }
     if (l.loading) { wrap.innerHTML = '<span class="end-note">正在加载更多…</span>'; return; }
     if (l.errorMore) { wrap.innerHTML = '<button class="loadmore is-auto" type="button" data-loadmore="search">加载失败，点一下重试</button>'; return; }
     if (l.hasMore) { wrap.innerHTML = '<button class="loadmore is-auto" type="button" data-loadmore="search">继续下滑 · 自动加载 <span>↓</span></button>'; return; }
@@ -695,34 +703,48 @@
     };
     state.search = s;
     Store.addSearch(q);
-    let resp = null;
-    try {
-      resp = await Api.localCatalogSearch(q, SEARCH_PAGE, 0);
-    } catch (e) {
-      if (t !== state.token || state.search !== s) return;
-      s.localError = true;
-    }
-    if (t !== state.token || state.search !== s) return;
-    if (resp && resp.ok) {
-      const items = (resp.items || []).slice();
+    const applyResp = (r) => {
+      const items = (r.items || []).slice();
       s.local = {
-        total: resp.total || 0,
+        total: r.total || 0,
         items,
-        partial: !!resp.partial,
-        hasMore: !!resp.hasMore,
-        offset: (resp.offset || 0) + items.length,
+        partial: !!r.partial,
+        scanning: !!r.scanning,
+        scanDone: r.scanDone || 0,
+        scanTotal: r.scanTotal || 0,
+        scanFailed: r.scanFailed || 0,
+        hasMore: !!r.hasMore,
+        offset: (r.offset || 0) + items.length,
         loading: false,
         errorMore: false,
       };
       items.forEach((it) => {
         s.localKeys.add(Api.titleKey(it.name) + '|' + (it.year || ''));
       });
-    } else if (resp) {
+      renderLocalSearch(s);
+      loadLocalPosters(t, s);
+      updateSearchStatus(s);
+    };
+    /* 分片扫回一批就先渲染一批，不等全部分片下完 */
+    const onProgress = (r) => {
+      if (t !== state.token || state.search !== s) return;
+      applyResp(r);
+    };
+    let resp = null;
+    try {
+      resp = await Api.localCatalogSearch(q, SEARCH_PAGE, 0, onProgress);
+    } catch (e) {
+      if (t !== state.token || state.search !== s) return;
       s.localError = true;
     }
-    renderLocalSearch(s);
-    loadLocalPosters(t, s);
-    updateSearchStatus(s);
+    if (t !== state.token || state.search !== s) return;
+    if (resp && resp.ok) {
+      applyResp(resp);
+    } else {
+      if (resp) s.localError = true;
+      renderLocalSearch(s);
+      updateSearchStatus(s);
+    }
   }
 
   /* ---------------- detail ---------------- */
