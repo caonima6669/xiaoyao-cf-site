@@ -58,3 +58,26 @@ jobs:
           else
             echo "No CF_PAGES_DEPLOY_HOOK set; relying on GitHub integration."
           fi
+
+      - name: Check list repo quota
+        run: |
+          python3 - <<'PY'
+          import json, time, urllib.request
+          LIMIT, WARN, CRIT = 20000, 18000, 19500
+          url = "https://xiaoyao-list2.pages.dev/list/meta.json"
+          try:
+              req = urllib.request.Request(url + "?r=" + str(int(time.time())), headers={"User-Agent": "Mozilla/5.0"})
+              doc = json.load(urllib.request.urlopen(req, timeout=20))
+              n = int(doc.get("pages") or 0) + 2
+              pct = n * 100.0 / LIMIT
+              print(f"[list-quota] xiaoyao-list2: {n}/{LIMIT} ({pct:.1f}%)，余量 {LIMIT-n}")
+              if n >= CRIT:
+                  print(f"::error::片库仓 xiaoyao-list2 已用 {n}/{LIMIT}（{pct:.1f}%），快满了！请尽快新建下一个片库仓并迁走源")
+                  raise SystemExit(1)
+              if n >= WARN:
+                  print(f"::warning::片库仓 xiaoyao-list2 已用 {n}/{LIMIT}（{pct:.1f}%），接近 20000 上限")
+          except SystemExit:
+              raise
+          except Exception as e:
+              print(f"quota check skipped: {e}")
+          PY

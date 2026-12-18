@@ -21,6 +21,21 @@ import tempfile
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(ROOT)
 
+FILE_LIMIT = 20000   # Cloudflare Pages Free 单项目文件上限
+WARN_FILES = 18000   # 90% 提示
+CRIT_FILES = 19500   # 97.5% 强警告
+
+
+def quota_report(out_dir):
+    n = sum(len(fs) for _r, _d, fs in os.walk(out_dir))
+    pct = n * 100.0 / FILE_LIMIT
+    print(f"[list-quota] {out_dir}: {n} / {FILE_LIMIT} 文件 ({pct:.1f}%)，余量 {FILE_LIMIT - n}", flush=True)
+    if n >= CRIT_FILES:
+        print(f"!! 警告：{out_dir} 片库仓已用 {pct:.1f}%（≥{CRIT_FILES}），快满了！请尽快新建下一个片库仓并迁走源", flush=True)
+    elif n >= WARN_FILES:
+        print(f"! 提示：{out_dir} 片库仓已用 {pct:.1f}%（≥{WARN_FILES}），接近 20000 上限，下次更新前考虑拆分新仓", flush=True)
+    return n
+
 
 def recount(sources):
     total = pages = 0
@@ -83,6 +98,7 @@ def main():
             json.dump(merged, f, ensure_ascii=False, separators=(",", ":"))
         os.replace(tmp_meta, meta_path)
         print(f"meta: total={total} pages={pages} sources={list(merged['sources'].keys())}", flush=True)
+        quota_report(a.out)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

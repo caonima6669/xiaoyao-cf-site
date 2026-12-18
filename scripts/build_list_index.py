@@ -259,6 +259,13 @@ def build(out_dir, cache_dir, only=None, page_size=PAGE_SIZE):
     with open(os.path.join(list_root, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
     print(f"TOTAL {total_items} 条 / {total_pages} 页 -> {list_root}")
+    n_files = sum(len(fs) for _r, _d, fs in os.walk(out_dir))
+    pct = n_files * 100.0 / 20000
+    print(f"[list-quota] {out_dir}: {n_files} / 20000 文件 ({pct:.1f}%)，余量 {20000 - n_files}")
+    if n_files >= 19500:
+        print(f"!! 警告：片库仓已用 {pct:.1f}%，快满了（≥19500）！请尽快新建下一个片库仓并迁走源")
+    elif n_files >= 18000:
+        print(f"! 提示：片库仓已用 {pct:.1f}%，接近 20000 上限（≥18000）")
 
 
 if __name__ == "__main__":

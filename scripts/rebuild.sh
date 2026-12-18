@@ -68,6 +68,23 @@ run_detail() {
   python3 scripts/build_detail_new_sources.py --srcs "$srcs" --out "$DETAIL_DIR"
 }
 
+# 片库仓容量检查：CF Pages Free 单项目上限 20000 文件
+list_quota() {
+  local dir="$1" n pct
+  n=$(find "$dir" -type f | wc -l | tr -d ' ')
+  pct=$(( n * 100 / 20000 ))
+  echo "    片库仓文件数: $n / 20000 (${pct}%)，余量 $(( 20000 - n ))"
+  if [[ "$n" -ge 19990 ]]; then
+    echo "!! 片库仓 $dir 已达上限（$n/20000），停止部署：请新建下一个片库仓，用 update_list_sources.py --out <新仓目录> --srcs <源> 迁走部分源" >&2
+    return 1
+  fi
+  if [[ "$n" -ge 19500 ]]; then
+    echo "!! 警告：片库仓已用 ${pct}%（≥19500），快满了！请尽快新建下一个片库仓并迁走源" >&2
+  elif [[ "$n" -ge 18000 ]]; then
+    echo "! 提示：片库仓已用 ${pct}%（≥18000），接近 20000 上限，下次更新前考虑拆分新仓" >&2
+  fi
+}
+
 run_list() {
   if [[ -n "$ONLY" ]]; then
     echo "==> [list] 增量更新片库分页仓 $LIST_DIR（only=$ONLY）"
@@ -76,6 +93,7 @@ run_list() {
     echo "==> [list] 全量重建片库分页仓 $LIST_DIR（200 条/页，控制在 2 万文件内）"
     python3 scripts/build_list_index.py --out "$LIST_DIR" --cache "$LIST_CACHE" --page-size 200
   fi
+  list_quota "$LIST_DIR"
 }
 
 run_topcat() {
@@ -109,6 +127,7 @@ deploy_main() {
 
 deploy_list() {
   echo "==> 部署片库索引仓 xiaoyao-list2"
+  list_quota "$LIST_DIR"
   CLOUDFLARE_API_TOKEN="$(cat "$HOME/.cf_token")" \
     wrangler pages deploy "$LIST_DIR" --project-name=xiaoyao-list --branch=main
 }
