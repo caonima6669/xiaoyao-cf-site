@@ -957,14 +957,21 @@
     try { mIdx = await Api.matchIndex(d.item.name); } catch (_) { mIdx = null; }
     const y4 = (v) => { const m = String(v || '').match(/\d{4}/); return m ? m[0] : ''; };
     const myYear = y4(d.item.year);
+    const yearOk = (c) => { const cy = y4(c.year); return !myYear || !cy || cy === myYear; };
+    // 已经通过本地缓存/上一轮自动匹配加进来的线路也算“存在其它线路”，手动按钮再点时提示已全部匹配而不是“没找到”
     let hasMatch = false;
+    if (mIdx) {
+      SOURCES.forEach((src) => {
+        if (src.id === d.item.source) return;
+        if ((mIdx[src.id] || []).some(yearOk)) hasMatch = true;
+      });
+    }
     await Promise.allSettled(targets.map(async (src) => {
       try {
         const cands = (mIdx && mIdx[src.id]) || [];
         if (!cands.length) return;
-        const match = cands.find((c) => { const cy = y4(c.year); return !myYear || !cy || cy === myYear; });
+        const match = cands.find(yearOk);
         if (!match) return;
-        hasMatch = true;
         const full = await Api.detail(src.id, match.id);
         addGroups(src, full);
       } catch (_) {}
