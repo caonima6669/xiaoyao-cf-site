@@ -4,12 +4,10 @@
 (function () {
   'use strict';
 
-  const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType, KEYS } = MJ;
+  const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261219c';
+  const DATA_V = '20261219e';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
-  const mem = new Map();
-  const inflight = new Map();
   const itemCache = new Map();
   const status = {};
   SOURCES.forEach((s) => { status[s.id] = { state: 'idle', ms: 0, at: 0, count: 0 }; });
@@ -45,24 +43,6 @@
       .replace(/\s+/g, '')
       .replace(/[《》【】\[\]（）()·•.,，。:：!！?？'"“”‘’\-_/\\|]/g, '')
       .toLowerCase();
-  }
-
-  function normText(s) {
-    return String(s || '')
-      .replace(/[《》【】\[\]（）()·•.,，。:：!！?？'"“”‘’\-_/\\|#]/g, '')
-      .replace(/\s+/g, '')
-      .toLowerCase();
-  }
-
-  /* 搜索相关性：片名 / 副名 / 主演 / 导演 任一文本命中关键词（多段空格分词 AND）。
-     上游 wd 为松模糊匹配，会混入联想片与默认片库，前端据此剔除噪声。 */
-  function matchKeyword(item, wd) {
-    const q = String(wd || '').trim();
-    if (!q) return true;
-    const parts = q.split(/\s+/).filter(Boolean).map(normText);
-    if (!parts.length) return true;
-    const hay = [item.name, item.sub, item.actor, item.director].map(normText).join(' ');
-    return parts.every((p) => hay.includes(p));
   }
 
   function parseGroups(playFrom, playUrl) {
@@ -104,31 +84,6 @@
     const ids = BLOCK_IDS[sourceId] || [];
     if (ids.includes(Number(typeId))) return true;
     return BLOCK_WORDS.test(String(typeName || '') + ' ' + String(name || ''));
-  }
-
-  function yearNum(y) {
-    const m = String(y || '').match(/\d{4}/);
-    return m ? Number(m[0]) : 0;
-  }
-  function timeTs(t) {
-    const n = Date.parse(String(t || '').replace(/-/g, '/'));
-    return isNaN(n) ? 0 : n;
-  }
-
-  /* 片库默认新旧排序：上映年份新的在前，同年份按更新时间新的在前，最后按 id 兜底。
-     不依赖上游返回顺序，避免老片刚被更新/抓取就插到新片前面。 */
-  function sortNewest(items) {
-    return (items || []).slice().sort((a, b) => {
-      const y = yearNum(b.year) - yearNum(a.year);
-      if (y !== 0) return y;
-      const t = timeTs(b.updatedAt) - timeTs(a.updatedAt);
-      if (t !== 0) return t;
-      if (typeof a.id === 'number' && typeof b.id === 'number') return b.id - a.id;
-      /* 超长 id 以字符串保存，按数值字符串比较长度再比较字典序 */
-      const sa = String(b.id || ''), sb = String(a.id || '');
-      if (sa.length !== sb.length) return sa.length - sb.length;
-      return sa < sb ? -1 : sa > sb ? 1 : 0;
-    });
   }
 
   /* 上游 vod_id 可能是超长整数：JS Number 会丢精度导致详情查不到，
@@ -197,108 +152,8 @@
     });
   }
 
-  function textOf(node, tag) {
-    const el = node.getElementsByTagName(tag)[0];
-    return el ? (el.textContent || '').trim() : '';
-  }
-
-  function fromXml(source, node) {
-    const dds = [...node.getElementsByTagName('dd')];
-    const flags = [], urls = [];
-    dds.forEach((dd) => {
-      const val = (dd.textContent || '').trim();
-      if (!val) return;
-      flags.push(dd.getAttribute('flag') || 'line');
-      urls.push(val);
-    });
-    return baseItem(source, {
-      id: textOf(node, 'id'),
-      name: textOf(node, 'name'),
-      sub: textOf(node, 'subname'),
-      pic: textOf(node, 'pic'),
-      typeId: textOf(node, 'tid'),
-      typeName: textOf(node, 'type'),
-      year: textOf(node, 'year'),
-      area: textOf(node, 'area'),
-      lang: textOf(node, 'lang'),
-      remarks: textOf(node, 'note'),
-      actor: textOf(node, 'actor'),
-      director: textOf(node, 'director'),
-      desc: textOf(node, 'des'),
-      score: textOf(node, 'score'),
-      hits: textOf(node, 'hits'),
-      updatedAt: textOf(node, 'last'),
-      playFrom: flags.join('$$$'),
-      playUrl: urls.join('$$$'),
-    });
-  }
-
-  function parse(source, text) {
-    if (source.format === 'json') {
-      let data;
-      try { data = JSON.parse(text); } catch (_) { throw new Error('数据格式异常'); }
-      const list = Array.isArray(data.list) ? data.list : (data.list ? [data.list] : []);
-      const items = list.map((v) => fromJson(source, v)).filter(Boolean);
-      return { items, page: +data.page || 1, pagecount: +data.pagecount || 1, total: +data.total || items.length };
-    }
-    const doc = new DOMParser().parseFromString(text, 'text/xml');
-    if (doc.getElementsByTagName('parsererror').length) throw new Error('XML 解析失败');
-    const listEl = doc.getElementsByTagName('list')[0];
-    const items = [...doc.getElementsByTagName('video')].map((n) => fromXml(source, n)).filter(Boolean);
-    return {
-      items,
-      page: Number(listEl && listEl.getAttribute('page')) || 1,
-      pagecount: Number(listEl && listEl.getAttribute('pagecount')) || 1,
-      total: Number(listEl && listEl.getAttribute('recordcount')) || items.length,
-    };
-  }
-
-  function buildUrl(source, params) {
-    const sep = source.api.includes('?') ? '&' : '?';
-    const q = Object.entries(params)
-      .filter(([, v]) => v !== undefined && v !== null && v !== '')
-      .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v))
-      .join('&');
-    return source.api + sep + q;
-  }
-
-  function checksum(str) {
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return (h >>> 0).toString(36);
-  }
-
-  function cacheGet(key) {
-    const m = mem.get(key);
-    if (m && Date.now() - m.t < m.ttl) return m.v;
-    if (m) mem.delete(key);
-    try {
-      const raw = sessionStorage.getItem(KEYS.cache + key);
-      if (!raw) return null;
-      const data = JSON.parse(raw);
-      if (data && data.t && Date.now() - data.t < (data.ttl || 300000)) {
-        mem.set(key, { t: data.t, ttl: data.ttl || 300000, v: data.v });
-        return data.v;
-      }
-      sessionStorage.removeItem(KEYS.cache + key);
-    } catch (_) {}
-    return null;
-  }
-
-  function cacheSet(key, value, ttl) {
-    mem.set(key, { t: Date.now(), ttl, v: value });
-    try {
-      const payload = JSON.stringify({ t: Date.now(), ttl, v: value });
-      if (payload.length < 900000) sessionStorage.setItem(KEYS.cache + key, payload);
-    } catch (_) {}
-  }
-
   /* ---------------- 静态数据层 ----------------
-     优先读仓库 data/ 下的本地构建产物（同源、走 CDN 缓存），
-     缺失或解析失败时由调用方回退到上游实时接口。 */
+     全部数据来自仓库 data/ 下的静态构建产物（同源 / 两个 Pages 数据仓），纯静态、不回源上游。 */
   const localPromises = new Map();
 
   function localJson(path, timeout, retries) {
@@ -433,151 +288,6 @@
       });
     }
     return countsPromise;
-  }
-
-  async function getText(url, timeout) {
-    const key = checksum(url);
-    const cached = cacheGet(key);
-    if (cached) return cached;
-    if (inflight.has(key)) return inflight.get(key);
-
-    const p = (async () => {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), timeout);
-      try {
-        const doFetch = async () => {
-          const r = await fetch(url, {
-            signal: ctrl.signal,
-            credentials: 'same-origin',
-            headers: { accept: '*/*' },
-          });
-          if (r.status === 502 || r.status === 503 || r.status === 504) {
-            const err = new Error('HTTP ' + r.status);
-            err.retryable = true;
-            throw err;
-          }
-          return r;
-        };
-        let res;
-        for (let attempt = 0; attempt < 4; attempt++) {
-          try {
-            res = await doFetch();
-            break;
-          } catch (e) {
-            const retryable = e.retryable === true || e.name === 'TypeError';
-            if (e.name === 'AbortError' || !retryable || attempt === 3) throw e;
-            await new Promise((r) => setTimeout(r, 380));
-          }
-        }
-        if (res.status === 401) {
-          location.replace('/?access=1');
-          throw new Error('登录已过期');
-        }
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const text = await res.text();
-        if (!text || text.length < 20) throw new Error('接口返回为空');
-        const ttl = 5 * 60e3;
-        cacheSet(key, text, ttl);
-        return text;
-      } finally {
-        clearTimeout(timer);
-        inflight.delete(key);
-      }
-    })();
-    inflight.set(key, p);
-    return p;
-  }
-
-  /* ── 上游资源站适配器（已废弃，仅保留代码便于回滚）──
-     静态化后主站运行时不再调用 request/feed/byType/byTypes/classTree/search/searchAll；
-     直播链路已整体移除，getText 仅服务于下面的废弃适配器。 */
-  async function request(sourceId, params, opts) {
-    const source = SOURCE_MAP[sourceId];
-    if (!source) throw new Error('未知线路');
-    const options = opts || {};
-    const url = buildUrl(source, params);
-    const started = Date.now();
-    try {
-      const text = await getText(url, options.timeout || source.timeout || 13000);
-      const data = parse(source, text);
-      status[sourceId] = {
-        state: 'ok', ms: Date.now() - started, at: Date.now(),
-        count: data.items.length, slow: Date.now() - started > 5000,
-      };
-      return { ...data, source: sourceId };
-    } catch (e) {
-      status[sourceId] = {
-        state: 'error', ms: Date.now() - started, at: Date.now(),
-        count: 0, error: e.name === 'AbortError' ? 'timeout' : String(e.message || e),
-      };
-      throw e;
-    }
-  }
-
-  function feed(sourceId, page) {
-    return request(sourceId, { ac: 'videolist', pg: page || 1 });
-  }
-
-  async function byType(sourceId, tid, page, opts) {
-    const o = opts || {};
-    const p = { ac: 'videolist', pg: page || 1 };
-    if (tid) p.t = tid;
-    if (o.year) p.year = o.year;
-    if (o.area) p.area = o.area;
-    if (o.order) p.order = o.order;
-    const data = await request(sourceId, p);
-    if (o.order !== 'hits') data.items = sortNewest(data.items);
-    return data;
-  }
-
-  /* 多个分类合并（父分类没有内容时，按子分类并发拉取后合并） */
-  function byTypes(sourceId, tids, page, opts) {
-    const list = (tids || []).filter(Boolean);
-    if (list.length <= 1) return byType(sourceId, list[0], page, opts);
-    return Promise.allSettled(list.map((tid) => byType(sourceId, tid, page, opts))).then((rs) => {
-      const ok = rs.filter((r) => r.status === 'fulfilled').map((r) => r.value);
-      if (!ok.length) throw new Error('子分类全部请求失败');
-      const seen = new Set();
-      const items = [];
-      ok.forEach((r) => (r.items || []).forEach((it) => {
-        if (!seen.has(it.key)) { seen.add(it.key); items.push(it); }
-      }));
-      const merged = (opts && opts.order) === 'hits' ? items : sortNewest(items);
-      return {
-        items: merged,
-        page: page || 1,
-        pagecount: Math.max.apply(null, ok.map((r) => r.pagecount || 1)),
-        total: ok.reduce((s, r) => s + (r.total || 0), 0),
-        source: sourceId,
-      };
-    });
-  }
-
-  /* 上游分类树：一次请求缓存 30 分钟，用于二级分类 */
-  function classTree(sourceId) {
-    const source = SOURCE_MAP[sourceId];
-    if (!source) return Promise.resolve([]);
-    const key = 'cls:' + sourceId;
-    const hit = cacheGet(key);
-    if (hit) return Promise.resolve(hit);
-    return getText(buildUrl(source, { ac: 'list' }), 15000).then((text) => {
-      let out = [];
-      if (source.format === 'json') {
-        const d = JSON.parse(text);
-        const arr = Array.isArray(d.class) ? d.class : [];
-        out = arr.map((x) => ({ id: +x.type_id, pid: +x.type_pid || 0, name: String(x.type_name || '') }));
-      } else {
-        const doc = new DOMParser().parseFromString(text, 'text/xml');
-        out = [...doc.getElementsByTagName('ty')].map((n) => ({
-          id: +n.getAttribute('id'),
-          pid: +n.getAttribute('pid') || 0,
-          name: (n.textContent || '').trim(),
-        }));
-      }
-      out = out.filter((x) => x.id && x.name);
-      cacheSet(key, out, 30 * 60e3);
-      return out;
-    }).catch(() => []);
   }
 
   /* 后台本地片库目录搜索：由 Worker 读目录索引并返回集数 / 线路数，前端不加载整库 */
@@ -847,27 +557,6 @@
     };
   }
 
-  /* 本会话已加载过的条目（来自本地静态数据或先前接口结果）命中关键词，可用于搜索先出结果 */
-  function localSearch(wd, limit) {
-    const q = String(wd || '').trim();
-    if (!q) return [];
-    const out = [];
-    itemCache.forEach((it) => { if (it && matchKeyword(it, q)) out.push(it); });
-    return sortNewest(out).slice(0, limit || 80);
-  }
-
-  async function search(sourceId, wd, page) {
-    const source = SOURCE_MAP[sourceId];
-    if (!source) throw new Error('未知线路');
-    // 部分上游不支持关键词（忽略 wd，返回默认片库），直接标记为无搜索能力
-    if (source.search === false) {
-      return { items: [], page: 1, pagecount: 1, total: 0, source: sourceId, unsupported: true };
-    }
-    const data = await request(sourceId, { ac: 'videolist', wd: wd, pg: page || 1 }, { timeout: source.timeout || 13000 });
-    data.items = (data.items || []).filter((it) => matchKeyword(it, wd));
-    return data;
-  }
-
   /* 详情不再请求上游接口：构建期已把全库播放地址切成静态桶（每源 512 桶），
      打开一部片只取一个桶（约 300KB，边缘缓存 + 浏览器缓存）。 */
   const DETAIL_ORIGIN = 'https://xiaoyao-detail.pages.dev';
@@ -971,46 +660,16 @@
     return out;
   }
 
-  function searchAll(wd, onEach) {
-    return Promise.allSettled(SOURCES.map((s) => search(s.id, wd, 1).then((r) => {
-      if (onEach) onEach(s, r);
-      return { source: s, data: r };
-    }).catch((e) => {
-      if (onEach) onEach(s, { error: e });
-      throw e;
-    })));
-  }
-
-  function mergeItems(items) {
-    const map = new Map();
-    (items || []).forEach((item) => {
-      const key = titleKey(item.name) + '|' + (item.year || '');
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(item);
-    });
-    const priority = { lz: 5, ff: 4, hy: 3, ry: 3, bd: 2, hh: 2, jy: 2, bf: 2, kc: 2, yy: 1, sub: 1 };
-    const out = [];
-    map.forEach((group) => {
-      group.sort((a, b) => (priority[b.source] || 0) - (priority[a.source] || 0));
-      const primary = group[0];
-      const variants = group.map((g) => ({ ...g }));
-      out.push({ ...primary, variants, sourceCount: group.length });
-    });
-    return out;
-  }
-
   function setStatus(id, s) {
     status[id] = { ...(status[id] || {}), ...s };
   }
 
   window.MJ.Api = {
-    imgUrl, imgProxy, cleanText, titleKey, parseGroups,
-    feed, byType, byTypes, classTree, search, detail, searchAll, mergeItems,
-    localHome, localTopcat, localCounts, localSearch, localCatalogSearch, localPosters, matchIndex,
+    imgUrl, imgProxy, titleKey, detail,
+    localHome, localTopcat, localCounts, localCatalogSearch, localPosters, matchIndex,
     list,
-    sortNewest,
     getCached: (source, id) => itemCache.get(source + ':' + id) || null,
     allCached: () => [...itemCache.values()],
-    status, setStatus,
+    status,
   };
 })();

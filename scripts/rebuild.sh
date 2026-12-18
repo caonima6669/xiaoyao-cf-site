@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
-# 手动重建：从分片仓重建 搜索目录 / 片库索引仓 / 详情桶仓 / 分类首屏。
-# 平时新片走 Actions 自动增量；本脚本只在需要刷新片库翻页、详情桶、分类计数时手动跑。
+# 手动重建/部署：主站静态数据（catalog/搜索索引/匹配索引/详情桶/片库/分类首屏）一键走完。
 #
 # 用法：
-#   bash scripts/rebuild.sh                 # 全阶段构建，默认只构建不部署
-#   bash scripts/rebuild.sh --deploy        # 构建并部署上线
-#   bash scripts/rebuild.sh --stage list --only lz,ff --deploy
-#   bash scripts/rebuild.sh --stage detail
-#   bash scripts/rebuild.sh --stage topcat
+#   bash scripts/bump.sh 20261220a          # 发新版先改版本号（5 个文件同步）
+#   bash scripts/rebuild.sh                 # 只构建不部署（全阶段）
+#   bash scripts/rebuild.sh --deploy        # 构建并部署（主站 + detail + list）
+#   bash scripts/rebuild.sh --stage match   # 只重建多源匹配索引
+#   bash scripts/rebuild.sh --stage topcat --deploy
+#   bash scripts/rebuild.sh --stage list --only bf,kc --deploy
 #
-# 阶段：catalog（主站搜索目录）/ list（片库索引仓 xiaoyao-list）/
-#       detail（详情桶仓 xiaoyao-detail）/ topcat（分类首屏）/ all（默认）
-# 注意：topcat 取主仓 data/top-<源>.json，分片不在本地时计数回退 top 文件，不依赖在线分片仓。
-
+# 阶段（按依赖顺序）：
+#   catalog  合并 bf/kc 分片进 data/catalog（清 jl 遗留，幂等）→ 重建搜索索引 → 重建匹配索引
+#   detail   bf/kc 详情桶（build_detail_new_sources.py，全量直建；不再用旧 build_detail_buckets.py）
+#   list     片库分页仓（全量 build_list_index.py --page-size 200；--only 走增量 merge，不删别的源）
+#   topcat   分类首屏 + counts.json（split_top_categories.py --counts）
+#   all      以上全部
+#
+# 重要口径：
+#   - catalog 不要再用 build_catalog_index.py 整盘重扫：分片里没有伦理补录行，会丢数据。
+#   - data/pages/ 不进部署包（--exclude=pages/）；data/top-*.json、latest*.json 前端不读也不上传。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,6 +26,7 @@ cd "$ROOT"
 
 LIST_DIR="${LIST_DIR:-/home/user/xiaoyao-list}"
 DETAIL_DIR="${DETAIL_DIR:-/home/user/xiaoyao-detail}"
+LIST_CACHE="${LIST_CACHE:-/home/user/list_shard_cache}"
 ONLY=""
 DEPLOY=0
 STAGE="all"
@@ -29,80 +36,99 @@ while [[ $# -gt 0 ]]; do
     --deploy) DEPLOY=1; shift ;;
     --only)   ONLY="$2"; shift 2 ;;
     --stage)  STAGE="$2"; shift 2 ;;
-    catalog|list|detail|topcat|all) STAGE="$1"; shift ;;
-    *) echo "未知参数: $1"; exit 1 ;;
+    catalog|detail|list|topcat|match|all) STAGE="$1"; shift ;;
+    *) echo "未知参数: $1" >&2; exit 1 ;;
   esac
 done
 
-# ---------- 前置检查 ----------
-command -v python3 >/dev/null || { echo "缺 python3"; exit 1; }
-python3 -c "import requests" 2>/dev/null || { echo "缺 requests：pip install requests"; exit 1; }
-command -v wrangler >/dev/null || { echo "缺 wrangler"; exit 1; }
-[[ -f "$HOME/.cf_token" ]] || { echo "缺 ~/.cf_token"; exit 1; }
+command -v python3 >/dev/null || { echo "缺 python3" >&2; exit 1; }
+command -v wrangler >/dev/null 2>&1 || export PATH="$PATH:/home/user/.npm-global/bin"
+command -v wrangler >/dev/null || { echo "缺 wrangler" >&2; exit 1; }
+[[ -f "$HOME/.cf_token" ]] || { echo "缺 ~/.cf_token" >&2; exit 1; }
 
-only_arg=()
-[[ -n "$ONLY" ]] && only_arg=(--only "$ONLY")
-
-# ---------- 构建阶段 ----------
 run_catalog() {
-  echo "==> [catalog] 重建主站搜索目录 data/catalog"
-  python3 scripts/build_catalog_index.py --cache /tmp/nav_index_cache
+  echo "==> [catalog] 合并 bf/kc 分片进 data/catalog（幂等）"
+  python3 scripts/merge_catalog_sources.py
+  echo "==> [catalog] 重建搜索索引 data/catalog/search"
+  python3 scripts/build_catalog_search.py
+  echo "==> [match] 重建多源匹配索引 data/match"
+  python3 scripts/build_match_index.py
 }
 
-run_list() {
-  echo "==> [list] 重建片库索引仓 $LIST_DIR"
-  python3 scripts/build_list_index.py --out "$LIST_DIR" --cache /tmp/list_shard_cache "${only_arg[@]}"
+run_match() {
+  echo "==> [match] 重建多源匹配索引 data/match"
+  python3 scripts/build_match_index.py
 }
 
 run_detail() {
-  echo "==> [detail] 重建详情桶仓 $DETAIL_DIR"
-  python3 scripts/build_detail_buckets.py --out "$DETAIL_DIR" --cache /tmp/detail_shard_cache "${only_arg[@]}"
+  local srcs="${ONLY:-bf,kc}"
+  echo "==> [detail] 重建详情桶仓 $DETAIL_DIR（srcs=$srcs）"
+  python3 scripts/build_detail_new_sources.py --srcs "$srcs" --out "$DETAIL_DIR"
+}
+
+run_list() {
+  if [[ -n "$ONLY" ]]; then
+    echo "==> [list] 增量更新片库分页仓 $LIST_DIR（only=$ONLY）"
+    python3 scripts/update_list_sources.py --srcs "$ONLY" --out "$LIST_DIR" --cache "$LIST_CACHE" --page-size 200
+  else
+    echo "==> [list] 全量重建片库分页仓 $LIST_DIR（200 条/页，控制在 2 万文件内）"
+    python3 scripts/build_list_index.py --out "$LIST_DIR" --cache "$LIST_CACHE" --page-size 200
+  fi
 }
 
 run_topcat() {
-  echo "==> [topcat] 重建分类首屏 data/topcat"
-  # 首屏 120 条直接取主仓 top-<源>.json；分片体不在本地时，计数回退 top 文件 counts，
-  # 不依赖在线分片仓。只要主仓 data/top-<源>.json 存在即可构建。
+  echo "==> [topcat] 重建分类首屏 data/topcat + counts.json"
   if ! ls data/top-*.json >/dev/null 2>&1; then
-    echo "  !! 主仓缺 data/top-<源>.json，跳过 topcat；先跑全量采集 build_<源>.py"
+    echo "  !! 主仓缺 data/top-<源>.json，跳过 topcat" >&2
     return 0
   fi
   python3 scripts/split_top_categories.py --counts
 }
 
-# ---------- 部署阶段 ----------
+# ---------- 部署 ----------
+# 只上传运行时真正需要的东西：data/pages（分片原片，700MB+）、data/top-*.json（~75MB，构建输入）、
+# latest*.json（7.6MB）、catalog-<源>.json 占位文件 前端都不读。
 deploy_main() {
   echo "==> 归集并部署主站 xiaoyao"
-  mkdir -p .deploy-dist
+  rm -rf .deploy-dist && mkdir -p .deploy-dist
   rsync -a --relative \
+    --exclude='pages/' \
+    --exclude='top-*.json' \
+    --exclude='latest-*.json' \
+    --exclude='latest18-*.json' \
+    --exclude='catalog-*.json' \
     ./app.html ./index.html ./favicon.ico ./robots.txt ./version.txt ./_headers ./sw.js \
     ./assets/ ./data/ \
     .deploy-dist/
-  wrangler pages deploy .deploy-dist --project-name=xiaoyao --branch=main --commit-dirty=true
+  echo "    部署包: $(du -sh .deploy-dist | cut -f1)，$(find .deploy-dist -type f | wc -l) 个文件"
+  CLOUDFLARE_API_TOKEN="$(cat "$HOME/.cf_token")" \
+    wrangler pages deploy .deploy-dist --project-name=xiaoyao --branch=main --commit-dirty=true
 }
 
 deploy_list() {
   echo "==> 部署片库索引仓 xiaoyao-list"
-  wrangler pages deploy "$LIST_DIR" --project-name=xiaoyao-list --branch=main
+  CLOUDFLARE_API_TOKEN="$(cat "$HOME/.cf_token")" \
+    wrangler pages deploy "$LIST_DIR" --project-name=xiaoyao-list --branch=main
 }
 
 deploy_detail() {
   echo "==> 部署详情桶仓 xiaoyao-detail"
-  wrangler pages deploy "$DETAIL_DIR" --project-name=xiaoyao-detail --branch=main
+  CLOUDFLARE_API_TOKEN="$(cat "$HOME/.cf_token")" \
+    wrangler pages deploy "$DETAIL_DIR" --project-name=xiaoyao-detail --branch=main
 }
 
-# ---------- 执行 ----------
 case "$STAGE" in
   catalog) run_catalog ;;
-  list)    run_list ;;
+  match)   run_match ;;
   detail)  run_detail ;;
+  list)    run_list ;;
   topcat)  run_topcat ;;
-  all)     run_catalog; run_list; run_detail; run_topcat ;;
+  all)     run_catalog; run_detail; run_list; run_topcat ;;
 esac
 
 if [[ "$DEPLOY" -eq 1 ]]; then
   case "$STAGE" in
-    catalog|topcat|all) deploy_main ;;
+    catalog|match|topcat|all) deploy_main ;;
   esac
   [[ "$STAGE" == list  || "$STAGE" == all ]] && deploy_list
   [[ "$STAGE" == detail || "$STAGE" == all ]] && deploy_detail
