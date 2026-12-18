@@ -621,22 +621,167 @@
     return listPage(sourceId, catKey, Math.max(1, page || 1));
   }
 
+  /* ---------- 本地目录搜索：前端直读静态索引，不经 Worker 接口 ---------- */
+  const LS_BUCKETS = 64;
+  const LS_MAX_CHUNKS = 40;
+  const LS_PAGE_DEFAULT = 21;
+  const LS_PAGE_MAX = 60;
+  const LS_HITS_TTL = 10 * 60 * 1000;
+  const LS_HITS_MAX_KEYS = 6;
+  const LS_HITS_MAX_ITEMS = 60000;
+
+  const lsHitsCache = new Map();
+  let lsHitsCacheItems = 0;
+
+  function lsCacheGet(key) {
+    const hit = lsHitsCache.get(key);
+    if (!hit) return null;
+    if (Date.now() - hit.ts > LS_HITS_TTL) {
+      lsHitsCache.delete(key);
+      lsHitsCacheItems -= hit.items.length;
+      return null;
+    }
+    return hit;
+  }
+
+  function lsCachePut(key, entry) {
+    if (lsHitsCache.has(key)) {
+      lsHitsCacheItems -= lsHitsCache.get(key).items.length;
+      lsHitsCache.delete(key);
+    }
+    lsHitsCache.set(key, entry);
+    lsHitsCacheItems += entry.items.length;
+    while (lsHitsCache.size > LS_HITS_MAX_KEYS || lsHitsCacheItems > LS_HITS_MAX_ITEMS) {
+      const oldestKey = lsHitsCache.keys().next().value;
+      const oldest = lsHitsCache.get(oldestKey);
+      lsHitsCache.delete(oldestKey);
+      lsHitsCacheItems -= oldest.items.length;
+      if (oldestKey === key) break;
+    }
+  }
+
+  function lsSpread(arr, max) {
+    if (arr.length <= max) return arr;
+    const out = [];
+    for (let i = 0; i < max; i++) out.push(arr[Math.floor((i * arr.length) / max)]);
+    return out;
+  }
+
+  function lsBucketOf(gram) {
+    let h = 2166136261;
+    for (const ch of gram) {
+      h ^= ch.codePointAt(0);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h % LS_BUCKETS;
+  }
+
+  async function lsScanCatalog(terms) {
+    const meta = await localJson('/data/catalog/search/meta.json');
+    const bucketCache = new Map();
+    async function getBucket(b) {
+      const key = 'g' + String(b).padStart(2, '0');
+      if (bucketCache.has(key)) return bucketCache.get(key);
+      const data = await localJson('/data/catalog/search/' + key + '.json');
+      bucketCache.set(key, data);
+      return data;
+    }
+    const empty = { total: 0, partial: false, items: [] };
+    const termSets = [];
+    for (const term of terms) {
+      const chars = Array.from(term);
+      const grams = chars.length === 1
+        ? [term]
+        : chars.slice(0, -1).map((c, i) => c + chars[i + 1]);
+      const sets = [];
+      for (const g of grams) {
+        const bucket = await getBucket(lsBucketOf(g));
+        const list = bucket[g];
+        if (!Array.isArray(list) || !list.length) return empty;
+        sets.push(new Set(list));
+      }
+      if (!sets.length) continue;
+      sets.sort((a, b) => a.size - b.size);
+      const inter = new Set([...sets[0]].filter((n) => sets.every((s) => s.has(n))));
+      if (!inter.size) return empty;
+      termSets.push(inter);
+    }
+    termSets.sort((a, b) => a.size - b.size);
+    let candidates = [...termSets[0]].filter((n) => termSets.every((s) => s.has(n))).sort((a, b) => a - b);
+    if (!candidates.length) return empty;
+    const partial = candidates.length > LS_MAX_CHUNKS;
+    if (partial) candidates = lsSpread(candidates, LS_MAX_CHUNKS);
+    if (meta && typeof meta.chunks === 'number') {
+      candidates = candidates.filter((n) => n >= 0 && n < meta.chunks);
+    }
+
+    const hits = [];
+    const BATCH = 5;
+    for (let i = 0; i < candidates.length; i += BATCH) {
+      const batch = candidates.slice(i, i + BATCH);
+      const docs = await Promise.all(batch.map((n) =>
+        localJson('/data/catalog/search/c' + String(n).padStart(3, '0') + '.json')
+      ));
+      for (const doc of docs) {
+        const catName = doc.name || doc.cat || '';
+        const items = Array.isArray(doc.items) ? doc.items : [];
+        for (const rec of items) {
+          if (!Array.isArray(rec) || rec.length < 5) continue;
+          const id = rec[0], name = String(rec[1] || ''), year = String(rec[2] || '');
+          const typeName = String(rec[3] || ''), source = String(rec[4] || '');
+          const episodes = Number(rec[5] || 0);
+          const lines = Number(rec[6] || 1);
+          const hay = (name + ' ' + year + ' ' + typeName).toLowerCase().replace(/\s+/g, '');
+          if (!terms.every((t) => hay.includes(t))) continue;
+          const nl = name.toLowerCase().replace(/\s+/g, '');
+          const qKey = terms.join('');
+          let score = 3;
+          if (nl === qKey) score = 0;
+          else if (nl.startsWith(qKey)) score = 1;
+          else if (nl.includes(qKey)) score = 2;
+          else if (year && qKey.includes(year)) score = 2;
+          hits.push({ id, name, year, typeName, source, episodes, lines, category: catName, score });
+        }
+      }
+    }
+    hits.sort((a, b) => {
+      if (a.score !== b.score) return a.score - b.score;
+      const ya = parseInt(a.year, 10) || 0;
+      const yb = parseInt(b.year, 10) || 0;
+      if (ya !== yb) return yb - ya;
+      if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+      return (Number(a.id) || 0) - (Number(b.id) || 0);
+    });
+    return { total: hits.length, partial, items: hits.map(({ score, ...it }) => it) };
+  }
+
   async function localCatalogSearch(wd, limit, offset) {
     const q = String(wd || '').trim();
-    if (!q) return { ok: true, q: '', total: 0, offset: 0, shown: 0, items: [], partial: false, hasMore: false };
-    const lim = limit || 21;
-    const off = offset || 0;
-    const r = await fetch('/api/local-search?q=' + encodeURIComponent(q) + '&limit=' + lim + '&offset=' + off, {
-      method: 'GET',
-      credentials: 'same-origin',
-      headers: { accept: 'application/json' },
-    });
-    if (!r.ok) {
-      let msg = '目录搜索失败';
-      try { const j = await r.json(); if (j && j.error) msg = j.error; } catch (_) {}
-      throw new Error(msg);
+    const empty = { ok: true, q, total: 0, offset: 0, limit: LS_PAGE_DEFAULT, shown: 0, items: [], partial: false, hasMore: false };
+    if (!q) return empty;
+    const lim = Math.min(Math.max(Number.isFinite(Number(limit)) ? Math.floor(Number(limit)) : LS_PAGE_DEFAULT, 1), LS_PAGE_MAX);
+    const off = Math.max(Number.isFinite(Number(offset)) ? Math.floor(Number(offset)) : 0, 0);
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return empty;
+
+    const key = terms.join(' ');
+    let entry = lsCacheGet(key);
+    if (!entry) {
+      entry = await lsScanCatalog(terms);
+      entry.ts = Date.now();
+      lsCachePut(key, entry);
     }
-    return r.json();
+    const page = entry.items.slice(off, off + lim);
+    return {
+      ok: true, q,
+      total: entry.total,
+      offset: off,
+      limit: lim,
+      shown: page.length,
+      items: page,
+      partial: !!entry.partial,
+      hasMore: off + page.length < entry.total,
+    };
   }
 
   /* 本会话已加载过的条目（来自本地静态数据或先前接口结果）命中关键词，可用于搜索先出结果 */
