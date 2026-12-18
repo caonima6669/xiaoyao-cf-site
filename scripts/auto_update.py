@@ -630,7 +630,18 @@ def update_catalog(fresh_by_source):
             if scripts_dir not in sys.path:
                 sys.path.insert(0, scripts_dir)
             from build_catalog_search import build_search_index
-            build_search_index(os.path.join(DATA, "catalog"))
+            # 当天新片的 pic（runner 上没有 detail 仓，旧片海报由 build_search_index 从旧分片继承）
+            overrides = {}
+            for source, fresh in fresh_by_source.items():
+                for it in fresh or []:
+                    vid = it.get("vod_id")
+                    pic = str(it.get("vod_pic") or "").strip()
+                    if vid is None or not pic:
+                        continue
+                    if pic.startswith("//"):
+                        pic = "https:" + pic
+                    overrides[str(source) + "|" + str(vid)] = pic
+            build_search_index(os.path.join(DATA, "catalog"), pic_overrides=overrides)
         except Exception as e:  # noqa: BLE001
             print(f"catalog: search index rebuild skipped ({e})", file=sys.stderr)
     return meta_changed

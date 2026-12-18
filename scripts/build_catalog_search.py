@@ -33,7 +33,7 @@ def load_pic_map(detail_dir=DETAIL_DIR):
     pic_map = {}
     data_dir = os.path.join(detail_dir, "data")
     if not os.path.isdir(data_dir):
-        print(f"[search-index] WARN detail dir not found: {data_dir}", flush=True)
+        # GitHub Actions 自动更新环境没有 detail 仓：由旧分片 + 当天新片 overrides 兜底
         return pic_map
     for src in sorted(os.listdir(data_dir)):
         sd = os.path.join(data_dir, src)
@@ -53,6 +53,25 @@ def load_pic_map(detail_dir=DETAIL_DIR):
     return pic_map
 
 
+def load_old_pics(out_dir):
+    """上一次生成的搜索分片里已有的 src|id -> pic，作为没有 detail 仓时的兜底。"""
+    old = {}
+    if not os.path.isdir(out_dir):
+        return old
+    for fn in os.listdir(out_dir):
+        if not re.match(r"^c\d+\.json$", fn):
+            continue
+        try:
+            with open(os.path.join(out_dir, fn), encoding="utf-8") as f:
+                doc = json.load(f)
+        except Exception:
+            continue
+        for row in doc.get("items") or []:
+            if isinstance(row, list) and len(row) > 7 and row[7] and len(row) > 4:
+                old[str(row[4]) + "|" + str(row[0])] = str(row[7])
+    return old
+
+
 def gram_bucket(gram):
     h = 2166136261
     for ch in gram:
@@ -66,12 +85,14 @@ def compact_text(name, year, sub_name):
     return re.sub(r"\s+", "", s)
 
 
-def build_search_index(catalog_dir=CATALOG_DIR):
+def build_search_index(catalog_dir=CATALOG_DIR, pic_overrides=None):
     meta_path = os.path.join(catalog_dir, "index.json")
     with open(meta_path, encoding="utf-8") as f:
         cat_meta = json.load(f)
     out_dir = os.path.join(catalog_dir, "search")
     os.makedirs(out_dir, exist_ok=True)
+    # 旧分片里的海报先留作兜底（detail 仓缺失时不会把海报洗没）
+    old_pics = load_old_pics(out_dir)
     # Clean old generated files only.
     for name in os.listdir(out_dir):
         if re.match(r"^(c\d+|g\d+)\.json$", name) or name == "meta.json":
@@ -80,7 +101,21 @@ def build_search_index(catalog_dir=CATALOG_DIR):
             except OSError:
                 pass
 
-    pic_map = load_pic_map()
+    pic_map = old_pics
+    pic_map.update(load_pic_map())
+    # 当天新片的 pic：auto_update.py 通过参数或 SEARCH_PIC_OVERRIDES 文件传入
+    if not pic_overrides:
+        ov_path = os.environ.get("SEARCH_PIC_OVERRIDES") or ""
+        if ov_path and os.path.exists(ov_path):
+            try:
+                with open(ov_path, encoding="utf-8") as f:
+                    pic_overrides = json.load(f)
+            except Exception:
+                pic_overrides = None
+    if isinstance(pic_overrides, dict):
+        for k, v in pic_overrides.items():
+            if v:
+                pic_map[str(k)] = str(v)
     chunk_no = 0
     total = 0
     pic_found = 0

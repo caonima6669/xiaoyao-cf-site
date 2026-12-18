@@ -42,10 +42,14 @@ jobs:
             echo "No data changes."
             exit 0
           fi
-          git commit -m "data: auto update $(date -u +%Y-%m-%dT%H:%MZ)"
+          # 有数据变化才 bump 版本：SW 清旧缓存、DATA_V 换 key，用户端才能看到新片
+          VER="$(date -u +%Y%m%d%H%M)"
+          bash scripts/bump.sh "$VER"
+          git add version.txt app.html index.html sw.js assets/js/api.js
+          git commit -m "data: auto update $(date -u +%Y-%m-%dT%H:%MZ) (v$VER)"
           git push
 
-      - name: Trigger Cloudflare Pages deploy hook (optional)
+      - name: Trigger Cloudflare Pages deploy hook (optional; GitHub 集成开启后 push 已自动触发构建)
         env:
           HOOK: ${{ secrets.CF_PAGES_DEPLOY_HOOK }}
         run: |
