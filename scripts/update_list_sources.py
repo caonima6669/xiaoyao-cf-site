@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild only the given sources of the list repo (xiaoyao-list) and merge
+"""Rebuild only the given sources of the list repo (now xiaoyao-list2) and merge
 them in, leaving the other sources' pages untouched.
 
 build_list_index.py deletes every p*.json under <out>/list before writing, so
@@ -8,7 +8,7 @@ temp dir, copies the rebuilt source dirs over, and recounts meta.json.
 
 Usage:
   python3 scripts/update_list_sources.py --srcs bf,kc \
-      --out /home/user/xiaoyao-list --cache /home/user/list_shard_cache --page-size 200
+      --out /home/user/xiaoyao-list2 --cache /home/user/list_shard_cache --page-size 200
 """
 import argparse
 import json
@@ -35,7 +35,7 @@ def recount(sources):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--srcs", required=True)
-    ap.add_argument("--out", default="/home/user/xiaoyao-list")
+    ap.add_argument("--out", default="/home/user/xiaoyao-list2")
     ap.add_argument("--cache", default="/home/user/list_shard_cache")
     ap.add_argument("--page-size", type=int, default=200)
     a = ap.parse_args()

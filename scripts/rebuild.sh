@@ -12,7 +12,7 @@
 # 阶段（按依赖顺序）：
 #   catalog  合并 bf/kc 分片进 data/catalog（清 jl 遗留，幂等）→ 重建搜索索引 → 重建匹配索引
 #   detail   bf/kc 详情桶（build_detail_new_sources.py，全量直建；不再用旧 build_detail_buckets.py）
-#   list     片库分页仓（全量 build_list_index.py --page-size 200；--only 走增量 merge，不删别的源）
+#   list     片库分页仓 xiaoyao-list2（全量 build_list_index.py --page-size 200；--only 走增量 merge，不删别的源）
 #   topcat   分类首屏 + counts.json（split_top_categories.py --counts）
 #   all      以上全部
 #
@@ -24,7 +24,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-LIST_DIR="${LIST_DIR:-/home/user/xiaoyao-list}"
+# 片库分页仓：旧仓 /home/user/xiaoyao-list 已冻结（19,136/20,000 文件，快满），
+# 后续所有片库更新/重建都写新仓 /home/user/xiaoyao-list2（当前 bf/kc，2,824 页，余量充足）。
+LIST_DIR="${LIST_DIR:-/home/user/xiaoyao-list2}"
 DETAIL_DIR="${DETAIL_DIR:-/home/user/xiaoyao-detail}"
 LIST_CACHE="${LIST_CACHE:-/home/user/list_shard_cache}"
 ONLY=""
@@ -106,7 +108,7 @@ deploy_main() {
 }
 
 deploy_list() {
-  echo "==> 部署片库索引仓 xiaoyao-list"
+  echo "==> 部署片库索引仓 xiaoyao-list2"
   CLOUDFLARE_API_TOKEN="$(cat "$HOME/.cf_token")" \
     wrangler pages deploy "$LIST_DIR" --project-name=xiaoyao-list --branch=main
 }
