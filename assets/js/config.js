@@ -29,7 +29,7 @@
       color: '#ff7a45', note: '备用 · 画质稳',
     },
     {
-      id: 'yy', name: '极速线路', short: '极速', en: 'VELOCITY',
+      id: 'yy', name: '优质线路', short: '优质', en: 'QUALITY',
       api: 'https://api.yyzy-tv.vip/inc/ldg_api.php',
       format: 'xml', detail: 'ac=detail&ids=', timeout: 22000,
       search: false, // 上游忽略 wd 参数，只会返回默认片库，搜索时跳过
@@ -48,13 +48,13 @@
       color: '#8ee6c8', note: '新增 · 画质好',
     },
     {
-      id: 'bd', name: '豆瓣线路', short: '豆瓣', en: 'BDZY',
+      id: 'bd', name: '百度线路', short: '百度', en: 'BAIDU',
       api: 'https://api.apibdzy.com/api.php/provide/vod/at/xml/',
       format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
       color: '#c4b5fd', note: '新增 · 片库全',
     },
     {
-      id: 'hh', name: '花花线路', short: '花花', en: 'HUAHUA',
+      id: 'hh', name: '豪华线路', short: '豪华', en: 'LUXURY',
       api: 'https://hhzyapi.com/api.php/provide/vod/from/hhm3u8/at/xml/',
       format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
       color: '#f0abfc', note: '新增 · 直连 m3u8',

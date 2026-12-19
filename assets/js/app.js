@@ -941,7 +941,7 @@
       localMatched.add(x.source);
     });
     if (added) refreshDetailPlay();
-    // 匹配索引是构建期从全量 detail 桶生成的，search:false 的线路（如极速）同样能匹配，不再排除
+    // 匹配索引是构建期从全量 detail 桶生成的，search:false 的线路（如优质）同样能匹配，不再排除
     const targets = SOURCES.filter((src) => src.id !== d.item.source && !localMatched.has(src.id));
     // 自动匹配（silent）与手动按钮走同一条多源匹配索引：进详情页就自动把其它线路补齐，不用再手点
     let mIdx = null;
