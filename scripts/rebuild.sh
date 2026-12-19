@@ -95,6 +95,7 @@ deploy_main() {
   rm -rf .deploy-dist && mkdir -p .deploy-dist
   rsync -a --relative \
     --exclude='pages/' \
+    --exclude='ethic/' \
     --exclude='top-*.json' \
     --exclude='latest-*.json' \
     --exclude='latest18-*.json' \

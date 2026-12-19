@@ -326,21 +326,12 @@
     b.loading = true;
     try {
       let data;
-      if (b.sub) {
-        // 子分类：读已构建的 topcat 首屏（≤120 条 + 真实总数），本地静态、单页不续翻
-        data = await Api.localTopcat(state.source, cat.key, b.sub);
-        b.page = 1;
-        b.pagecount = 1;
-        b.total = data.total || data.items.length;
-        b.allItems = data.items || [];
-      } else {
-        // 主分类/全部：只读 xiaoyao-list 静态分页文件；年份/地区在已加载页内前端过滤
-        data = await Api.list(state.source, cat.key, b.sub, 1, {});
-        b.page = 1;
-        b.pagecount = data.pagecount || 1;
-        b.total = data.total || data.items.length;
-        b.allItems = data.items || [];
-      }
+      // 主分类 / 子分类统一读静态分页：list/<源>/<cat>[-<sub>]/pNNN.json，同样无限续页；年份/地区在已加载页内前端过滤
+      data = await Api.list(state.source, cat.key, b.sub, 1, {});
+      b.page = 1;
+      b.pagecount = data.pagecount || 1;
+      b.total = data.total || data.items.length;
+      b.allItems = data.items || [];
       if (t !== state.token) return;
       b.items = filterBrowse(b.allItems, b);
       remember(b.items);

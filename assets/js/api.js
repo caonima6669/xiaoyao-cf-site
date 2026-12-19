@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261219m';
+  const DATA_V = '20261219n';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -366,7 +366,20 @@
     return p;
   }
 
-  async function list(sourceId, catKey, _subKey, page, _opts) {
+  async function list(sourceId, catKey, subKey, page, _opts) {
+    if (subKey) {
+      /* 该线路没有配置这个子分类（上游无此类型）：返回空列表而不是 404 报错 */
+      if (!localSubIds(sourceId, catKey, subKey)) {
+        return { page: 1, pagecount: 1, total: 0, local: true, items: [] };
+      }
+      try {
+        return await listPage(sourceId, String(catKey) + '-' + subKey, Math.max(1, page || 1));
+      } catch (e) {
+        /* 该源该子分类没有静态分页（如上游 0 条）：回退 topcat 首屏，避免整页报错 */
+        if (e && /HTTP 404/.test(String(e.message))) return localTopcat(sourceId, catKey, subKey);
+        throw e;
+      }
+    }
     return listPage(sourceId, catKey, Math.max(1, page || 1));
   }
 

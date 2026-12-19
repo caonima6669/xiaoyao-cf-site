@@ -90,6 +90,7 @@ def place_source(src, tmp, pool, updated):
         return False
     new_dir = os.path.join(tmp, "list", src)
     new_count = count_files(new_dir)
+    new_subs = (tmeta.get("subs") or {}).get(src) or {}
 
     owner = -1
     metas = []
@@ -141,6 +142,8 @@ def place_source(src, tmp, pool, updated):
         if os.path.isdir(old_dir):
             shutil.rmtree(old_dir)
         metas[owner].setdefault("sources", {}).pop(src, None)
+        if isinstance(metas[owner].get("subs"), dict):
+            metas[owner]["subs"].pop(src, None)
         write_meta(pool[owner], metas[owner], updated)
     # 写入目标仓
     dst = os.path.join(pool[target], "list", src)
@@ -149,6 +152,10 @@ def place_source(src, tmp, pool, updated):
     shutil.copytree(new_dir, dst)
     m = metas[target]
     m.setdefault("sources", {})[src] = new_src_meta
+    if new_subs:
+        m.setdefault("subs", {})[src] = new_subs
+    elif isinstance(m.get("subs"), dict):
+        m["subs"].pop(src, None)
     m["excluded"] = [x for x in (m.get("excluded") or []) if x != src]
     write_meta(pool[target], m, updated)
     info = new_src_meta.get("all", {})

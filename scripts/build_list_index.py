@@ -6,9 +6,10 @@
 
 Output:
   <out>/list/<src>/<cat>/pNNN.json
+  <out>/list/<src>/<cat>-<sub>/pNNN.json   子分类分页（与主分类同格式；按 type_id 的 sub 映射归组）
       {"cat","source","page","pages","total","updated","items":[[id,name,pic,year,area,remarks,typeName,score],...]}
   <out>/list/meta.json
-      {"v":1,"updated","sources":{src:{cat:{total,pages}}},"excluded":[...]}
+      {"v":1,"updated","sources":{src:{cat:{total,pages}}},"subs":{src:{"<cat>-<sub>":{total,pages}}},"excluded":[...]}
 
 说明：
   - 分类映射读 scripts/catalog_type_map.json（map[src][tid] = {cat, sub}）；
@@ -121,6 +122,55 @@ def clean(v, limit=120):
     return str(v or "").strip()[:limit]
 
 
+ETHIC_DIR = os.path.join(ROOT, "data", "ethic")
+
+
+def to_record(x, src, tmap):
+    """分片原始条目 → (排序元组, 主分类, 子分类)；不符合入库规则返回 None。
+    子分类按 type_id 的映射归组，口径与主分类一致。"""
+    if not isinstance(x, dict):
+        return None
+    vid = str(x.get("vod_id") or "")
+    name = clean(x.get("vod_name"), 120)
+    if not vid or not name:
+        return None
+    if not x.get("vod_play_url"):
+        return None
+    try:
+        tid = int(x.get("type_id") or 0)
+    except (TypeError, ValueError):
+        tid = 0
+    type_name = clean(x.get("type_name"), 60)
+    if tid in BLOCK_IDS.get(src, set()) or BLOCK_WORDS.search(type_name + " " + name):
+        return None
+    mapped = tmap.get(str(tid)) or tmap.get(tid)
+    cat = mapped["cat"] if isinstance(mapped, dict) else ""
+    if not cat:
+        cat = classify_fallback(type_name)
+    if cat == "blocked":
+        return None
+    pic = str(x.get("vod_pic") or "").strip()
+    if pic.startswith("//"):
+        pic = "https:" + pic
+    score = clean(x.get("vod_douban_score") or x.get("vod_score"), 12)
+    if score in ("", "0", "0.0", "0.00"):
+        score = ""
+    record = [
+        vid,
+        name,
+        pic,
+        clean(x.get("vod_year"), 12),
+        norm_area(x.get("vod_area")),
+        clean(x.get("vod_remarks"), 120),
+        type_name,
+        score,
+    ]
+    # 内部保留更新时间用于排序，落盘前去掉
+    tup = (str(x.get("vod_time") or ""), vid, record)
+    sub = mapped.get("sub") if isinstance(mapped, dict) else ""
+    return tup, cat, sub or ""
+
+
 def build(out_dir, cache_dir, only=None, page_size=PAGE_SIZE):
     pages_index = json.load(open(PAGES_INDEX, encoding="utf-8"))["sources"]
     type_map = json.load(open(TYPE_MAP_PATH, encoding="utf-8"))["map"]
@@ -128,6 +178,8 @@ def build(out_dir, cache_dir, only=None, page_size=PAGE_SIZE):
 
     # grouped[src][cat] = [record, ...]
     grouped = {}
+    # grouped_subs[src]["<cat>-<sub>"] = [record, ...]（子分类分页，口径与主分类一致，按 type_id 的映射归组）
+    grouped_subs = {}
     excluded = []
 
     for src, conf in pages_index.items():
@@ -135,62 +187,43 @@ def build(out_dir, cache_dir, only=None, page_size=PAGE_SIZE):
             continue
         tmap = type_map.get(src, {})
         seen = 0
+
+        def add_item(x):
+            nonlocal seen
+            res = to_record(x, src, tmap)
+            if not res:
+                return
+            tup, cat, sub = res
+            grouped.setdefault(src, {}).setdefault(cat, []).append(tup)
+            if sub:
+                grouped_subs.setdefault(src, {}).setdefault(f"{cat}-{sub}", []).append(tup)
+            seen += 1
+
         try:
           for p in conf.get("pages", []):
             doc = fetch_shard(src, p["file"], cache_dir)
             arr = doc.get("items") if isinstance(doc, dict) else doc
             for x in arr or []:
-                if not isinstance(x, dict):
-                    continue
-                vid = str(x.get("vod_id") or "")
-                name = clean(x.get("vod_name"), 120)
-                if not vid or not name:
-                    continue
-                if not x.get("vod_play_url"):
-                    continue
-                try:
-                    tid = int(x.get("type_id") or 0)
-                except (TypeError, ValueError):
-                    tid = 0
-                type_name = clean(x.get("type_name"), 60)
-                if tid in BLOCK_IDS.get(src, set()) or BLOCK_WORDS.search(type_name + " " + name):
-                    continue
-                mapped = tmap.get(str(tid)) or tmap.get(tid)
-                cat = mapped["cat"] if isinstance(mapped, dict) else ""
-                if not cat:
-                    cat = classify_fallback(type_name)
-                if cat == "blocked":
-                    continue
-                pic = str(x.get("vod_pic") or "").strip()
-                if pic.startswith("//"):
-                    pic = "https:" + pic
-                score = clean(x.get("vod_douban_score") or x.get("vod_score"), 12)
-                if score in ("", "0", "0.0", "0.00"):
-                    score = ""
-                record = [
-                    vid,
-                    name,
-                    pic,
-                    clean(x.get("vod_year"), 12),
-                    norm_area(x.get("vod_area")),
-                    clean(x.get("vod_remarks"), 120),
-                    type_name,
-                    score,
-                ]
-                # 内部保留更新时间用于排序，落盘前去掉
-                grouped.setdefault(src, {}).setdefault(cat, []).append(
-                    (str(x.get("vod_time") or ""), vid, record)
-                )
-                seen += 1
+                add_item(x)
             print(f"  {src} {p['file']} ok", flush=True)
+          # 伦理片补录（backfill_ethic.py 抓取，未写入分片）：与分片条目同口径入库，避免分页/子分类缺伦理片
+          extra_path = os.path.join(ETHIC_DIR, f"{src}.json")
+          if os.path.exists(extra_path):
+            extra = json.load(open(extra_path, encoding="utf-8"))
+            before = seen
+            for x in extra or []:
+                add_item(x)
+            print(f"  {src} ethic extra: +{seen - before} titles", flush=True)
         except Exception as e:  # 单源分片拉取失败：跳过并记入 excluded，不中断整盘构建
             print(f"!! {src} 分片拉取失败，跳过: {e}", flush=True)
             grouped.pop(src, None)
+            grouped_subs.pop(src, None)
             excluded.append(src)
             continue
         print(f"{src}: {seen} titles", flush=True)
 
     meta_sources = {}
+    meta_subs = {}
     total_pages = 0
     total_items = 0
     list_root = os.path.join(out_dir, "list")
@@ -237,6 +270,18 @@ def build(out_dir, cache_dir, only=None, page_size=PAGE_SIZE):
         total_pages += meta_sources[src]["all"]["pages"]
         print(f"{src}/all: {meta_sources[src]['all']['total']} 条 / {meta_sources[src]['all']['pages']} 页", flush=True)
 
+    # 子分类分页：<src>/<cat>-<sub>/pNNN.json，与主分类同一套行格式，前端同样无限续页
+    sub_pages = 0
+    sub_items = 0
+    for src, subs in grouped_subs.items():
+        meta_subs[src] = {}
+        for subkey, tuples in subs.items():
+            info = write_pages(src, subkey, tuples)
+            meta_subs[src][subkey] = info
+            sub_pages += info["pages"]
+            sub_items += info["total"]
+            print(f"{src}/{subkey}: {info['total']} 条 / {info['pages']} 页", flush=True)
+
     updated = datetime.now(CST).isoformat(timespec="seconds")
     for root, _dirs, files in os.walk(list_root):
         for f in files:
@@ -254,6 +299,9 @@ def build(out_dir, cache_dir, only=None, page_size=PAGE_SIZE):
         "total": total_items,
         "pages": total_pages,
         "sources": meta_sources,
+        "subs": meta_subs,
+        "subTotal": sub_items,
+        "subPages": sub_pages,
         "excluded": excluded,
     }
     with open(os.path.join(list_root, "meta.json"), "w", encoding="utf-8") as f:
