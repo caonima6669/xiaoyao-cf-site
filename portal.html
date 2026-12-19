@@ -3,395 +3,228 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>逍遥 · 夜城入口</title>
+<title>逍遥 · 入口</title>
 <meta name="robots" content="noindex,nofollow,noarchive">
-<meta name="theme-color" content="#05070f">
-<link rel="preload" as="image" href="assets/portal/bg-nightcity.webp">
-<link rel="preload" as="image" href="assets/portal/b-cinema.webp">
-<link rel="preload" as="image" href="assets/portal/b-tv.webp">
-<link rel="preload" as="image" href="assets/portal/b-arcade.webp">
-<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@600;700;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap">
+<meta name="theme-color" content="#0b0c14">
+<script>
+/* 随机换肤：首屏渲染前定主题，避免闪烁 */
+(function(){
+  var t = 1 + Math.floor(Math.random()*4);
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
 <style>
 /* =====================================================================
-   逍遥 · 门禁后入口页（赛博夜城 · 游戏地图式 · 三选一）
-   交互：点击建筑 → 播放该建筑背景音乐 → 再次点击 → 跳转对应模块
-   新增模块：① 在 assets/portal/ 放一张透明建筑 PNG；② 在 .mapbox 里复制一个 <a class="spot"> 改坐标/链接/data-key；
-             ③ 在底部 .dock 复制一行；④ 在脚本顶部 PORTS 里加一条（名字、链接、音乐文件）
+   逍遥 · 门禁后入口页（纯静态 · 四套皮肤随机 · 无背景音乐）
+   交互：点击入口 → 短促进入小音效（WebAudio 合成）→ 直接跳转
+   新增模块：复制一个 <a class="entry"> 改 href/--acc/--rg 即可
    ===================================================================== */
-:root{--am:#ffd23f;--cy:#3df2ff;--mg:#ff3ea5;--ink:#eaf6ff;
-  --serif:"Noto Serif SC","Noto Serif CJK SC","Songti SC","STSong",serif;
+:root{
+  --serif:"Noto Serif SC","Songti SC","STSong","SimSun",serif;
   --sans:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-  --mono:"SF Mono","Menlo","Consolas",monospace}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%}
-body{height:100vh;height:100dvh;overflow:hidden;touch-action:manipulation;background:#04060e;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}
-
-.stage{position:fixed;inset:0}
-.mapbox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100vw,calc(100vh * 2047 / 1152));aspect-ratio:2047/1152;overflow:hidden}
-.mapbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.scan{position:absolute;inset:0;pointer-events:none;z-index:5;background:repeating-linear-gradient(180deg,rgba(255,255,255,.045) 0 1px,transparent 1px 4px);mix-blend-mode:overlay;opacity:.55}
-.shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(3,6,16,.7),transparent 16%,transparent 80%,rgba(3,6,16,.85))}
-.vig{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 160px 24px rgba(2,4,12,.7)}
-.frame{position:fixed;z-index:15;inset:12px;pointer-events:none}
-.frame i{position:absolute;width:26px;height:26px;border:2px solid rgba(61,242,255,.75)}
-.frame i:nth-child(1){left:0;top:0;border-right:none;border-bottom:none}
-.frame i:nth-child(2){right:0;top:0;border-left:none;border-bottom:none;border-color:rgba(255,62,165,.75)}
-.frame i:nth-child(3){left:0;bottom:0;border-right:none;border-top:none;border-color:rgba(255,62,165,.75)}
-.frame i:nth-child(4){right:0;bottom:0;border-left:none;border-top:none}
-
-/* ---- 可点击建筑 ---- */
-.spot{--ac:var(--am);--rgb:255,210,63;position:absolute;left:calc(var(--x)*1%);top:calc(var(--y)*1%);width:calc(var(--w)*1%);height:calc(var(--h)*1%);text-decoration:none;color:inherit;outline:none;cursor:pointer;transition:transform .35s cubic-bezier(.2,.8,.2,1);transform-origin:50% 94%;z-index:2}
-.spot--tv{--ac:var(--cy);--rgb:61,242,255;z-index:3}
-.spot--arcade{--ac:var(--mg);--rgb:255,62,165;z-index:4}
-.spot::before{content:"";position:absolute;left:4%;right:4%;bottom:-2%;height:14%;border-radius:50%;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.78),rgba(0,0,0,.4) 46%,transparent 72%);filter:blur(6px);pointer-events:none}
-.spot::after{content:"";position:absolute;left:2%;right:2%;bottom:-3.5%;height:11%;border-radius:50%;background:radial-gradient(ellipse at 50% 50%,rgba(var(--rgb),.6),rgba(var(--rgb),.2) 50%,transparent 74%);filter:blur(5px);pointer-events:none}
-.bld{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block;pointer-events:none;filter:drop-shadow(0 12px 14px rgba(0,0,0,.6)) drop-shadow(0 0 10px rgba(var(--rgb),.28));transition:filter .35s}
-.spot:hover,.spot:focus-visible{z-index:9;transform:translateY(-9px) scale(1.03)}
-.spot:hover .bld,.spot:focus-visible .bld{filter:drop-shadow(0 0 22px rgba(var(--rgb),.75)) drop-shadow(0 16px 18px rgba(0,0,0,.5))}
-.spot:focus-visible{outline:2px solid var(--ac);outline-offset:6px}
-/* 已播放音乐、等待二次点击进入 */
-.spot.armed{z-index:10;transform:translateY(-9px) scale(1.035)}
-.spot.armed .bld{filter:drop-shadow(0 0 28px rgba(var(--rgb),.95)) drop-shadow(0 16px 18px rgba(0,0,0,.5))}
-.spot.armed .plate{transform:translate(-50%,-112%)}
-.spot.armed .plate__go{animation:goPulse 1.1s ease-in-out infinite}
-@keyframes goPulse{50%{filter:brightness(1.25);box-shadow:0 0 0 4px rgba(var(--rgb),.35)}}
-
-/* 切角 HUD 铭牌 */
-.plate{position:absolute;left:50%;top:-12px;transform:translate(-50%,-100%);display:flex;align-items:center;gap:10px;white-space:nowrap;padding:7px 8px 7px 15px;
-  background:rgba(6,10,22,.86);border:1px solid var(--ac);box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 22px rgba(var(--rgb),.35),inset 0 0 18px rgba(var(--rgb),.12);
-  clip-path:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px);pointer-events:none;transition:transform .35s}
-.plate::before{content:"";position:absolute;left:0;top:0;width:7px;height:100%;background:var(--ac);opacity:.9}
-.plate__tx{display:flex;flex-direction:column;line-height:1.02;padding-left:4px}
-.plate__tx b{font-weight:900;font-size:19px;letter-spacing:.14em;color:#fff}
-.plate__tx i{font-style:normal;font-family:var(--mono);font-weight:600;font-size:9.5px;letter-spacing:.16em;color:var(--ac);margin-top:4px}
-.plate__go{display:inline-flex;align-items:center;gap:5px;height:29px;padding:0 9px;background:var(--ac);color:#06080f;font-weight:900;font-size:12px;letter-spacing:.08em;white-space:nowrap}
-.plate__go svg{width:11px;height:11px;transition:transform .3s}
-.spot:hover .plate{transform:translate(-50%,-112%)}
-.spot:hover .plate__go svg{transform:translateX(2px)}
-.ping{position:absolute;left:50%;top:-12px;width:0;height:0;pointer-events:none}
-.ping::before{content:"";position:absolute;left:50%;bottom:0;width:44px;height:44px;transform:translate(-50%,50%);border-radius:50%;border:1.5px solid rgba(var(--rgb),.8);animation:ping 2.2s ease-out infinite}
-@keyframes ping{0%{transform:translate(-50%,50%) scale(.25);opacity:.95}70%,100%{transform:translate(-50%,50%) scale(1.25);opacity:0}}
-
-/* 预留节点 */
-.plot{position:absolute;left:calc(var(--x)*1%);top:calc(var(--y)*1%);width:calc(var(--w)*1%);height:calc(var(--h)*1%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-  background:repeating-linear-gradient(135deg,rgba(255,210,63,.16) 0 8px,transparent 8px 16px),rgba(6,10,22,.6);border:1.5px dashed rgba(255,210,63,.8);color:#ffe7a6;text-align:center;line-height:1.25;
-  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
-.plot b{font-weight:900;font-size:14px;letter-spacing:.16em}
-.plot span{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;opacity:.75}
-.plot s{text-decoration:none;display:grid;place-items:center;width:24px;height:24px;border:1.5px solid rgba(255,210,63,.9);font-size:15px;font-weight:900;line-height:1}
-
-/* 播放提示条（浮在地图上） */
-.toast{position:absolute;left:50%;bottom:82px;transform:translate(-50%,10px);z-index:12;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 13px;max-width:calc(100% - 24px);
-  background:rgba(6,10,22,.92);border:1px solid var(--cy);box-shadow:0 0 22px rgba(61,242,255,.35),inset 0 0 16px rgba(61,242,255,.1);
-  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;white-space:nowrap}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-.eq{display:inline-flex;align-items:flex-end;gap:2px;height:16px;flex:none}
-.eq i{width:3px;height:100%;background:var(--cy);transform-origin:bottom;animation:eq .9s ease-in-out infinite}
-.eq i:nth-child(2){animation-delay:-.25s;animation-duration:.7s}
-.eq i:nth-child(3){animation-delay:-.5s;animation-duration:1s}
-.eq i:nth-child(4){animation-delay:-.1s;animation-duration:.8s}
-@keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
-.toast b{font-weight:900;font-size:14px;letter-spacing:.08em;color:#fff}
-.toast .sub{font-family:var(--mono);font-weight:600;font-size:10.5px;letter-spacing:.1em;color:var(--cy)}
-.toast.muted{border-color:rgba(255,210,63,.8);box-shadow:0 0 18px rgba(255,210,63,.22)}
-.toast.muted .eq i{background:var(--am);animation:none;transform:scaleY(.45)}
-.toast.muted .sub{color:var(--am)}
-
-/* ---- 顶栏 ---- */
-.hud{position:fixed;z-index:20;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;padding:calc(22px + env(safe-area-inset-top)) clamp(24px,2.8vw,42px) 0}
-.brand{display:inline-flex;align-items:center;gap:11px;text-decoration:none;color:var(--ink)}
-.brand__ico{width:34px;height:34px;display:grid;place-items:center;background:var(--cy);color:#04060e;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);box-shadow:0 0 18px rgba(61,242,255,.55)}
-.brand__ico svg{width:20px;height:20px}
-.brand__tx{display:flex;flex-direction:column;line-height:1.05}
-.brand__tx b{font-weight:900;font-size:20px;letter-spacing:.2em}
-.brand__tx i{font-style:normal;font-family:var(--mono);font-size:9px;letter-spacing:.22em;color:rgba(61,242,255,.8);margin-top:4px}
-.hud__r{display:flex;align-items:center;gap:8px}
-.chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;background:rgba(6,10,22,.78);border:1px solid rgba(61,242,255,.45);font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.12em;white-space:nowrap;color:#bfe9f5;
-  clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)}
-.chip s{width:6px;height:6px;background:var(--cy);box-shadow:0 0 8px var(--cy);text-decoration:none;animation:blink 1.6s infinite}
-@keyframes blink{50%{opacity:.25}}
-.chip--t{color:#fff;border-color:rgba(255,62,165,.55);font-variant-numeric:tabular-nums;letter-spacing:.08em}
-
-/* ---- 底部命令栏 ---- */
-.dock{position:fixed;z-index:20;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:5px 6px 5px 16px;
-  background:rgba(6,10,22,.82);border:1px solid rgba(61,242,255,.4);box-shadow:0 0 26px rgba(61,242,255,.18),inset 0 0 20px rgba(61,242,255,.06);max-width:calc(100vw - 24px);
-  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
-.dock__hint{padding-right:14px;margin-right:6px;border-right:1px solid rgba(61,242,255,.25);font-family:var(--mono);font-weight:600;font-size:11px;letter-spacing:.12em;white-space:nowrap;color:#9fdfee}
-.dock__hint b{color:var(--am);margin-right:4px}
-.dock a{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 15px;text-decoration:none;color:#fff;font-weight:900;font-size:14px;letter-spacing:.12em;white-space:nowrap;transition:background .2s,box-shadow .2s}
-.dock a s{width:8px;height:8px;background:var(--dc);box-shadow:0 0 9px var(--dc);text-decoration:none}
-.dock a:hover{background:rgba(61,242,255,.1);box-shadow:inset 0 -2px 0 var(--dc)}
-.dock a.armed{background:rgba(var(--drgb),.16);box-shadow:inset 0 -2px 0 var(--dc),0 0 18px rgba(var(--drgb),.35)}
-.dock .d-cinema{--dc:var(--am);--drgb:255,210,63}
-.dock .d-tv{--dc:var(--cy);--drgb:61,242,255}
-.dock .d-arcade{--dc:var(--mg);--drgb:255,62,165}
-.dock .d-add{flex:none;white-space:nowrap;font-family:var(--mono);font-weight:600;font-size:11px;color:rgba(255,231,166,.75);border:1px dashed rgba(255,210,63,.5);height:30px;padding:0 11px;cursor:default;margin-left:6px}
-.dock .d-add:hover{background:transparent}
-.dock .di,.dock .dt,.dock .da,.armed-tip{display:none}
-
-/* ---- 手机 ---- */
-@media (max-width: 860px){
-  body{display:flex;flex-direction:column;background:#04060e}
-  .frame,.vig,.scan{display:none}
-  .stage{position:relative;inset:auto;flex:none;padding:calc(56px + env(safe-area-inset-top)) 12px 0}
-  .mapbox{position:relative;left:auto;top:auto;transform:none;width:100%;aspect-ratio:16/11;border-radius:4px;border:1px solid rgba(61,242,255,.55);box-shadow:0 0 26px rgba(61,242,255,.22)}
-  .mapbg{object-fit:cover;object-position:50% 50%}
-  .shade{background:linear-gradient(180deg,rgba(3,6,16,.5),transparent 18%,transparent 80%,rgba(3,6,16,.6))}
-  .plate{display:none}
-  .spot:hover,.spot:focus-visible{transform:none}
-  .spot.armed{transform:none}
-  .plot{gap:0}
-  .plot b{font-size:9px;letter-spacing:.02em}
-  .plot span{display:none}
-  .plot s{width:16px;height:16px;font-size:11px}
-  .toast{top:8px;bottom:auto;padding:5px 10px 5px 9px;gap:7px}
-  .toast b{font-size:12px}
-  .toast .sub{font-size:9px}
-  .eq{height:13px}
-  .hud{padding:calc(12px + env(safe-area-inset-top)) 14px 0}
-  .brand{gap:8px}
-  .brand__ico{width:28px;height:28px}
-  .brand__ico svg{width:17px;height:17px}
-  .brand__tx b{font-size:18px}
-  .brand__tx i{display:none}
-  .chip{height:27px;font-size:9.5px;padding:0 9px}
-  .dock{position:relative;left:auto;bottom:auto;transform:none;margin:14px 12px calc(10px + env(safe-area-inset-bottom));flex-direction:column;align-items:stretch;gap:10px;padding:0;background:none;border:none;box-shadow:none;clip-path:none;max-width:none;flex:1;justify-content:flex-start}
-  .dock__hint{display:flex;align-items:center;justify-content:center;border:none;padding:0;margin:0;font-size:11px;height:18px;flex:none;color:#8fd8e8}
-  .dock a{flex:1 1 0;min-height:58px;max-height:112px;height:auto;padding:0 0 0 16px;gap:12px;font-size:19px;background:rgba(10,16,32,.9);border:1px solid rgba(var(--drgb),.55);
-    box-shadow:inset 3px 0 0 var(--dc),0 0 18px rgba(var(--drgb),.16);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);position:relative;overflow:hidden}
-  .dock a s{display:none}
-  .dock a .di{flex:none;width:46px;height:46px;display:grid;place-items:center;background:rgba(var(--drgb),.14);border:1px solid rgba(var(--drgb),.4)}
-  .dock a .di img{width:40px;height:40px;object-fit:contain;display:block}
-  .dock a .dt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1}
-  .dock a .dt i{font-style:normal;font-family:var(--mono);font-weight:600;font-size:9.5px;letter-spacing:.1em;color:var(--dc);margin-top:4px}
-  .dock a .da{display:grid;place-items:center;margin-left:auto;width:100%;max-width:56px;height:100%;background:rgba(var(--drgb),.16);color:var(--dc);font-weight:900;font-size:20px;flex:none}
-  .dock a .da::after{content:"›";font-size:28px;line-height:1}
-  .dock a:hover{background:rgba(10,16,32,.9);box-shadow:inset 3px 0 0 var(--dc),0 0 18px rgba(var(--drgb),.16)}
-  .dock a.armed{background:rgba(var(--drgb),.14);border-color:var(--dc);box-shadow:inset 4px 0 0 var(--dc),0 0 24px rgba(var(--drgb),.5)}
-  .dock a.armed .da{background:var(--dc);color:#04060e;max-width:100px;padding:0 10px;animation:goPulse 1.1s ease-in-out infinite}
-  .dock a.armed .da::after{content:"再点进入";font-size:13px;font-weight:900;letter-spacing:.06em;white-space:nowrap;line-height:1}
-  .dock a.armed .da::before{content:"♪";font-size:15px;margin-right:3px;line-height:1}
-  .dock a.armed .da{display:flex;align-items:center;justify-content:center}
-  .dock a.armed .dt i{display:none}
-  .dock a .armed-tip{display:none;font-style:normal;font-family:var(--mono);font-weight:700;font-size:10.5px;letter-spacing:.08em;color:var(--dc);margin-top:4px}
-  .dock a.armed .armed-tip{display:block}
-  .dock .d-add{height:44px;flex:0 0 44px;justify-content:center;font-size:11px;border-radius:0;background:transparent;box-shadow:none;margin:0;clip-path:none}
 }
-@media (min-width:861px){.dock a .dt{display:inline}}
-@media (max-height:700px) and (max-width:860px){
-  .dock a{min-height:48px;font-size:16px}.dock a .di{width:34px;height:34px}.dock a .di img{width:29px;height:29px}.dock a .dt i{display:none}
-  .dock .d-add{flex-basis:34px;height:34px}.dock__hint{height:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0}
+html,body{height:100%}
+body{min-height:100vh;min-height:100dvh;overflow:hidden;font-family:var(--sans);-webkit-user-select:none;user-select:none}
+.hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:calc(18px + env(safe-area-inset-top)) clamp(20px,3vw,38px) 0;z-index:20}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;font-family:var(--serif);font-weight:900;font-size:15px}
+.brand-tx{display:flex;flex-direction:column;line-height:1.05}
+.brand-tx b{font-family:var(--serif);font-weight:900;font-size:20px;letter-spacing:.18em}
+.brand-tx i{font-style:normal;font-size:9.5px;letter-spacing:.24em;opacity:.65;margin-top:4px}
+.chips{display:flex;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:7px;height:31px;padding:0 12px;border-radius:9px;font-size:11.5px;font-weight:700;letter-spacing:.12em}
+.chip s{width:7px;height:7px;border-radius:50%;text-decoration:none}
+.grid{position:fixed;inset:0;display:grid;grid-template-columns:repeat(4,1fr);gap:22px;align-content:center;justify-items:center;padding:clamp(70px,12vh,110px) clamp(20px,4vw,48px) 84px}
+.entry{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;text-decoration:none;text-align:center;padding:30px 18px 26px;border-radius:20px;width:100%;max-width:270px}
+.glyph{display:grid;place-items:center}
+.glyph svg{width:46px;height:46px}
+.tx{display:flex;flex-direction:column;gap:5px;line-height:1.1}
+.tx b{font-family:var(--serif);font-weight:900;font-size:22px;letter-spacing:.14em}
+.tx i{font-style:normal;font-weight:500;font-size:11px;letter-spacing:.16em;opacity:.72}
+.go{position:absolute;right:16px;top:16px;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;font-weight:900}
+.slot{opacity:.85}
+.slot .glyph{font-family:var(--serif);font-size:22px;font-weight:900}
+.dock{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20}
+.hint{font-family:var(--serif);font-weight:700;font-size:12.5px;letter-spacing:.16em;white-space:nowrap}
+.bars{display:none}
+
+/* ============ 主题 1 · 声波入口 ============ */
+[data-theme="1"]{background:#0b0c14;color:#e4e7f1}
+[data-theme="1"]::before{content:"";position:fixed;inset:0;background:radial-gradient(80% 60% at 50% 18%,rgba(61,242,255,.12),transparent 60%),radial-gradient(70% 55% at 85% 90%,rgba(255,62,165,.12),transparent 60%);pointer-events:none}
+[data-theme="1"] .brand-mark{background:#3df2ff;color:#04060e;box-shadow:0 0 18px rgba(61,242,255,.55)}
+[data-theme="1"] .brand-tx b{color:#fff}
+[data-theme="1"] .chip{background:rgba(10,16,34,.8);border:1px solid rgba(61,242,255,.4);color:#bfe9f5}
+[data-theme="1"] .chip s{background:#3df2ff;box-shadow:0 0 8px #3df2ff}
+[data-theme="1"] .chip.t{border-color:rgba(255,62,165,.5);color:#fff}
+[data-theme="1"] .entry{background:rgba(12,18,38,.8);border:1px solid rgba(61,242,255,.25)}
+[data-theme="1"] .entry:hover{border-color:var(--acc);box-shadow:0 0 24px rgba(var(--rg),.3)}
+[data-theme="1"] .entry .glyph{width:60px;height:60px;border-radius:16px;background:rgba(var(--rg),.12);border:1px solid rgba(var(--rg),.4);color:var(--acc)}
+[data-theme="1"] .entry .tx b{color:#fff}
+[data-theme="1"] .entry .tx i{color:var(--acc)}
+[data-theme="1"] .go{background:var(--acc);color:#06080f}
+[data-theme="1"] .slot{border:1px dashed rgba(255,210,63,.5);background:rgba(6,10,22,.5)}
+[data-theme="1"] .slot .glyph{color:#ffe7a6;border:1px dashed rgba(255,210,63,.6)}
+[data-theme="1"] .dock{background:rgba(10,16,34,.8);border:1px solid rgba(61,242,255,.35);padding:8px 18px;border-radius:999px}
+[data-theme="1"] .hint{color:#9fdfee}
+[data-theme="1"] .bars{display:flex;gap:3px;align-items:flex-end;height:30px}
+[data-theme="1"] .bars i{width:5px;border-radius:3px 3px 0 0;background:var(--acc);animation:beat .7s ease-in-out infinite alternate}
+[data-theme="1"] .bars i:nth-child(1){animation-delay:0s;height:12px}
+[data-theme="1"] .bars i:nth-child(2){animation-delay:.08s;height:20px}
+[data-theme="1"] .bars i:nth-child(3){animation-delay:.16s;height:26px}
+[data-theme="1"] .bars i:nth-child(4){animation-delay:.24s;height:16px}
+[data-theme="1"] .bars i:nth-child(5){animation-delay:.32s;height:24px}
+[data-theme="1"] .bars i:nth-child(6){animation-delay:.4s;height:14px}
+[data-theme="1"] .bars i:nth-child(7){animation-delay:.48s;height:19px}
+@keyframes beat{from{height:8px}to{height:28px}}
+
+/* ============ 主题 2 · 命运轮盘 ============ */
+[data-theme="2"]{background:#120b1f;color:#f1e9ff}
+[data-theme="2"]::before{content:"";position:fixed;inset:0;background:radial-gradient(70% 60% at 50% 30%,rgba(167,139,250,.18),transparent 60%);pointer-events:none}
+[data-theme="2"] .brand-mark{background:#a78bfa;color:#120b1f;box-shadow:0 0 18px rgba(167,139,250,.55)}
+[data-theme="2"] .brand-tx b{color:#fff}
+[data-theme="2"] .chip{background:rgba(28,18,48,.8);border:1px solid rgba(167,139,250,.4);color:#ddccff}
+[data-theme="2"] .chip s{background:#a78bfa;box-shadow:0 0 8px #a78bfa}
+[data-theme="2"] .grid{gap:30px}
+[data-theme="2"] .entry{background:rgba(24,15,40,.7);border:1px solid rgba(167,139,250,.3);padding:34px 18px 26px}
+[data-theme="2"] .entry::before{content:"";position:absolute;inset:14px;border-radius:50% 50% 18px 18px;border:1px dashed rgba(var(--rg),.5);pointer-events:none}
+[data-theme="2"] .entry:hover{border-color:var(--acc);box-shadow:0 0 26px rgba(var(--rg),.3)}
+[data-theme="2"] .entry .glyph{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 32% 28%,rgba(var(--rg),.3),rgba(var(--rg),.08));border:1.5px solid rgba(var(--rg),.5);color:var(--acc);box-shadow:inset 0 0 18px rgba(var(--rg),.25)}
+[data-theme="2"] .entry .tx b{color:#fff}
+[data-theme="2"] .entry .tx i{color:var(--acc)}
+[data-theme="2"] .go{background:var(--acc);color:#120b1f}
+[data-theme="2"] .slot{border:1px dashed rgba(167,139,250,.5);background:rgba(28,18,48,.5)}
+[data-theme="2"] .slot .glyph{color:#c4b0ff;border:1px dashed rgba(167,139,250,.6)}
+[data-theme="2"] .dock{background:rgba(28,18,48,.8);border:1px solid rgba(167,139,250,.35);padding:8px 18px;border-radius:999px}
+[data-theme="2"] .hint{color:#cdbcf5}
+
+/* ============ 主题 3 · 召唤阵 ============ */
+[data-theme="3"]{background:#071416;color:#e6f5f2}
+[data-theme="3"]::before{content:"";position:fixed;inset:0;background:radial-gradient(60% 50% at 50% 40%,rgba(45,212,191,.14),transparent 60%);pointer-events:none}
+[data-theme="3"] .brand-mark{background:#2dd4bf;color:#041210;box-shadow:0 0 18px rgba(45,212,191,.5)}
+[data-theme="3"] .brand-tx b{color:#fff}
+[data-theme="3"] .chip{background:rgba(8,32,34,.85);border:1px solid rgba(45,212,191,.4);color:#b7ece7}
+[data-theme="3"] .chip s{background:#2dd4bf;box-shadow:0 0 8px #2dd4bf}
+[data-theme="3"] .entry{background:rgba(10,30,32,.78);border:1px solid rgba(45,212,191,.28)}
+[data-theme="3"] .entry::before{content:"";position:absolute;left:50%;top:50%;width:128px;height:128px;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(var(--rg),.35);box-shadow:0 0 0 14px rgba(var(--rg),.06),inset 0 0 22px rgba(var(--rg),.12);pointer-events:none}
+[data-theme="3"] .entry::after{content:"";position:absolute;left:50%;top:50%;width:128px;height:128px;transform:translate(-50%,-50%);border-radius:50%;background:repeating-conic-gradient(from 0deg,transparent 0 18deg,rgba(var(--rg),.5) 18deg 19deg);mask:radial-gradient(circle,transparent 46%,#000 47%,#000 54%,transparent 55%);-webkit-mask:radial-gradient(circle,transparent 46%,#000 47%,#000 54%,transparent 55%);pointer-events:none}
+[data-theme="3"] .entry:hover{border-color:var(--acc);box-shadow:0 0 26px rgba(var(--rg),.28)}
+[data-theme="3"] .entry .glyph{position:relative;z-index:1;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:rgba(var(--rg),.14);border:1.5px solid rgba(var(--rg),.5);color:var(--acc)}
+[data-theme="3"] .entry .tx b{color:#fff}
+[data-theme="3"] .entry .tx i{color:var(--acc)}
+[data-theme="3"] .go{background:var(--acc);color:#041210}
+[data-theme="3"] .slot{border:1px dashed rgba(45,212,191,.5);background:rgba(8,26,28,.5)}
+[data-theme="3"] .slot .glyph{color:#9ee9e1;border:1px dashed rgba(45,212,191,.6)}
+[data-theme="3"] .dock{background:rgba(8,32,34,.85);border:1px solid rgba(45,212,191,.35);padding:8px 18px;border-radius:999px}
+[data-theme="3"] .hint{color:#a9e4de}
+
+/* ============ 主题 4 · 星图节点 ============ */
+[data-theme="4"]{background:#070a14;color:#e8f0ff}
+[data-theme="4"]::before{content:"";position:fixed;inset:0;background-image:radial-gradient(rgba(120,180,255,.25) 1px,transparent 1.4px);background-size:26px 26px;pointer-events:none}
+[data-theme="4"]::after{content:"";position:fixed;inset:0;background:radial-gradient(80% 60% at 50% 30%,rgba(70,120,255,.16),transparent 60%);pointer-events:none}
+[data-theme="4"] .brand-mark{background:#4f8cff;color:#070a14;box-shadow:0 0 16px rgba(79,140,255,.5)}
+[data-theme="4"] .brand-tx b{color:#fff}
+[data-theme="4"] .chip{background:rgba(10,16,34,.8);border:1px solid rgba(79,140,255,.4);color:#cfe0ff}
+[data-theme="4"] .chip s{background:#4f8cff;box-shadow:0 0 8px #4f8cff}
+[data-theme="4"] .grid{gap:34px}
+[data-theme="4"] .entry{background:rgba(12,18,38,.78);border:1.5px solid rgba(79,140,255,.4);border-radius:24px;backdrop-filter:blur(8px)}
+[data-theme="4"] .entry::before{content:"";position:absolute;top:-13px;left:50%;transform:translateX(-50%);width:26px;height:26px;border-radius:50%;background:var(--acc);box-shadow:0 0 18px var(--acc)}
+[data-theme="4"] .entry::after{content:"";position:absolute;top:-13px;left:50%;transform:translateX(-50%);width:46px;height:46px;border-radius:50%;border:1.5px solid rgba(var(--rg),.6);animation:ring 2.4s ease-out infinite}
+@keyframes ring{0%{transform:translate(-50%,50%) scale(.3);opacity:.9}100%{transform:translate(-50%,50%) scale(1.3);opacity:0}}
+[data-theme="4"] .entry:hover{border-color:var(--acc)}
+[data-theme="4"] .entry .glyph{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:rgba(var(--rg),.14);border:1.5px solid rgba(var(--rg),.45);color:var(--acc)}
+[data-theme="4"] .entry .tx b{color:#fff}
+[data-theme="4"] .entry .tx i{color:var(--acc)}
+[data-theme="4"] .go{background:var(--acc);color:#070a14}
+[data-theme="4"] .slot{border:1.5px dashed rgba(125,211,252,.5);background:rgba(12,18,38,.5)}
+[data-theme="4"] .slot .glyph{color:#7dd3fc;border:1.5px dashed rgba(125,211,252,.6)}
+[data-theme="4"] .dock{background:rgba(10,16,34,.8);border:1px solid rgba(79,140,255,.35);padding:8px 18px;border-radius:999px}
+[data-theme="4"] .hint{color:#bcd2ff}
+
+/* ============ 响应式 ============ */
+@media (max-width:860px){
+  .grid{grid-template-columns:1fr;gap:14px;padding:calc(72px + env(safe-area-inset-top)) 16px 76px;align-content:start;overflow:auto}
+  .entry{max-width:none;flex-direction:row;justify-content:flex-start;text-align:left;gap:14px;padding:16px 18px}
+  .entry .tx{flex-direction:column}
+  .go{position:static;margin-left:auto}
+  .brand-tx i{display:none}
+  .hint{font-size:11px}
+  [data-theme="4"] .entry::before,[data-theme="4"] .entry::after{display:none}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="stage">
-  <div class="mapbox" id="mapbox">
-    <img class="mapbg" src="assets/portal/bg-nightcity.webp" alt="赛博朋克夜城：三块发光地块" fetchpriority="high">
-    <div class="scan" aria-hidden="true"></div>
-    <div class="shade" aria-hidden="true"></div>
-    <div class="vig" aria-hidden="true"></div>
-
-    <!-- 01 电影院 -->
-    <a class="spot" data-key="cinema" style="--x:6;--y:19;--w:30;--h:44" href="https://tv8.us.ci/app.html" aria-label="电影院：点击播放音乐，再次点击进入">
-      <img class="bld" src="assets/portal/b-cinema.webp" alt="电影院大厦" draggable="false">
-      <span class="ping" aria-hidden="true"></span>
-      <span class="plate"><span class="plate__tx"><b>电影院</b><i>CINEMA // 私人放映室</i></span>
-        <span class="plate__go"><span class="go-t">进入</span> <svg viewBox="0 0 12 12" fill="none"><path d="M2 6h8M6.5 2.5 10 6 6.5 9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
-    </a>
-
-    <!-- 02 居家电视 -->
-    <a class="spot spot--tv" data-key="tv" style="--x:34;--y:40;--w:26;--h:46" href="https://v.tv8.us.ci/" aria-label="居家电视：点击播放音乐，再次点击进入">
-      <img class="bld" src="assets/portal/b-tv.webp" alt="居家电视大楼" draggable="false">
-      <span class="ping" aria-hidden="true"></span>
-      <span class="plate"><span class="plate__tx"><b>居家电视</b><i>HOME TV // 居家看电视</i></span>
-        <span class="plate__go"><span class="go-t">进入</span> <svg viewBox="0 0 12 12" fill="none"><path d="M2 6h8M6.5 2.5 10 6 6.5 9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
-    </a>
-
-    <!-- 03 游戏厅 -->
-    <a class="spot spot--arcade" data-key="arcade" style="--x:58;--y:19;--w:30;--h:43" href="https://g.tv8.us.ci/" aria-label="游戏厅：点击播放音乐，再次点击进入">
-      <img class="bld" src="assets/portal/b-arcade.webp" alt="游戏厅霓虹楼" draggable="false">
-      <span class="ping" aria-hidden="true"></span>
-      <span class="plate"><span class="plate__tx"><b>游戏厅</b><i>ARCADE // 狂嗨游戏厅</i></span>
-        <span class="plate__go"><span class="go-t">进入</span> <svg viewBox="0 0 12 12" fill="none"><path d="M2 6h8M6.5 2.5 10 6 6.5 9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
-    </a>
-
-    <!-- 预留：新模块节点（以后加建筑就照上面复制一个 spot） -->
-    <div class="plot" style="--x:42;--y:7;--w:16;--h:12" aria-hidden="true">
-      <s>＋</s><b>新模块预留</b><span>EMPTY SLOT</span>
-    </div>
-
-    <!-- 播放提示条 -->
-    <div class="toast" id="toast" role="status" aria-live="polite">
-      <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      <b id="toastTitle"></b>
-      <span class="sub" id="toastSub">正在播放 · 再点一次进入</span>
-    </div>
-  </div>
-</div>
-<div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-
 <header class="hud">
-  <a class="brand" href="https://tv8.us.ci/portal" aria-label="逍遥">
-    <span class="brand__ico"><svg viewBox="0 0 24 24" fill="none"><path d="M5 19v-6.5a7 7 0 0 1 14 0V19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M9.2 19v-6a2.8 2.8 0 0 1 5.6 0v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>
-    <span class="brand__tx"><b>逍遥</b><i>NIGHT CITY // GATEWAY</i></span>
-  </a>
-  <div class="hud__r">
-    <span class="chip"><s aria-hidden="true"></s>门禁已通过</span>
-    <time class="chip chip--t" id="clock">20:48</time>
-  </div>
+  <span class="brand"><span class="brand-mark" aria-hidden="true">逍</span><span class="brand-tx"><b>逍遥</b><i>GATEWAY</i></span></span>
+  <span class="chips"><span class="chip"><s></s>门禁已通过</span><time class="chip t" id="clock">--:--</time></span>
 </header>
 
-<footer class="dock" aria-label="去处图例">
-  <span class="dock__hint"><b>▸</b>点建筑放音乐 · 再点进入</span>
-  <a class="d-cinema" data-key="cinema" href="https://tv8.us.ci/app.html"><s></s><span class="di"><img src="assets/portal/ico-cinema.webp" alt=""></span><span class="dt">电影院<i>CINEMA</i><span class="armed-tip">♪ 播放中</span></span><span class="da"></span></a>
-  <a class="d-tv" data-key="tv" href="https://v.tv8.us.ci/"><s></s><span class="di"><img src="assets/portal/ico-tv.webp" alt=""></span><span class="dt">居家电视<i>HOME TV</i><span class="armed-tip">♪ 播放中</span></span><span class="da"></span></a>
-  <a class="d-arcade" data-key="arcade" href="https://g.tv8.us.ci/"><s></s><span class="di"><img src="assets/portal/ico-arcade.webp" alt=""></span><span class="dt">游戏厅<i>ARCADE</i><span class="armed-tip">♪ 播放中</span></span><span class="da"></span></a>
-  <span class="d-add">＋ 新模块预留</span>
-</footer>
+<main class="grid">
+  <!-- 01 电影院 -->
+  <a class="entry" href="https://tv8.us.ci/app.html" style="--acc:#ffd23f;--rg:255,210,63" aria-label="电影院：点击进入">
+    <span class="glyph"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18l29-7 5 8-29 7z"/><rect x="7" y="23" width="34" height="17" rx="2"/><path d="M13 13.5l3 5.5M20 11.8l3 5.5M27 10.1l3 5.5M13 28h10M13 32h16"/></svg></span>
+    <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <span class="tx"><b>电影院</b><i>私人放映室</i></span>
+    <span class="go" aria-hidden="true">→</span>
+  </a>
 
-<audio id="aud-cinema" src="assets/portal/music/cinema.mp3" preload="auto" loop></audio>
-<audio id="aud-tv" src="assets/portal/music/tv.mp3" preload="auto" loop></audio>
-<audio id="aud-arcade" src="assets/portal/music/arcade.mp3" preload="auto" loop></audio>
+  <!-- 02 居家电视 -->
+  <a class="entry" href="https://v.tv8.us.ci/" style="--acc:#3df2ff;--rg:61,242,255" aria-label="居家电视：点击进入">
+    <span class="glyph"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="12" width="30" height="22" rx="3"/><path d="M16 34l-4 7M32 34l4 7"/><path d="M17 19h14M17 24h9"/></svg></span>
+    <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <span class="tx"><b>居家电视</b><i>居家看电视</i></span>
+    <span class="go" aria-hidden="true">→</span>
+  </a>
+
+  <!-- 03 游戏厅 -->
+  <a class="entry" href="https://g.tv8.us.ci/" style="--acc:#ff3ea5;--rg:255,62,165" aria-label="游戏厅：点击进入">
+    <span class="glyph"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="21" width="28" height="15" rx="3"/><circle cx="24" cy="12" r="6"/><path d="M16 27h4M28 27h4M20 31h8"/></svg></span>
+    <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <span class="tx"><b>游戏厅</b><i>狂嗨游戏厅</i></span>
+    <span class="go" aria-hidden="true">→</span>
+  </a>
+
+  <!-- 预留：新模块入口（以后照上面复制一个 entry 改 href/颜色即可） -->
+  <div class="entry slot" aria-hidden="true"><span class="glyph">＋</span><span class="tx"><b>新模块预留</b><i>以后加入口 · 摆进来</i></span></div>
+</main>
+
+<footer class="dock"><span class="hint">点击任意入口 · 直接进入</span></footer>
+
 <script>
 (function(){
-  /* ============ 配置区：改这里就行 ============
-     MUSIC.src 填音乐文件路径（放在 assets/portal/music/ 下）。
-     没放音乐也不影响使用：第一次点仍然进入“待跳转”状态，第二次点照样跳转。 */
-  var PORTS = {
-    cinema: { name:'电影院',   href:'https://tv8.us.ci/app.html', title:'影院序曲', src:'assets/portal/music/cinema.mp3' },
-    tv:     { name:'居家电视', href:'https://v.tv8.us.ci/',       title:'客厅时光', src:'assets/portal/music/tv.mp3' },
-    arcade: { name:'游戏厅',   href:'https://g.tv8.us.ci/',       title:'街机狂潮', src:'assets/portal/music/arcade.mp3' }
-  };
-  var VOLUME = 0.65;
-
-  var MUSIC_EL = {
-    cinema: document.getElementById('aud-cinema'),
-    tv: document.getElementById('aud-tv'),
-    arcade: document.getElementById('aud-arcade')
-  };
-  var armed = null;        // 当前处于“音乐已放、等待再点进入”的建筑 key
-  var fadeTimer = null;
-  var seq = 0;             // 每次切换递增：旧的 play()/error 回调发现序号不对就直接忽略
-  var curAudio = null;     // 正在播放的那一个 audio 元素（同一时刻只会有一个）
-
-  var toast = document.getElementById('toast');
-  var toastTitle = document.getElementById('toastTitle');
-  var toastSub = document.getElementById('toastSub');
-
-  function nodes(key){
-    return document.querySelectorAll('[data-key="' + key + '"]');
-  }
-  function setGoText(key, txt){
-    nodes(key).forEach(function(n){
-      var t = n.querySelector('.go-t');
-      if (t) t.textContent = txt;
-    });
-  }
-  function fadeIn(a, ms){
-    clearInterval(fadeTimer);
-    var steps = Math.max(1, Math.round(ms / 30)), i = 0;
-    fadeTimer = setInterval(function(){
-      i++;
-      a.volume = Math.min(1, Math.max(0, VOLUME * (i / steps)));
-      if (i >= steps) clearInterval(fadeTimer);
-    }, 30);
-  }
-  function stopMusic(){
-    seq++;
-    clearInterval(fadeTimer);
-    if (curAudio){
-      curAudio.pause();
-      try { curAudio.currentTime = 0; } catch(e){}
-      curAudio.volume = 0;
-      curAudio = null;
-    }
-  }
-  function disarm(){
-    if (!armed) return;
-    var old = armed;
-    armed = null;
-    stopMusic();
-    nodes(old).forEach(function(n){ n.classList.remove('armed'); });
-    setGoText(old, '进入');
-    toast.classList.remove('show', 'muted');
-  }
-  function arm(key){
-    if (armed === key) return;
-    disarm();
-    var prt = PORTS[key];
-    var a = MUSIC_EL[key];
-    armed = key;
-    nodes(key).forEach(function(n){ n.classList.add('armed'); });
-    setGoText(key, '再点进入');
-    toastTitle.textContent = prt.title;
-    toastSub.textContent = '正在播放 · 再点一次进入';
-    toast.classList.remove('muted');
-    toast.classList.add('show');
-
-    // 切歌：先停其他，再播新的（同步调用 play，保证手机把它当作点击手势允许播放）
-    curAudio = a;
-    var my = seq;
-    a.volume = 0;
-    try { a.currentTime = 0; } catch(e){}
-    var pr;
-    try { pr = a.play(); } catch(e){ pr = null; }
-    if (pr && pr.then){
-      pr.then(function(){
-        if (my !== seq || armed !== key || curAudio !== a){ try{ a.pause(); }catch(e){} return; }
-        fadeIn(a, 500);
-      }).catch(function(){
-        if (my !== seq || armed !== key || curAudio !== a) return;
-        toast.classList.add('muted');
-        toastSub.textContent = '音乐加载失败 · 再点一次进入';
-      });
-    } else {
-      fadeIn(a, 500);
-    }
-  }
-  Object.keys(MUSIC_EL).forEach(function(k){
-    MUSIC_EL[k].addEventListener('error', function(){
-      if (armed !== k || curAudio !== MUSIC_EL[k]) return;
-      toast.classList.add('muted');
-      toastSub.textContent = '音乐加载失败 · 再点一次进入';
-    });
-  });
-
-  function onClick(e){
-    var a = e.target.closest ? e.target.closest('[data-key]') : null;
-    if (!a){
-      // 点了空白处：收手
-      if (armed){ e.preventDefault(); disarm(); }
-      return;
-    }
-    var key = a.getAttribute('data-key');
-    if (!PORTS[key]) return;
-    // 键盘回车（无鼠标点击细节）直接放行跳转，保证可访问性
-    if (e.detail === 0) return;
-    e.preventDefault();
-    if (armed === key){
-      // 第二次点击：停音乐，跳转
-      stopMusic();
-      var href = PORTS[key].href;
-      window.location.href = href;
-      return;
-    }
-    arm(key);
-  }
-  document.addEventListener('click', onClick, true);
-  document.addEventListener('keydown', function(e){
-    if (e.key === 'Escape' && armed) disarm();
-  });
-  window.addEventListener('pagehide', stopMusic);
-
-  // 实时时钟
+  /* 实时时钟 */
   var c = document.getElementById('clock');
   function tick(){
     var d = new Date();
-    c.textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    c.textContent = ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
   }
   tick(); setInterval(tick, 15000);
+
+  /* 进入小音效：WebAudio 合成短促上行音，无音频文件 */
+  var actx = null;
+  function blip(){
+    try{
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(520, actx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(880, actx.currentTime + 0.09);
+      g.gain.setValueAtTime(0.16, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.16);
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + 0.18);
+    }catch(e){}
+  }
+
+  /* 点击：小音效 → 直接跳转 */
+  document.querySelectorAll('.entry[href]').forEach(function(a){
+    a.addEventListener('click', function(e){
+      e.preventDefault();
+      blip();
+      setTimeout(function(){ location.href = a.href; }, 150);
+    });
+  });
 })();
 </script>
 </body>
