@@ -49,10 +49,14 @@ def ensure_repo(repo):
         with open(meta_path(repo), "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
     hdr = os.path.join(repo, "_headers")
-    if not os.path.exists(hdr):
-        src_hdr = os.path.join(os.path.dirname(ROOT_DIR), "xiaoyao-list", "_headers")
-        if os.path.exists(src_hdr):
-            shutil.copy2(src_hdr, hdr)
+    # 单条规则同时覆盖 meta 与分页：重复规则会让 CF 合并出 "*, *" 非法 ACAO 头，浏览器 CORS 直接拦掉
+    hdr_body = "/list/*\n  Cache-Control: public, max-age=300, s-maxage=86400\n  Access-Control-Allow-Origin: *\n"
+    cur = ""
+    if os.path.exists(hdr):
+        cur = open(hdr, encoding="utf-8").read()
+    if cur != hdr_body:
+        with open(hdr, "w", encoding="utf-8") as f:
+            f.write(hdr_body)
 
 
 def read_meta(repo):
