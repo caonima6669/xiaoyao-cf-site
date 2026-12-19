@@ -58,32 +58,96 @@
   var D_STARS = '<span class="ac-stars ac-stars-d"><i>★</i><i>★</i><i>★</i><i>★</i></span>';
 
   /* =========================================================
-     换肤按钮
+     换肤按钮（左下角圆形衣服图标，随主题变色）+ 皮肤选择弹窗
      ========================================================= */
   var toggleBtn = null;
+  var modal = null;
+  var ICON_O = '<svg class="ico-o" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 3.8 4 6.1l-1.8 3.7 2.9 1.4v8.9h13.8v-8.9l2.9-1.4L20 6.1l-4.2-2.3c-.5 1.6-2 2.6-3.8 2.6s-3.3-1-3.8-2.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.3 7.6c.8.9 1.7 1.3 2.7 1.3s1.9-.4 2.7-1.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".72"/></svg>';
+  var ICON_A = '<svg class="ico-a" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><g fill="currentColor"><rect x="8" y="0" width="8" height="2"/><rect x="6" y="2" width="12" height="2"/><rect x="4" y="4" width="16" height="2"/><rect x="2" y="6" width="20" height="2"/><rect x="0" y="8" width="24" height="2"/><rect x="0" y="10" width="4" height="2"/><rect x="6" y="10" width="12" height="2"/><rect x="20" y="10" width="4" height="2"/><rect x="6" y="12" width="12" height="2"/><rect x="6" y="14" width="12" height="2"/><rect x="6" y="16" width="12" height="2"/><rect x="6" y="18" width="12" height="2"/><rect x="6" y="20" width="12" height="2"/><rect x="6" y="22" width="12" height="2"/></g><rect x="11" y="2" width="2" height="4" fill="#2b1a78"/><rect x="9" y="13" width="6" height="2" fill="#ff7a1a"/><rect x="9" y="17" width="2" height="2" fill="#ff7a1a"/></svg>';
+
+  function skinOptHtml(id, name, en, desc) {
+    return '<button type="button" class="skin-opt" data-pick="' + id + '">' +
+      '<span class="pv pv-' + id + '"><u></u><u></u><u></u></span>' +
+      '<b>' + name + '<em>' + en + '</em></b>' +
+      '<small>' + desc + '</small>' +
+    '</button>';
+  }
+  function buildModal() {
+    if (modal) return;
+    modal = document.createElement('div');
+    modal.id = 'skinModal';
+    modal.className = 'skin-modal';
+    modal.setAttribute('aria-hidden', 'true');
+    modal.innerHTML =
+      '<div class="skin-mask" data-skin-close></div>' +
+      '<div class="skin-dialog" role="dialog" aria-modal="true" aria-labelledby="skinDlgTitle">' +
+        '<div class="skin-dlg-head">' +
+          '<div><b id="skinDlgTitle">选择皮肤</b><em>CHOOSE YOUR THEME</em></div>' +
+          '<button type="button" class="skin-close" data-skin-close aria-label="关闭">×</button>' +
+        '</div>' +
+        '<div class="skin-opts">' +
+          skinOptHtml('orig', '原版', 'ORIGINAL', '站点默认 · 暗炭深色 × 影院红') +
+          skinOptHtml('arcade', '街机', 'ARCADE', '15 号效果图 · 全紫机柜 × 像素选片') +
+        '</div>' +
+        '<div class="skin-dlg-foot">选择后立即生效，并记住你的皮肤偏好</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (e) {
+      if (e.target.closest('[data-skin-close]')) { toggleModal(false); return; }
+      var opt = e.target.closest('[data-pick]');
+      if (opt) pickSkin(opt.getAttribute('data-pick'));
+    });
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'Escape' || e.keyCode === 27) && modal && modal.classList.contains('is-open')) toggleModal(false);
+    });
+  }
+  function toggleModal(open) {
+    if (!modal) return;
+    if (open) paintToggle();
+    modal.classList.toggle('is-open', open);
+    modal.setAttribute('aria-hidden', String(!open));
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(open));
+    document.documentElement.classList.toggle('skin-modal-open', open);
+  }
+  function pickSkin(v) {
+    if (v === readSkin()) { toggleModal(false); return; }
+    try {
+      if (v === 'arcade') localStorage.setItem(KEY, 'arcade');
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+    if (v === 'arcade') root.setAttribute('data-skin', 'arcade'); else root.removeAttribute('data-skin');
+    location.reload();
+  }
   function buildToggle() {
     if (toggleBtn) return;
     toggleBtn = document.createElement('button');
     toggleBtn.id = 'skinToggle';
     toggleBtn.type = 'button';
     toggleBtn.className = 'skin-toggle';
-    toggleBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 8.2h9.6a4.4 4.4 0 0 1 4.3 3.5l.9 4.6a2.6 2.6 0 0 1-4.6 2.1l-1.5-1.9H7.9l-1.5 1.9a2.6 2.6 0 0 1-4.6-2.1l.9-4.6a4.4 4.4 0 0 1 4.3-3.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7.4 11.4v3M5.9 12.9h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="15.2" cy="12" r="1" fill="currentColor"/><circle cx="17.6" cy="14" r="1" fill="currentColor"/></svg><span class="st-label"></span>';
-    toggleBtn.addEventListener('click', function () {
-      var next = isArcade() ? 'orig' : 'arcade';
-      try { localStorage.setItem(KEY, next); } catch (e) {}
-      if (next === 'arcade') root.setAttribute('data-skin', 'arcade');
-      else root.removeAttribute('data-skin');
-      location.reload();
+    toggleBtn.setAttribute('aria-haspopup', 'dialog');
+    toggleBtn.setAttribute('aria-expanded', 'false');
+    toggleBtn.innerHTML = ICON_O + ICON_A;
+    toggleBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!modal) buildModal();
+      toggleModal(!modal.classList.contains('is-open'));
     });
     document.body.appendChild(toggleBtn);
+    buildModal();
     paintToggle();
   }
   function paintToggle() {
     if (!toggleBtn) return;
-    var lb = toggleBtn.querySelector('.st-label');
-    if (lb) lb.textContent = isArcade() ? '原版皮肤' : '街机皮肤';
-    toggleBtn.setAttribute('aria-label', isArcade() ? '切换到原版皮肤' : '切换到街机皮肤');
-    toggleBtn.classList.toggle('is-arcade', isArcade());
+    var arc = isArcade();
+    var name = arc ? '街机 ARCADE' : '原版';
+    toggleBtn.setAttribute('aria-label', '切换皮肤（当前：' + name + '）');
+    toggleBtn.setAttribute('title', '切换皮肤（当前：' + name + '）');
+    if (modal) {
+      var opts = modal.querySelectorAll('.skin-opt');
+      for (var i = 0; i < opts.length; i++) {
+        opts[i].classList.toggle('is-cur', opts[i].getAttribute('data-pick') === (arc ? 'arcade' : 'orig'));
+      }
+    }
   }
 
   /* =========================================================
@@ -111,12 +175,68 @@
           '<div class="ac-time" aria-hidden="true">TIME<b>99</b></div>' +
           '<a href="#/browse/anime" data-ac="anime">动漫</a>' +
           '<a href="#/browse/variety" data-ac="variety">综艺</a>' +
-          '<a href="#/browse/all" data-ac="all">片单</a>' +
+          '<button type="button" class="ac-srcbtn" id="acNavSrc" data-ac="src" aria-haspopup="true" aria-expanded="false">换线路</button>' +
         '</nav>' +
       '</div>';
     shell.insertBefore(h, shell.firstChild);
     var coin = document.getElementById('acCoin');
     if (coin) coin.addEventListener('click', function () { location.hash = '#/search'; });
+    var srcBtn = document.getElementById('acNavSrc');
+    if (srcBtn) srcBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleSrcFromNav(srcBtn);
+    });
+  }
+
+  /* ---------- 换线路：复用站内 #sourceMenu 线路切换菜单 ---------- */
+  function placeSrcMenu(btn) {
+    var menu = document.getElementById('sourceMenu');
+    if (!menu || !btn) return;
+    var r = btn.getBoundingClientRect();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var mw = Math.min(360, vw - 16);
+    menu.style.left = '-9999px';
+    menu.style.top = '0px';
+    menu.style.right = 'auto';
+    menu.style.bottom = 'auto';
+    menu.style.width = mw + 'px';
+    var mh = menu.offsetHeight || 320;
+    var cx = r.left + r.width / 2;
+    var left = Math.round(Math.min(Math.max(8, cx - mw / 2), vw - mw - 8));
+    var top = Math.round(r.bottom + 10);
+    if (top + mh > vh - 8) top = Math.round(Math.max(8, r.top - mh - 10));
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    menu.style.maxHeight = Math.max(140, vh - top - (vw <= 760 ? 70 : 12)) + 'px';
+    menu.style.overflowY = 'auto';
+  }
+  function toggleSrcFromNav(btn) {
+    var pill = document.getElementById('sourcePill');
+    var menu = document.getElementById('sourceMenu');
+    if (!pill || !menu) return;
+    pill.click(); // 站内原生逻辑：开关菜单 / 刷新延迟状态
+    if (menu.classList.contains('is-open')) {
+      placeSrcMenu(btn);
+      requestAnimationFrame(function () { if (menu.classList.contains('is-open')) placeSrcMenu(btn); });
+    }
+  }
+
+  /* ---------- 全紫街机机柜背景 + PC 端等比缩放（1440×1000 设计稿） ---------- */
+  function buildCabBg() {
+    if (document.querySelector('.ac-cab-bg')) return;
+    var d = document.createElement('div');
+    d.className = 'ac-cab-bg';
+    d.setAttribute('aria-hidden', 'true');
+    document.body.insertBefore(d, document.body.firstChild);
+  }
+  function applyZoom() {
+    if (!isArcade()) return;
+    var w = window.innerWidth, h = window.innerHeight;
+    if (w <= 760) { root.style.removeProperty('--ac-zoom'); return; }
+    var z = Math.min(w / 1440, h / 1000);
+    z = Math.max(0.8, Math.min(1.6, z));
+    root.style.setProperty('--ac-zoom', String(Math.round(z * 10000) / 10000));
   }
 
   /* =========================================================
@@ -358,9 +478,24 @@
     buildToggle();
     if (!isArcade()) return;
     buildHeader();
+    buildCabBg();
+    applyZoom();
+    window.addEventListener('resize', applyZoom);
+    window.addEventListener('orientationchange', applyZoom);
     if (view) {
       var ob = new MutationObserver(function () { scheduleCheck(); });
       ob.observe(view, { childList: true });
+    }
+    var sm = document.getElementById('sourceMenu');
+    if (sm && window.MutationObserver) {
+      new MutationObserver(function () {
+        var b = document.getElementById('acNavSrc');
+        if (b) {
+          var on = sm.classList.contains('is-open');
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-expanded', String(on));
+        }
+      }).observe(sm, { attributes: true, attributeFilter: ['class'] });
     }
     window.addEventListener('hashchange', syncRoute);
     syncRoute();
