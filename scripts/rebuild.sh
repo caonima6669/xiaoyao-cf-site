@@ -63,7 +63,7 @@ run_match() {
 }
 
 run_detail() {
-  local srcs="${ONLY:-lz,ff,yy,hy,ry,bd,hh,sub,jy,bf,kc}"
+  local srcs="${ONLY:-lz,ff,yy,hy,ry,bd,hh,sub,jy,bf,kc,mg,zy}"
   echo "==> [detail] 重建详情桶仓 $DETAIL_DIR（srcs=$srcs）"
   python3 scripts/build_detail_new_sources.py --srcs "$srcs" --out "$DETAIL_DIR"
 }

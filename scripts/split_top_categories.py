@@ -19,7 +19,7 @@ OUT = os.path.join(DATA, "topcat")
 # Dedicated shard repo (large bodies live here, not in the main repo).
 SHARD = os.environ.get("SHARD_DIR") or os.path.join(ROOT, "..", "mujian-shard-04")
 LIMIT = 120
-SOURCES = ("lz", "ff", "yy", "hy", "ry", "bd", "hh", "sub", "jy", "bf", "kc")
+SOURCES = ("lz", "ff", "yy", "hy", "ry", "bd", "hh", "sub", "jy", "bf", "kc", "mg", "zy")
 
 
 def shard_path(file, source):

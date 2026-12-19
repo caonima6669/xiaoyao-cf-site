@@ -15,7 +15,7 @@ import type_rules  # noqa: E402
 
 TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
 CONFIG_PATH = os.path.join(ROOT, "assets", "js", "config.js")
-SOURCES = ["lz", "ff", "yy", "hy", "ry", "bd", "hh", "sub", "jy", "bf", "kc"]
+SOURCES = ["lz", "ff", "yy", "hy", "ry", "bd", "hh", "sub", "jy", "bf", "kc", "mg", "zy"]
 
 OVERRIDES = {
     ("yy", 19): ("movie", "ethic"),   # 优质（yy）福利 -> 伦理
@@ -79,6 +79,9 @@ def main():
             try:
                 tid = int(tid_s)
             except ValueError:
+                continue
+            if tid == 0:
+                # 0 = 上游未分类占位：不入类型表（不参与分类 id 过滤），由 type_rules 兜底归 movie
                 continue
             if (src, tid) in OVERRIDES:
                 cat, sub = OVERRIDES[(src, tid)]

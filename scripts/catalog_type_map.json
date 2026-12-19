@@ -2069,6 +2069,446 @@
         "cat": "sports",
         "sub": "football"
       }
+    },
+    "mg": {
+      "20": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "21": {
+        "cat": "tv",
+        "sub": ""
+      },
+      "22": {
+        "cat": "variety",
+        "sub": ""
+      },
+      "23": {
+        "cat": "anime",
+        "sub": ""
+      },
+      "24": {
+        "cat": "short",
+        "sub": ""
+      },
+      "25": {
+        "cat": "movie",
+        "sub": "action"
+      },
+      "26": {
+        "cat": "movie",
+        "sub": "comedy"
+      },
+      "27": {
+        "cat": "movie",
+        "sub": "romance"
+      },
+      "28": {
+        "cat": "movie",
+        "sub": "scifi"
+      },
+      "29": {
+        "cat": "movie",
+        "sub": "horror"
+      },
+      "30": {
+        "cat": "movie",
+        "sub": "drama"
+      },
+      "31": {
+        "cat": "movie",
+        "sub": "war"
+      },
+      "33": {
+        "cat": "tv",
+        "sub": "mainland"
+      },
+      "34": {
+        "cat": "tv",
+        "sub": "hktw"
+      },
+      "35": {
+        "cat": "tv",
+        "sub": "jpk"
+      },
+      "36": {
+        "cat": "tv",
+        "sub": "western"
+      },
+      "37": {
+        "cat": "tv",
+        "sub": "hktw"
+      },
+      "38": {
+        "cat": "tv",
+        "sub": "jpk"
+      },
+      "39": {
+        "cat": "tv",
+        "sub": "overseas"
+      },
+      "40": {
+        "cat": "tv",
+        "sub": "thai"
+      },
+      "41": {
+        "cat": "variety",
+        "sub": "mainland"
+      },
+      "42": {
+        "cat": "variety",
+        "sub": "hktw"
+      },
+      "43": {
+        "cat": "variety",
+        "sub": "jpk"
+      },
+      "44": {
+        "cat": "variety",
+        "sub": "western"
+      },
+      "45": {
+        "cat": "anime",
+        "sub": "domestic"
+      },
+      "46": {
+        "cat": "anime",
+        "sub": "jpk"
+      },
+      "47": {
+        "cat": "anime",
+        "sub": "western"
+      },
+      "48": {
+        "cat": "anime",
+        "sub": "hktw"
+      },
+      "49": {
+        "cat": "anime",
+        "sub": "overseas"
+      },
+      "50": {
+        "cat": "short",
+        "sub": ""
+      },
+      "51": {
+        "cat": "short",
+        "sub": ""
+      },
+      "52": {
+        "cat": "short",
+        "sub": ""
+      },
+      "53": {
+        "cat": "short",
+        "sub": ""
+      },
+      "54": {
+        "cat": "short",
+        "sub": ""
+      },
+      "55": {
+        "cat": "short",
+        "sub": ""
+      },
+      "56": {
+        "cat": "short",
+        "sub": ""
+      },
+      "57": {
+        "cat": "short",
+        "sub": ""
+      },
+      "58": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "59": {
+        "cat": "short",
+        "sub": ""
+      },
+      "60": {
+        "cat": "anime",
+        "sub": "ai"
+      },
+      "61": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "62": {
+        "cat": "variety",
+        "sub": ""
+      },
+      "63": {
+        "cat": "short",
+        "sub": ""
+      },
+      "64": {
+        "cat": "doc",
+        "sub": ""
+      },
+      "69": {
+        "cat": "movie",
+        "sub": "ethic"
+      },
+      "70": {
+        "cat": "movie",
+        "sub": "ethic"
+      },
+      "71": {
+        "cat": "movie",
+        "sub": "ethic"
+      },
+      "72": {
+        "cat": "anime",
+        "sub": ""
+      },
+      "76": {
+        "cat": "short",
+        "sub": ""
+      },
+      "77": {
+        "cat": "short",
+        "sub": ""
+      },
+      "78": {
+        "cat": "short",
+        "sub": ""
+      },
+      "79": {
+        "cat": "short",
+        "sub": ""
+      },
+      "80": {
+        "cat": "short",
+        "sub": ""
+      },
+      "81": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "82": {
+        "cat": "tv",
+        "sub": ""
+      },
+      "83": {
+        "cat": "movie",
+        "sub": "ethic"
+      },
+      "65": {
+        "cat": "movie",
+        "sub": "ethic"
+      },
+      "68": {
+        "cat": "movie",
+        "sub": "ethic"
+      }
+    },
+    "zy": {
+      "1": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "2": {
+        "cat": "tv",
+        "sub": ""
+      },
+      "3": {
+        "cat": "variety",
+        "sub": ""
+      },
+      "4": {
+        "cat": "anime",
+        "sub": ""
+      },
+      "5": {
+        "cat": "movie",
+        "sub": "ethic"
+      },
+      "6": {
+        "cat": "movie",
+        "sub": "action"
+      },
+      "7": {
+        "cat": "movie",
+        "sub": "comedy"
+      },
+      "8": {
+        "cat": "movie",
+        "sub": "romance"
+      },
+      "9": {
+        "cat": "movie",
+        "sub": "scifi"
+      },
+      "10": {
+        "cat": "movie",
+        "sub": "horror"
+      },
+      "11": {
+        "cat": "movie",
+        "sub": "drama"
+      },
+      "12": {
+        "cat": "movie",
+        "sub": "war"
+      },
+      "13": {
+        "cat": "tv",
+        "sub": "mainland"
+      },
+      "14": {
+        "cat": "tv",
+        "sub": "hktw"
+      },
+      "15": {
+        "cat": "tv",
+        "sub": "jpk"
+      },
+      "16": {
+        "cat": "tv",
+        "sub": "western"
+      },
+      "17": {
+        "cat": "sports",
+        "sub": ""
+      },
+      "18": {
+        "cat": "sports",
+        "sub": "basketball"
+      },
+      "20": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "21": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "22": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "23": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "24": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "25": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "26": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "27": {
+        "cat": "doc",
+        "sub": ""
+      },
+      "28": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "29": {
+        "cat": "anime",
+        "sub": ""
+      },
+      "30": {
+        "cat": "tv",
+        "sub": "hktw"
+      },
+      "31": {
+        "cat": "tv",
+        "sub": "jpk"
+      },
+      "32": {
+        "cat": "tv",
+        "sub": "overseas"
+      },
+      "33": {
+        "cat": "tv",
+        "sub": "thai"
+      },
+      "34": {
+        "cat": "variety",
+        "sub": "mainland"
+      },
+      "35": {
+        "cat": "variety",
+        "sub": "hktw"
+      },
+      "36": {
+        "cat": "variety",
+        "sub": "jpk"
+      },
+      "37": {
+        "cat": "variety",
+        "sub": "western"
+      },
+      "38": {
+        "cat": "anime",
+        "sub": "domestic"
+      },
+      "39": {
+        "cat": "anime",
+        "sub": "western"
+      },
+      "40": {
+        "cat": "anime",
+        "sub": "jpk"
+      },
+      "41": {
+        "cat": "sports",
+        "sub": "football"
+      },
+      "42": {
+        "cat": "sports",
+        "sub": "basketball"
+      },
+      "43": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "45": {
+        "cat": "movie",
+        "sub": ""
+      },
+      "46": {
+        "cat": "short",
+        "sub": ""
+      },
+      "47": {
+        "cat": "short",
+        "sub": ""
+      },
+      "48": {
+        "cat": "short",
+        "sub": ""
+      },
+      "49": {
+        "cat": "short",
+        "sub": ""
+      },
+      "50": {
+        "cat": "short",
+        "sub": ""
+      },
+      "51": {
+        "cat": "short",
+        "sub": ""
+      },
+      "52": {
+        "cat": "short",
+        "sub": ""
+      },
+      "53": {
+        "cat": "short",
+        "sub": ""
+      }
     }
   }
 }
