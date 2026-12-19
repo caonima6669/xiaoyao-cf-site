@@ -13,32 +13,22 @@ Output:
 
 说明：
   - 分类映射读 scripts/catalog_type_map.json（map[src][tid] = {cat, sub}）；
-    映射缺失时按 type_name 关键词兜底归类；归类为 blocked 的条目直接剔除。
-  - 屏蔽规则（BLOCK_IDS / BLOCK_WORDS）与 scripts/auto_update.py 保持同步，勿复制第二份规则源。
+    映射缺失时按 scripts/type_rules.py 兜底归类。全站不屏蔽任何内容。
 """
 import argparse
 import json
 import os
 import re
+import sys
 import time
 from datetime import datetime, timedelta, timezone
 
-import requests
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import type_rules  # noqa: E402
+
 PAGES_INDEX = os.path.join(ROOT, "data", "pages", "index.json")
 TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
-
-# 与 auto_update.py + config.js BLOCK_WORDS 取并集，保持前端/索引口径一致
-BLOCK_WORDS = re.compile(
-    r"福利|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級|电影解说|解说|预告", re.I
-)
-BLOCK_IDS = {
-    "lz": {45}, "ff": {35, 45}, "yy": {19, 118, 93},
-    "hy": {49, 31}, "ry": {35, 45}, "bd": set(), "hh": {39},
-    "sub": {28, 44}, "jy": {31, 47},
-    "bf": {51, 52}, "kc": {51, 53, 61, 73},
-}
 
 RAW_REPOS = {"jy": "mujian-shard-04"}
 HEADERS = {"user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"}
@@ -67,26 +57,6 @@ def norm_area(raw):
     return "其它"
 
 
-def classify_fallback(type_name):
-    """config.js classifyType 的 Python 复刻；返回主分类或 ''。"""
-    s = str(type_name or "")
-    if re.search(r"短剧", s):
-        return "short"
-    if re.search(r"动漫|动画|漫剧", s):
-        return "anime"
-    if re.search(r"综艺", s):
-        return "variety"
-    if re.search(r"纪录|记录", s):
-        return "doc"
-    if re.search(r"福利|擦边|擦邊", s):
-        return "blocked"
-    if re.search(r"剧|连续", s):
-        return "tv"
-    if re.search(r"电影|片", s):
-        return "movie"
-    return "other"
-
-
 def shard_urls(src, file):
     yield f"https://xiaoyao-{src}.pages.dev/data/{file}"
     repo = RAW_REPOS.get(src)
@@ -95,6 +65,10 @@ def shard_urls(src, file):
 
 
 def fetch_shard(src, file, cache_dir, timeout=180):
+    local = os.path.join(ROOT, "data", "pages", file)
+    if os.path.exists(local):
+        with open(local, encoding="utf-8") as f:
+            return json.load(f)
     cache_path = os.path.join(cache_dir, f"{src}_" + file.replace("/", "_"))
     if os.path.exists(cache_path) and os.path.getsize(cache_path) > 1000:
         with open(cache_path, encoding="utf-8") as f:
@@ -103,6 +77,7 @@ def fetch_shard(src, file, cache_dir, timeout=180):
     for url in shard_urls(src, file):
         for attempt in range(3):
             try:
+                import requests
                 r = requests.get(url, headers=HEADERS, timeout=timeout)
                 if r.status_code != 200:
                     raise RuntimeError(f"HTTP {r.status_code}")
@@ -126,8 +101,7 @@ ETHIC_DIR = os.path.join(ROOT, "data", "ethic")
 
 
 def to_record(x, src, tmap):
-    """分片原始条目 → (排序元组, 主分类, 子分类)；不符合入库规则返回 None。
-    子分类按 type_id 的映射归组，口径与主分类一致。"""
+    """分片原始条目 → (排序元组, 主分类, 子分类)；不屏蔽任何内容。"""
     if not isinstance(x, dict):
         return None
     vid = str(x.get("vod_id") or "")
@@ -141,13 +115,8 @@ def to_record(x, src, tmap):
     except (TypeError, ValueError):
         tid = 0
     type_name = clean(x.get("type_name"), 60)
-    if tid in BLOCK_IDS.get(src, set()) or BLOCK_WORDS.search(type_name + " " + name):
-        return None
-    mapped = tmap.get(str(tid)) or tmap.get(tid)
-    cat = mapped["cat"] if isinstance(mapped, dict) else ""
+    cat, sub, _mapped = type_rules.classify(src, tid, type_name)
     if not cat:
-        cat = classify_fallback(type_name)
-    if cat == "blocked":
         return None
     pic = str(x.get("vod_pic") or "").strip()
     if pic.startswith("//"):
@@ -167,7 +136,6 @@ def to_record(x, src, tmap):
     ]
     # 内部保留更新时间用于排序，落盘前去掉
     tup = (str(x.get("vod_time") or ""), vid, record)
-    sub = mapped.get("sub") if isinstance(mapped, dict) else ""
     return tup, cat, sub or ""
 
 

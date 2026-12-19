@@ -10,15 +10,15 @@
 #   bash scripts/rebuild.sh --stage list --only bf,kc --deploy
 #
 # 阶段（按依赖顺序）：
-#   catalog  合并 bf/kc 分片进 data/catalog（清 jl 遗留，幂等）→ 重建搜索索引 → 重建匹配索引
-#   detail   bf/kc 详情桶（build_detail_new_sources.py，全量直建；不再用旧 build_detail_buckets.py）
+#   catalog  从本地全量分片重建 data/catalog（无屏蔽、全 11 源）→ 搜索索引 → 匹配索引
+#   detail   全 11 源详情桶（build_detail_new_sources.py，全量直建）
 #   list     片库分页仓池 xiaoyao-list2~6（update_list_sources.py 选仓/迁移，95% 自动滚下一仓）
 #   topcat   分类首屏 + counts.json（split_top_categories.py --counts）
 #   all      以上全部
 #
 # 重要口径：
-#   - catalog 不要再用 build_catalog_index.py 整盘重扫：分片里没有伦理补录行，会丢数据。
-#   - data/pages/ 不进部署包（--exclude=pages/）；data/top-*.json、latest*.json 前端不读也不上传。
+#   - 全量抓取后用 scripts/crawl_source.py 生成 data/pages 分片，再重建 catalog/detail/list/topcat。
+#   - data/pages/ 不进部署包；data/top-*.json、latest*.json、catalog-*.json 前端不读也不上传。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -49,8 +49,8 @@ command -v wrangler >/dev/null || { echo "缺 wrangler" >&2; exit 1; }
 [[ -f "$HOME/.cf_token" ]] || { echo "缺 ~/.cf_token" >&2; exit 1; }
 
 run_catalog() {
-  echo "==> [catalog] 合并 bf/kc 分片进 data/catalog（幂等）"
-  python3 scripts/merge_catalog_sources.py
+  echo "==> [catalog] 从本地全量分片重建 data/catalog（11 源，无屏蔽）"
+  python3 scripts/build_catalog_index.py
   echo "==> [catalog] 重建搜索索引 data/catalog/search"
   python3 scripts/build_catalog_search.py
   echo "==> [match] 重建多源匹配索引 data/match"
@@ -63,7 +63,7 @@ run_match() {
 }
 
 run_detail() {
-  local srcs="${ONLY:-bf,kc}"
+  local srcs="${ONLY:-lz,ff,yy,hy,ry,bd,hh,sub,jy,bf,kc}"
   echo "==> [detail] 重建详情桶仓 $DETAIL_DIR（srcs=$srcs）"
   python3 scripts/build_detail_new_sources.py --srcs "$srcs" --out "$DETAIL_DIR"
 }

@@ -25,6 +25,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import type_rules  # noqa: E402
 DATA = os.path.join(ROOT, os.environ.get("DATA_DIR") or "data")
 MAX_PAGES = max(1, int(os.environ.get("MAX_PAGES") or "10"))
 CST = timezone(timedelta(hours=8))
@@ -49,8 +51,9 @@ JY = "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/xml/"
 BF = "https://apibfzy.com/api.php/provide/vod/at/xml/"
 KC = "https://caiji.kuaichezy.top/api.php/provide/vod/from/kcm3u8/at/xml/"
 
-BLOCK_WORDS = re.compile(r"福利|擦边|擦邊|情色|成人|里番|写真|裸|約炮|约炮|色情|三级|三級", re.I)
-BLOCK_IDS = {"lz": {45}, "ff": {35, 45}, "yy": {19, 118, 93}, "hy": {49, 31}, "ry": {35, 45}, "bd": set(), "hh": {39}, "sub": {28, 44}, "jy": {31, 47}, "bf": {51, 52}, "kc": {51, 53, 61, 73}}
+# 全站不屏蔽任何内容
+BLOCK_WORDS = re.compile(r"(?!x)x")
+BLOCK_IDS = {}
 HY_TYPE_CAT = {
     3: "tv", 4: "tv", 5: "tv", 6: "tv", 7: "tv", 20: "tv", 28: "tv",
     9: "movie", 10: "movie", 11: "movie", 12: "movie", 13: "movie",
@@ -213,8 +216,8 @@ def classify(name):
         return "variety"
     if re.search(r"纪录|记录", text):
         return ""
-    if re.search(r"福利|擦边|擦邊", text):
-        return "blocked"
+    if re.search(r"福利|擦边|擦邊|伦理|倫理", text):
+        return "movie"
     if re.search(r"剧|连续", text):
         return "tv"
     if re.search(r"电影|片", text):
@@ -236,15 +239,14 @@ SUB_TYPE_CAT = {
 
 def category(item):
     src = item.get("source")
-    if src in ("hy", "ry", "bd", "hh", "sub", "jy", "bf", "kc"):
-        table = {"hy": HY_TYPE_CAT, "ry": RY_TYPE_CAT, "bd": BD_TYPE_CAT, "hh": HH_TYPE_CAT, "sub": SUB_TYPE_CAT, "jy": JY_TYPE_CAT, "bf": BF_TYPE_CAT, "kc": KC_TYPE_CAT}[src]
-        try:
-            return table.get(int(item.get("type_id") or 0), "")
-        except (TypeError, ValueError):
-            return ""
+    try:
+        tid = int(item.get("type_id") or 0)
+    except (TypeError, ValueError):
+        tid = 0
+    cat, _sub, _mapped = type_rules.classify(src, tid, item.get("type_name"))
+    if cat:
+        return cat
     c = classify(item.get("type_name"))
-    if c == "blocked":
-        return ""
     if c:
         return c
     try:
@@ -267,8 +269,6 @@ def item_from_json(v, source):
     except (TypeError, ValueError):
         tid, tid1 = 0, 0
     type_name = s(v.get("type_name"), 60)
-    if tid in BLOCK_IDS.get(source, set()) or BLOCK_WORDS.search(type_name):
-        return None
     pic = s(v.get("vod_pic"), 500)
     if pic.startswith("//"):
         pic = "https:" + pic
@@ -439,8 +439,8 @@ def update_home(source, fresh):
     return True
 
 
-CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "bf", "kc"]
-CATALOG_SOURCE_BIT = {"lz": 1, "ff": 2, "hy": 4, "ry": 8, "bd": 16, "hh": 32, "jy": 64, "yy": 128, "bf": 256, "kc": 1024}
+CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc"]
+CATALOG_SOURCE_BIT = {"lz": 1, "ff": 2, "hy": 4, "ry": 8, "bd": 16, "hh": 32, "jy": 64, "yy": 128, "sub": 256, "bf": 512, "kc": 1024}
 CATALOG_TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
 
 
@@ -450,8 +450,11 @@ def catalog_title_key(name):
     return t.lower()
 
 
-def catalog_classify(tname):
+def catalog_classify(src, tid, tname):
     t = tname or ""
+    cat, _sub, _mapped = type_rules.classify(src, tid, t)
+    if cat:
+        return cat
     if re.search(r"足球|篮球|网球|斯诺克|台球|体育", t):
         return "sports"
     if re.search(r"短剧", t):
@@ -462,13 +465,13 @@ def catalog_classify(tname):
         return "variety"
     if re.search(r"纪录|记录", t):
         return "doc"
-    if re.search(r"福利|擦边|擦邊", t):
-        return "blocked"
+    if re.search(r"福利|擦边|擦邊|伦理|倫理", t):
+        return "movie"
     if re.search(r"剧|连续", t):
         return "tv"
     if re.search(r"电影|片", t):
         return "movie"
-    return "other"
+    return "movie"
 
 
 def catalog_episodes(it):
@@ -526,9 +529,8 @@ def update_catalog(fresh_by_source):
                 cat = mapping.get("cat") or ""
                 subkey = mapping.get("sub") or ""
             else:
-                cat = catalog_classify(it.get("type_name"))
-                subkey = ""
-            if cat == "blocked" or not cat:
+                cat, subkey, _mapped = type_rules.classify(source, int(tid or 0), it.get("type_name"))
+            if not cat:
                 continue
             if cat not in docs:
                 doc = load(f"catalog/{cat}.json", None)

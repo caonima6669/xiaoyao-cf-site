@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Shared source type-id -> (main category, subcategory) mapping.
+
+The canonical table lives in scripts/catalog_type_map.json.  Old builds used
+small per-script maps that silently dropped many type ids (especially the
+ethics / trailer / commentary / short-drama ids).  This helper keeps a single
+fallback rule set so the full crawl, catalog builder and list builder classify
+the same way.
+"""
+import json
+import os
+import re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
+
+# Explicit user/business overrides not present in the old table.
+OVERRIDES = {
+    # 优质(yy) 「福利」绑定到「伦理」
+    "yy": {19: {"cat": "movie", "sub": "ethic"}},
+}
+
+try:
+    with open(TYPE_MAP_PATH, encoding="utf-8") as _f:
+        _DOC = json.load(_f)
+    _MAP = _DOC.get("map") or {}
+except Exception:
+    _MAP = {}
+
+
+def lookup(src, tid):
+    """Return the configured dict for (src, tid), or None."""
+    ov = (OVERRIDES.get(src) or {}).get(tid)
+    if ov:
+        return ov
+    m = _MAP.get(src) or {}
+    v = m.get(str(tid)) or m.get(tid)
+    return v if isinstance(v, dict) and v.get("cat") else None
+
+
+def classify_name(type_name):
+    """Heuristic fallback for an unmapped type_id based on its real name."""
+    n = re.sub(r"\s+", "", str(type_name or ""))
+    if not n:
+        return ("movie", "")
+    if re.search(r"AI漫剧|AI动漫|AI短剧", n, re.I):
+        return ("anime", "ai")
+    if re.search(r"伦理|倫理|福利|情色|成人|三级|三級|理论片|理論片|两性", n):
+        return ("movie", "ethic")
+    if re.search(r"擦边剧|擦邊劇|擦边短剧|擦邊短劇|短剧|短劇|爽剧|爽劇|爽文|漫剧|女频|女頻|反转|反轉|重生|穿越|现代都市|腦洞|脑洞|女恋|闪婚|古装仙侠|年代", n):
+        return ("short", "")
+    if re.search(r"预告|預告|解说|解說", n):
+        return ("movie", "")
+    if re.search(r"动漫电影|動漫電影|动画电影|動畫電影|动漫電影|动画片电影", n):
+        return ("movie", "animation")
+    if re.search(r"纪录|記錄|科普", n):
+        return ("doc", "")
+    if re.search(r"动漫|動漫|动画|動畫|漫剧", n):
+        return ("anime", "")
+    if re.search(r"综艺|綜藝|演唱会|演唱會", n):
+        return ("variety", "")
+    if re.search(r"斯诺克|斯諾克|台球|撞球", n):
+        return ("sports", "snooker")
+    if re.search(r"足球", n):
+        return ("sports", "football")
+    if re.search(r"篮球", n):
+        return ("sports", "basketball")
+    if re.search(r"网球", n):
+        return ("sports", "tennis")
+    if re.search(r"体育|體育|赛事|賽事", n):
+        return ("sports", "")
+    if re.search(r"剧|劇|连续|連續", n):
+        return ("tv", "")
+    if re.search(r"电影|電影|片", n):
+        return ("movie", "")
+    # 优质(yy) 里 78~116 多为竖屏短视频/短剧类型
+    return ("movie", "")
+
+
+def classify(src, tid, type_name):
+    """Return (cat, sub, mapped_from_table: bool)."""
+    v = lookup(src, tid)
+    if v:
+        return (v.get("cat") or "movie", v.get("sub") or "", True)
+    cat, sub = classify_name(type_name)
+    return (cat, sub, False)

@@ -99,7 +99,8 @@ def build_counts(cats):
         for cat in cats:
             key = cat.get("key")
             ids = source_ids(cat, source)
-            cat_sets.append((key, ids or None))
+            # 只有「全部」用 None 表示不按类型过滤；无映射的线路该分类应为 0，不能算成全站
+            cat_sets.append((key, None if key == "all" else ids))
             for sub in cat.get("subs") or []:
                 sids = source_ids(sub, source)
                 if sids:
