@@ -1,0 +1,18 @@
+/* 皮肤切换器补充：4 款皮肤弹窗排版 & 午夜特快 / 琉璃海馆 预览缩略图 */
+.skin-dialog{width:min(520px,100%)}
+.skin-opts{gap:11px}
+.skin-toggle .ico-x,.skin-toggle .ico-q{display:none}
+
+/* 34 午夜特快：胡桃木 + 黄铜车窗 */
+.pv-express{background:radial-gradient(120% 110% at 50% 0%,#4a2a16 0%,#2a160c 55%,#150b06 100%)}
+.pv-express::before{content:"";position:absolute;left:11%;right:11%;top:13px;height:44px;border-radius:18px 18px 8px 8px;background:linear-gradient(180deg,#27435e 0%,#14253a 55%,#0d1928 100%);border:2px solid #c08a45;box-shadow:inset 0 0 0 1.5px rgba(20,10,4,.7),0 0 14px rgba(255,176,84,.45)}
+.pv-express::after{content:"";position:absolute;left:22%;top:32px;width:22px;height:16px;border-radius:3px 6px 2px 2px;background:linear-gradient(180deg,#f6c56a,#c8832e);box-shadow:0 0 10px rgba(255,196,90,.9);opacity:.95}
+.pv-express u{position:absolute;bottom:9px;width:21%;height:22px;border-radius:4px;background:linear-gradient(180deg,#3b2313,#1e1008);border:1.5px solid #b8863e;box-shadow:inset 0 1px 0 rgba(255,220,160,.22)}
+.pv-express u:nth-of-type(1){left:8%}.pv-express u:nth-of-type(2){left:39.5%}.pv-express u:nth-of-type(3){left:71%}
+
+/* 35 琉璃海馆：深海玻璃穹顶 */
+.pv-aqua{background:radial-gradient(110% 130% at 50% 0%,#2f86d8 0%,#1555aa 40%,#0b3177 70%,#061a48 100%)}
+.pv-aqua::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,transparent 34%),repeating-linear-gradient(0deg,rgba(180,240,255,.06) 0 1px,transparent 1px 4px)}
+.pv-aqua::after{content:"";position:absolute;left:14%;right:14%;top:11px;height:40px;border-radius:20px;border:1.5px solid rgba(190,240,255,.75);background:radial-gradient(80% 120% at 50% 0%,rgba(200,245,255,.42),rgba(60,150,235,.12));box-shadow:0 0 16px rgba(110,220,255,.5),inset 0 0 14px rgba(160,235,255,.35)}
+.pv-aqua u{position:absolute;bottom:10px;width:20%;height:20px;border-radius:48% 48% 7px 7px/60% 60% 6px 6px;background:linear-gradient(180deg,rgba(180,240,255,.72),rgba(60,140,220,.4));border:1.5px solid rgba(205,245,255,.85);box-shadow:0 0 10px rgba(110,220,255,.5)}
+.pv-aqua u:nth-of-type(1){left:9%}.pv-aqua u:nth-of-type(2){left:40%}.pv-aqua u:nth-of-type(3){left:71%}
