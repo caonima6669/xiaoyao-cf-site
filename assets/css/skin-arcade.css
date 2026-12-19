@@ -685,9 +685,9 @@ html[data-skin="arcade"] .sk{background:linear-gradient(100deg,#131a40 20%,#1c26
   .ac-rcard .ac-cpu{height:12px;font-size:6px;padding:0 3px;left:3px;top:3px}
   .ac-rcard .ac-mini{padding:4px 1px 0;gap:3px}
   .ac-rcard .ac-mini .ac-irow{gap:2px}
-  .ac-rcard .ac-mini .ac-name{font-size:10px}
-  .ac-rcard .ac-mini .ac-stars-d{gap:0}
-  .ac-rcard .ac-mini .ac-stars-d i{font-size:5.5px}
+  .ac-rcard .ac-mini .ac-name{font-size:9.5px;letter-spacing:0}
+  .ac-rcard .ac-mini .ac-stars-d{gap:0;margin-left:1px}
+  .ac-rcard .ac-mini .ac-stars-d i{font-size:5px;width:4.5px;overflow:hidden}
   .ac-rcard .ac-mini .ac-type{font-size:9px}
   .ac-rcard .ac-mini .ac-stars-y i{font-size:9px}
   .ac-rcard .ac-ph{font-size:22px}
