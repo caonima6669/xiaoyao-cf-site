@@ -1,0 +1,148 @@
+/* =========================================================
+   逍遥 XIAOYAO · 换肤按钮 + 皮肤弹窗（全站共用）
+   ========================================================= */
+html.xy-sk-open{overflow:hidden}
+
+/* ---------- 导航条「换肤」按钮（基础 + 各皮肤配色） ---------- */
+.skin-btn{
+  height:32px;padding:0 11px;border-radius:999px;flex:none;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;
+  background:transparent;border:1px solid rgba(255,255,255,.18);color:inherit;
+  font-family:"Space Grotesk","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:12px;font-weight:500;letter-spacing:.04em;white-space:nowrap;line-height:1;
+  transition:background .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease;
+}
+.skin-btn svg{width:15px;height:15px;flex:none}
+.skin-btn:hover{background:rgba(255,255,255,.1)}
+.skin-btn:focus-visible{outline:2px solid rgba(255,255,255,.45);outline-offset:2px}
+.skin-btn-t{display:inline-block;max-width:6.2em;overflow:hidden;text-overflow:ellipsis}
+
+/* 00 原版黑炭：经典深色药丸 + 影院红悬停 */
+html[data-skin="orig"] .skin-btn{
+  border-radius:999px;background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.16);color:#F2F4F7;
+}
+html[data-skin="orig"] .skin-btn:hover{background:rgba(216,35,42,.22);border-color:rgba(216,35,42,.75);color:#fff}
+
+/* 15 私人放映室：香槟金细框方角 */
+html[data-skin="15"] .skin-btn{
+  border-radius:0;border-color:rgba(227,205,160,.46);color:#E3CDA0;
+  font-family:inherit;font-size:11px;font-weight:500;letter-spacing:2px;padding:0 10px;height:30px;
+}
+html[data-skin="15"] .skin-btn:hover{background:rgba(227,205,160,.1);border-color:rgba(227,205,160,.85);color:#F4E6C6}
+
+/* 28 暗夜流媒体：深色药丸 */
+html[data-skin="28"] .skin-btn{
+  border-radius:999px;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12);color:#F2F2F4;
+}
+html[data-skin="28"] .skin-btn:hover{background:rgba(229,72,77,.2);border-color:rgba(229,72,77,.7);color:#fff}
+
+/* 35 极光渐变：玻璃渐变药丸 */
+html[data-skin="35"] .skin-btn{
+  border-radius:999px;color:#F1EEFF;border-color:rgba(255,255,255,.2);
+  background:linear-gradient(135deg,rgba(110,107,255,.36),rgba(255,79,216,.26));
+  box-shadow:0 4px 14px rgba(120,70,255,.22);
+}
+html[data-skin="35"] .skin-btn:hover{background:linear-gradient(135deg,rgba(110,107,255,.56),rgba(255,79,216,.42));box-shadow:0 6px 18px rgba(150,80,255,.4)}
+
+@media (max-width:900px){
+  .skin-btn,.skin-btn[class]{width:32px!important;height:32px!important;padding:0!important;border-radius:50%!important;
+    justify-content:center;letter-spacing:0!important;font-size:0!important}
+  .skin-btn svg{width:16px!important;height:16px!important}
+  .skin-btn-t{display:none!important}
+  html[data-skin="orig"] .skin-btn{background:rgba(255,255,255,.08)}
+  html[data-skin="15"] .skin-btn{border-radius:50%!important;border-color:rgba(227,205,160,.55)}
+  html[data-skin="28"] .skin-btn{background:rgba(255,255,255,.09)}
+  html[data-skin="35"] .skin-btn{background:linear-gradient(135deg,rgba(110,107,255,.42),rgba(255,79,216,.32))}
+}
+
+/* ---------- 弹窗 ---------- */
+.xy-sk-modal{position:fixed;inset:0;z-index:3200;display:none}
+.xy-sk-modal.is-open{display:block}
+.xy-sk-mask{position:absolute;inset:0;background:rgba(4,4,9,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:xySkFade .2s ease both}
+.xy-sk-dlg{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(940px,calc(100vw - 32px));max-height:88vh;overflow:auto;
+  padding:26px 26px 20px;border-radius:22px;color:#F4F2FA;
+  background:
+    linear-gradient(#121019,#121019) padding-box,
+    linear-gradient(135deg,rgba(201,176,126,.75) 0%,rgba(255,255,255,.14) 34%,rgba(110,107,255,.6) 68%,rgba(255,79,216,.65) 100%) border-box;
+  border:1px solid transparent;
+  box-shadow:0 40px 100px rgba(0,0,0,.72),0 0 60px rgba(90,50,200,.14);
+  font-family:"Space Grotesk","PingFang SC","Microsoft YaHei",sans-serif;
+  animation:xySkPop .24s cubic-bezier(.2,.8,.3,1) both;
+}
+@keyframes xySkFade{from{opacity:0}to{opacity:1}}
+@keyframes xySkPop{from{opacity:0;transform:translate(-50%,-47%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.xy-sk-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:16px}
+.xy-sk-k{display:block;font-size:10px;font-weight:600;letter-spacing:.28em;color:#C9B07E;margin-bottom:6px}
+.xy-sk-head h3{margin:0;font-size:24px;font-weight:800;letter-spacing:.08em;color:#F7F5FC;line-height:1.15;
+  font-family:"Noto Serif CJK SC","Songti SC","STSong","SimSun",serif}
+.xy-sk-x{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;cursor:pointer;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:rgba(244,242,250,.78);transition:.18s}
+.xy-sk-x svg{width:15px;height:15px}
+.xy-sk-x:hover{background:rgba(255,255,255,.14);color:#fff}
+
+/* 每日轮换开关 */
+.xy-sk-auto{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;text-align:left;
+  padding:12px 16px;margin-bottom:14px;border-radius:14px;
+  background:linear-gradient(135deg,rgba(110,107,255,.14),rgba(255,79,216,.08) 55%,rgba(201,176,126,.10));
+  border:1px solid rgba(255,255,255,.11);color:#F4F2FA;transition:.18s;
+}
+.xy-sk-auto:hover{border-color:rgba(201,176,126,.5)}
+.xy-sk-auto-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.xy-sk-auto-t b{font-size:14px;font-weight:700;letter-spacing:.06em;color:#fff}
+.xy-sk-auto-t i{font-style:normal;font-size:11.5px;color:rgba(244,242,250,.56);letter-spacing:.02em;line-height:1.45}
+.xy-sk-sw{flex:none;width:42px;height:24px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;transition:.2s;display:block}
+.xy-sk-sw span{position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.xy-sk-auto[aria-pressed="true"] .xy-sk-sw{background:linear-gradient(135deg,#C9B07E,#E9D3A0)}
+.xy-sk-auto[aria-pressed="true"] .xy-sk-sw span{left:21px;background:#1a1408}
+.xy-sk-auto[aria-pressed="true"]{border-color:rgba(201,176,126,.55)}
+
+/* 四套皮肤卡 */
+.xy-sk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.xy-sk-card{display:flex;flex-direction:column;gap:10px;padding:0;background:none;border:0;cursor:pointer;text-align:left;color:inherit;border-radius:14px}
+.xy-sk-pv{position:relative;display:block;aspect-ratio:16/10;border-radius:12px;overflow:hidden;
+  background-size:cover;background-position:top center;background-color:#1a1824;
+  border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 26px rgba(0,0,0,.45);
+  transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.xy-sk-card:hover .xy-sk-pv{transform:translateY(-3px);border-color:rgba(255,255,255,.34);box-shadow:0 18px 34px rgba(0,0,0,.55)}
+.xy-sk-card.is-cur .xy-sk-pv{border-color:#C9B07E;box-shadow:0 0 0 2px rgba(201,176,126,.55),0 18px 36px rgba(0,0,0,.55)}
+.xy-sk-today,.xy-sk-cur{position:absolute;top:8px;height:20px;padding:0 7px;border-radius:999px;display:none;align-items:center;
+  font-size:9.5px;font-weight:700;letter-spacing:.08em;line-height:1}
+.xy-sk-today{left:8px;background:#F4E4BE;color:#2a1e08}
+.xy-sk-cur{right:8px;background:rgba(8,8,12,.78);color:#F4E4BE;border:1px solid rgba(201,176,126,.65);backdrop-filter:blur(4px)}
+.xy-sk-card.is-today .xy-sk-today{display:inline-flex}
+.xy-sk-card.is-cur .xy-sk-cur{display:inline-flex}
+.xy-sk-meta{display:flex;flex-direction:column;gap:2px;padding:0 2px;min-width:0}
+.xy-sk-meta b{font-size:14px;font-weight:700;letter-spacing:.04em;color:#F7F5FC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif}
+.xy-sk-meta small{font-size:9.5px;font-weight:600;letter-spacing:.2em;color:#C9B07E}
+.xy-sk-meta p{margin:3px 0 0;font-size:11px;line-height:1.5;color:rgba(244,242,250,.52)}
+.xy-sk-foot{margin:16px 0 0;font-size:11px;letter-spacing:.03em;color:rgba(244,242,250,.42);text-align:center}
+
+/* 切换成功轻提示 */
+.xy-sk-toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,10px);z-index:3300;opacity:0;pointer-events:none;
+  padding:10px 18px;border-radius:999px;background:rgba(16,14,24,.94);color:#F4EBD6;font-size:13px;letter-spacing:.04em;
+  border:1px solid rgba(201,176,126,.4);box-shadow:0 16px 40px rgba(0,0,0,.5);transition:opacity .24s ease,transform .24s ease;white-space:nowrap}
+.xy-sk-toast.is-on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:980px){
+  .xy-sk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .xy-sk-dlg{width:min(640px,calc(100vw - 28px))}
+}
+
+@media (max-width:640px){
+  .xy-sk-dlg{padding:20px 16px 16px;border-radius:18px;width:calc(100vw - 20px);max-height:90vh}
+  .xy-sk-head{margin-bottom:12px}
+  .xy-sk-head h3{font-size:20px}
+  .xy-sk-grid{grid-template-columns:1fr;gap:10px}
+  .xy-sk-card{flex-direction:row;align-items:center;gap:12px;padding:8px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07)}
+  .xy-sk-card.is-cur{background:rgba(201,176,126,.08);border-color:rgba(201,176,126,.45)}
+  .xy-sk-pv{width:104px;flex:none;aspect-ratio:16/11}
+  .xy-sk-card:hover .xy-sk-pv{transform:none}
+  .xy-sk-meta b{font-size:14px;white-space:normal}
+  .xy-sk-meta p{margin-top:2px}
+  .xy-sk-foot{font-size:10.5px;margin-top:12px}
+  .xy-sk-toast{bottom:24px}
+}
