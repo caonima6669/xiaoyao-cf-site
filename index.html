@@ -10,11 +10,11 @@
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap">
 <script>
-/* 门禁皮肤：纯静态（无接口、无 Workers），每日 00:00（北京时间）自动轮换；?skin=fire 可临时预览指定皮肤 */
+/* 门禁皮肤：纯静态（无接口、无 Workers、无 Service Worker），全部皮肤已合成 1 张图集，只请求 1 次；每日 00:00（北京时间）自动轮换；?skin=fire 可临时预览 */
 (function(){
   var ORDER = ['orig','fire','ice','fortress','bloodmoon','dragon','wings'];
   var ALIAS = {orig:'orig',fire:'fire',ice:'ice',fortress:'fortress',bloodmoon:'bloodmoon',dragon:'dragon',wings:'wings','09':'fire','10':'ice','11':'fortress','12':'bloodmoon','13':'dragon','14':'wings'};
-  var ART = {orig:'assets/gate/mir_art.jpg',fire:'assets/gate/gate-fire.webp',ice:'assets/gate/gate-ice.webp',fortress:'assets/gate/gate-fortress.webp',bloodmoon:'assets/gate/gate-bloodmoon.webp',dragon:'assets/gate/gate-dragon.webp',wings:'assets/gate/gate-wings.webp'};
+  var SPRITE = (window.matchMedia && matchMedia('(max-aspect-ratio: 1.15)').matches) ? 'assets/gate/skins-m.webp' : 'assets/gate/skins-d.webp';
   var q='';
   try{ q=(new URLSearchParams(location.search).get('skin')||'').toLowerCase(); }catch(e){}
   var day = Math.floor((Date.now() + 8*3600*1000) / 86400000);
@@ -23,7 +23,7 @@
   doc.setAttribute('data-skin', id);
   try{
     var l=document.createElement('link');
-    l.rel='preload'; l.as='image'; l.href=ART[id];
+    l.rel='preload'; l.as='image'; l.href=SPRITE;
     if('fetchPriority' in l) l.fetchPriority='high';
     document.head.appendChild(l);
   }catch(e){}
@@ -37,7 +37,10 @@
   --py: 0;
 
   /* ---- 门禁皮肤变量（默认 = 原版传奇） ---- */
-  --art: url("assets/gate/mir_art.jpg");
+  --sprite: url("assets/gate/skins-d.webp");
+  --ax: 0%;
+  --ay: 0%;
+  --stagebg: radial-gradient(120% 90% at 50% 40%,#2a1a12 0%,#150c08 55%,#070302 100%);
   --artf: saturate(1.06) contrast(1.04) brightness(1.1);
   --artf-m: saturate(1.08) contrast(1.05) brightness(1.24);
   --framef: brightness(1) saturate(1);
@@ -78,7 +81,9 @@
 
 /* 09 烈焰屠龙 BLAZE DRAGON */
 html[data-skin="fire"]{
-  --art: url("assets/gate/gate-fire.webp");
+  --ax: 100%;
+  --ay: 0%;
+  --stagebg: radial-gradient(115% 88% at 50% 42%,#4a1c0c 0%,#280e06 48%,#0b0402 100%);
   --artf: saturate(1.08) contrast(1.05) brightness(1);
   --artf-m: saturate(1.08) contrast(1.05) brightness(1.08);
   --framef: brightness(1.08) saturate(1.12) contrast(1.03) drop-shadow(0 0 calc(34 * var(--pu)) rgba(255,110,30,.42));
@@ -103,7 +108,9 @@ html[data-skin="fire"]{
 
 /* 10 冰霜蓝月 FROST MOON */
 html[data-skin="ice"]{
-  --art: url("assets/gate/gate-ice.webp");
+  --ax: 0%;
+  --ay: 33.3333%;
+  --stagebg: radial-gradient(115% 88% at 50% 34%,#2f4f72 0%,#172a44 50%,#070d17 100%);
   --artf: saturate(1.03) contrast(1.02) brightness(.98);
   --artf-m: saturate(1.04) contrast(1.03) brightness(1.06);
   --framef: hue-rotate(200deg) saturate(.92) brightness(1.08) contrast(1.02) drop-shadow(0 0 calc(34 * var(--pu)) rgba(80,160,255,.46));
@@ -141,7 +148,9 @@ html[data-skin="ice"]{
 
 /* 11 沙巴克王城 SABAK FORTRESS */
 html[data-skin="fortress"]{
-  --art: url("assets/gate/gate-fortress.webp");
+  --ax: 100%;
+  --ay: 33.3333%;
+  --stagebg: radial-gradient(115% 88% at 50% 40%,#3a2a18 0%,#1e150c 50%,#080503 100%);
   --artf: saturate(.96) contrast(1.04) brightness(.96);
   --artf-m: saturate(.98) contrast(1.04) brightness(1.04);
   --framef: sepia(.3) saturate(.76) brightness(.94) contrast(1.08) drop-shadow(0 0 calc(30 * var(--pu)) rgba(255,140,60,.3));
@@ -166,7 +175,9 @@ html[data-skin="fortress"]{
 
 /* 12 赤月魔界 BLOOD MOON */
 html[data-skin="bloodmoon"]{
-  --art: url("assets/gate/gate-bloodmoon.webp");
+  --ax: 0%;
+  --ay: 66.6667%;
+  --stagebg: radial-gradient(115% 88% at 50% 34%,#3d1730 0%,#220b1a 50%,#0a0308 100%);
   --artf: saturate(1.05) contrast(1.04) brightness(1);
   --artf-m: saturate(1.05) contrast(1.04) brightness(1.06);
   --framef: hue-rotate(-42deg) saturate(1.35) brightness(.9) contrast(1.06) drop-shadow(0 0 calc(34 * var(--pu)) rgba(200,40,120,.44));
@@ -191,7 +202,9 @@ html[data-skin="bloodmoon"]{
 
 /* 13 龙腾九州 GOLDEN DRAGON */
 html[data-skin="dragon"]{
-  --art: url("assets/gate/gate-dragon.webp");
+  --ax: 100%;
+  --ay: 66.6667%;
+  --stagebg: radial-gradient(115% 88% at 50% 36%,#4a3210 0%,#2a1a08 50%,#0c0602 100%);
   --artf: saturate(1.05) contrast(1.04) brightness(.97);
   --artf-m: saturate(1.05) contrast(1.04) brightness(1.06);
   --framef: brightness(1.16) saturate(1.22) contrast(1.04) drop-shadow(0 0 calc(38 * var(--pu)) rgba(255,185,70,.5));
@@ -216,7 +229,9 @@ html[data-skin="dragon"]{
 
 /* 14 黄金战翼 SACRED WINGS */
 html[data-skin="wings"]{
-  --art: url("assets/gate/gate-wings.webp");
+  --ax: 0%;
+  --ay: 100%;
+  --stagebg: radial-gradient(115% 88% at 50% 36%,#6a5a42 0%,#3a3125 52%,#120e0a 100%);
   --artf: saturate(1.03) contrast(1.02) brightness(1);
   --artf-m: saturate(1.04) contrast(1.02) brightness(1.04);
   --framef: brightness(1.15) saturate(1.06) contrast(1.02) drop-shadow(0 0 calc(38 * var(--pu)) rgba(255,230,160,.52)) drop-shadow(0 0 calc(72 * var(--pu)) rgba(150,200,255,.24));
@@ -253,8 +268,7 @@ img{display:block;border:0}
 .stage{position:fixed;inset:0;overflow:hidden;background:#070302}
 .stage::before{
   content:"";position:absolute;inset:-14%;
-  background:var(--art) center/cover no-repeat;
-  filter:blur(60px) brightness(.22) saturate(1.1);
+  background:var(--stagebg);
 }
 .center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
 .zoom{
@@ -269,7 +283,8 @@ img{display:block;border:0}
 /* 主视觉：完全静止，不做推拉与视差 */
 .artWrap{
   inset:0;z-index:1;
-  background:var(--art) center/cover no-repeat;
+  background-image:var(--sprite);background-repeat:no-repeat;
+  background-size:200% 400%;background-position:var(--ax) var(--ay);
   filter:var(--artf);
 }
 
@@ -560,7 +575,7 @@ html:not([data-skin="orig"]) .sub{letter-spacing:.28em;text-indent:.28em}
   .center{top:5%;transform:translateX(-50%)}
   html:not([data-skin="orig"]) .center{top:0}
   .panel{top:62%}
-  .stage::before{filter:blur(40px) brightness(.46) saturate(1.05)}
+  :root{--sprite:url("assets/gate/skins-m.webp")}
   .artWrap{filter:var(--artf-m)}
   .artWrap::after{
     content:"";position:absolute;left:0;right:0;bottom:-1px;height:62%;pointer-events:none;
@@ -911,8 +926,6 @@ html:not([data-skin="orig"]) .sub{letter-spacing:.28em;text-indent:.28em}
   });
 })();
 </script>
-<script>
-if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=20261220b').catch(function () {}); }); }
-</script>
+<!-- build:20261220c -->
 </body>
 </html>
