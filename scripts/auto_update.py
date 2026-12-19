@@ -45,11 +45,12 @@ RY = "https://cj.rycjapi.com/api.php/provide/vod/from/rym3u8/at/xml/"
 BD = "https://api.apibdzy.com/api.php/provide/vod/at/xml/"
 HH = "https://hhzyapi.com/api.php/provide/vod/from/hhm3u8/at/xml/"
 SUB = "https://subocj.com/api.php/provide/vod/from/subm3u8/at/xml/"
-# JINYING: direct upstream; the scheduled job still goes through our own /api/proxy
-# pattern (same as hh/sub) so a runner-side block never silently stops updates.
+# 全部线路直连上游，不走 Cloudflare 代理/请求
 JY = "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/xml/"
 BF = "https://apibfzy.com/api.php/provide/vod/at/xml/"
 KC = "https://caiji.kuaichezy.top/api.php/provide/vod/from/kcm3u8/at/xml/"
+MG = "https://caiji.mgzyapi.com/api.php/provide/vod/from/m3u8/at/xml/"
+ZY = "https://360zyzz.com/api.php/seaxml/vod/at/xml"
 
 # 全站不屏蔽任何内容
 BLOCK_WORDS = re.compile(r"(?!x)x")
@@ -130,6 +131,28 @@ KC_TYPE_CAT = {
     68: "short", 69: "short",
     49: "sports", 50: "sports",
 }
+MG_TYPE_CAT = {
+    25: "movie", 26: "movie", 27: "movie", 28: "movie", 29: "movie",
+    30: "movie", 31: "movie", 58: "movie", 61: "movie", 81: "movie",
+    69: "movie", 70: "movie", 71: "movie", 83: "movie", 20: "movie",
+    33: "tv", 34: "tv", 35: "tv", 36: "tv", 37: "tv", 38: "tv",
+    39: "tv", 40: "tv", 82: "tv", 21: "tv",
+    41: "variety", 42: "variety", 43: "variety", 44: "variety", 62: "variety", 22: "variety",
+    45: "anime", 46: "anime", 47: "anime", 48: "anime", 49: "anime", 60: "anime", 72: "anime", 23: "anime",
+    50: "short", 51: "short", 52: "short", 53: "short", 54: "short", 55: "short",
+    56: "short", 57: "short", 59: "short", 63: "short", 76: "short", 77: "short",
+    78: "short", 79: "short", 80: "short", 24: "short",
+    64: "doc",
+}
+ZY_TYPE_CAT = {
+    1: "movie", 5: "movie", 6: "movie", 7: "movie", 8: "movie", 9: "movie", 10: "movie", 11: "movie", 12: "movie", 20: "movie", 21: "movie", 22: "movie", 23: "movie", 24: "movie", 25: "movie", 26: "movie", 28: "movie", 43: "movie", 45: "movie",
+    2: "tv", 13: "tv", 14: "tv", 15: "tv", 16: "tv", 30: "tv", 31: "tv", 32: "tv", 33: "tv",
+    3: "variety", 34: "variety", 35: "variety", 36: "variety", 37: "variety",
+    4: "anime", 29: "anime", 38: "anime", 39: "anime", 40: "anime",
+    27: "doc",
+    17: "sports", 18: "sports", 41: "sports", 42: "sports",
+    46: "short", 47: "short", 48: "short", 49: "short", 50: "short", 51: "short", 52: "short", 53: "short",
+}
 CATS = ("movie", "tv", "variety", "anime", "short", "doc", "sports")
 
 
@@ -148,49 +171,6 @@ def get(url, timeout=35, retries=2, extra_headers=None):
             if attempt < retries:
                 time.sleep(1.0 + attempt * 2.0)
     raise last
-
-
-_ry_cookie = None
-
-def ry_cookie():
-    """可选兜底：本地/部分 runner 无法直连 ry 时，用 SITE_PASSCODE 登录取
-    /api/proxy 会话 cookie，把采集请求转到 Cloudflare 边缘。"""
-    global _ry_cookie
-    if _ry_cookie is not None:
-        return _ry_cookie
-    pw = os.environ.get("SITE_PASSCODE") or ""
-    if not pw:
-        _ry_cookie = ""
-        return ""
-    req = urllib.request.Request(
-        "https://tv8.us.ci/api/login",
-        data=json.dumps({"password": pw}).encode(),
-        headers={"content-type": "application/json", "user-agent": UA},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            for k, v in r.headers.items():
-                if k.lower() == "set-cookie" and v.startswith("mj_auth="):
-                    _ry_cookie = v.split(";", 1)[0]
-                    return _ry_cookie
-    except Exception as e:  # noqa: BLE001
-        print(f"ry: site login failed ({e})", file=sys.stderr)
-    _ry_cookie = ""
-    return ""
-
-
-def get_ry(url):
-    try:
-        return get(url)
-    except Exception as direct_err:  # noqa: BLE001
-        cookie = ry_cookie()
-        if not cookie:
-            raise direct_err
-        proxied = "https://tv8.us.ci/api/proxy?u=" + urllib.parse.quote(url, safe="")
-        try:
-            return get(proxied, extra_headers={"Cookie": cookie})
-        except Exception:
-            raise direct_err
 
 
 def s(v, limit):
@@ -347,7 +327,7 @@ def fetch_xml_today(api, source):
     for pg in range(1, MAX_PAGES + 1):
         url = api + "?" + urllib.parse.urlencode({"ac": "videolist", "pg": pg, "pagesize": 100})
         try:
-            root = ET.fromstring(get_ry(url) if source == "ry" else get(url))
+            root = ET.fromstring(get(url))
         except Exception as e:  # noqa: BLE001
             print(f"{source} page {pg} failed: {e}", file=sys.stderr)
             break
@@ -439,8 +419,8 @@ def update_home(source, fresh):
     return True
 
 
-CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc"]
-CATALOG_SOURCE_BIT = {"lz": 1, "ff": 2, "hy": 4, "ry": 8, "bd": 16, "hh": 32, "jy": 64, "yy": 128, "sub": 256, "bf": 512, "kc": 1024}
+CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc", "mg", "zy"]
+CATALOG_SOURCE_BIT = {"lz": 1, "ff": 2, "hy": 4, "ry": 8, "bd": 16, "hh": 32, "jy": 64, "yy": 128, "sub": 256, "bf": 512, "kc": 1024, "mg": 2048, "zy": 4096}
 CATALOG_TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
 
 
@@ -652,10 +632,10 @@ def update_catalog(fresh_by_source):
 def main():
     overall = False
     fresh_by_source = {}
-    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml", "bf": "xml", "kc": "xml"}.items():
+    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml", "bf": "xml", "kc": "xml", "mg": "xml", "zy": "xml"}.items():
         try:
             fresh, total = (fetch_json_today({"lz": LZ, "ff": FF}[source], source)
-                        if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB, "jy": JY, "bf": BF, "kc": KC}[source], source))
+                        if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB, "jy": JY, "bf": BF, "kc": KC, "mg": MG, "zy": ZY}[source], source))
             if not fresh:
                 print(f"{source}: no updates today ({TODAY}), nothing to do", file=sys.stderr)
                 continue

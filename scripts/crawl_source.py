@@ -45,14 +45,15 @@ SOURCES = {
     "yy": {"url": "https://api.yyzy-tv.vip/inc/ldg_api.php", "kind": "xml", "pagesize": None, "workers": 10,
            "headers": {"Referer": "https://www.yyzy-tv.vip/"}},
     "hy": {"url": "https://www.huyaapi.com/api.php/provide/vod/from/hym3u8/at/xml/", "kind": "xml", "pagesize": 100, "workers": 10},
-    "ry": {"url": "https://cj.rycjapi.com/api.php/provide/vod/from/rym3u8/at/xml/", "kind": "xml", "pagesize": 100, "workers": 6,
-           "proxy": "https://tmp-ry-proxy-20261219.pages.dev/f?u="},
+    "ry": {"url": "https://cj.rycjapi.com/api.php/provide/vod/from/rym3u8/at/xml/", "kind": "xml", "pagesize": 100, "workers": 6},
     "bd": {"url": "https://api.apibdzy.com/api.php/provide/vod/at/xml/", "kind": "xml", "pagesize": None, "workers": 8},
     "hh": {"url": "https://hhzyapi.com/api.php/provide/vod/from/hhm3u8/at/xml/", "kind": "xml", "pagesize": 100, "workers": 10},
     "sub": {"url": "https://subocj.com/api.php/provide/vod/from/subm3u8/at/xml/", "kind": "xml", "pagesize": 100, "workers": 10},
     "jy": {"url": "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/xml/", "kind": "xml", "pagesize": 100, "workers": 10},
     "bf": {"url": "https://apibfzy.com/api.php/provide/vod/at/xml/", "kind": "xml", "pagesize": 100, "workers": 8},
     "kc": {"url": "https://caiji.kuaichezy.top/api.php/provide/vod/from/kcm3u8/at/xml/", "kind": "xml", "pagesize": 100, "workers": 5},
+    "mg": {"url": "https://caiji.mgzyapi.com/api.php/provide/vod/from/m3u8/at/xml/", "kind": "xml", "pagesize": 100, "workers": 10},
+    "zy": {"url": "https://360zyzz.com/api.php/seaxml/vod/at/xml", "kind": "xml", "pagesize": 100, "workers": 10},
 }
 
 _tls = threading.local()
@@ -171,8 +172,6 @@ def page_url(src, pg):
     if cfg.get("pagesize"):
         params["pagesize"] = cfg["pagesize"]
     url = cfg["url"] + "?" + urllib.parse.urlencode(params)
-    if cfg.get("proxy"):
-        return cfg["proxy"] + urllib.parse.quote(url, safe="")
     return url
 
 

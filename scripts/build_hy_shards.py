@@ -3,7 +3,7 @@
 
 CF Pages allows files below 25 MiB and up to 20k files, so the shards include
 the full play list. Deep library pages and deep detail pages work entirely
-from static data; the /hy proxy is only needed for search.
+from static data.
 """
 import json
 import os
