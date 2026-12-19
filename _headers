@@ -49,6 +49,9 @@
 /assets/gate/*
   Cache-Control: public, max-age=604800
 
+/assets/gate/title.png
+  Cache-Control: public, max-age=31536000, immutable
+
 /assets/gate/skins-d.webp
   Cache-Control: public, max-age=31536000, immutable
 

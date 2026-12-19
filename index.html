@@ -7,8 +7,6 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="theme-color" content="#0a0503">
 <link rel="preload" href="assets/gate/mir_frame.webp" as="image">
-<link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
-<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap">
 <script>
 /* 门禁皮肤：纯静态（无接口、无 Workers、无 Service Worker），全部皮肤已合成 1 张图集，只请求 1 次；每日 00:00（北京时间）自动轮换；?skin=fire 可临时预览 */
 (function(){
@@ -258,7 +256,7 @@ html[data-skin="wings"]{
 html,body{height:100%;margin:0}
 body{
   background:#070302;color:#e8d2ad;overflow:hidden;
-  font-family:"Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;
   -webkit-font-smoothing:antialiased;
 }
 img{display:block;border:0}
@@ -384,18 +382,20 @@ html:not([data-skin="orig"]) .fx{display:none}
 
 .head{width:100%;text-align:center}
 .logo{
-  position:relative;display:inline-block;margin:0;
-  font-size:calc(70 * var(--pu));line-height:1;font-weight:700;
-  letter-spacing:.18em;text-indent:.18em;
-  background:var(--logo-grad);
-  -webkit-background-clip:text;background-clip:text;color:transparent;
+  position:relative;display:block;margin:0 auto;
+  width:calc(348 * var(--pu));height:calc(69 * var(--pu));
   filter:var(--logof);
 }
-.logo::after{
-  content:attr(data-t);position:absolute;left:0;top:0;width:100%;
+.logo-art{
+  position:absolute;inset:0;display:block;
+  background:var(--logo-grad);
+  -webkit-mask-image:url("assets/gate/title.png");-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;-webkit-mask-size:contain;
+  mask-image:url("assets/gate/title.png");mask-repeat:no-repeat;mask-position:center;mask-size:contain;
+}
+.logo-art::after{
+  content:"";position:absolute;inset:0;
   background:linear-gradient(102deg,rgba(255,255,255,0) 42%,rgba(255,255,255,.92) 50%,rgba(255,255,255,0) 58%);
   background-size:260% 100%;background-position:120% 0;
-  -webkit-background-clip:text;background-clip:text;color:transparent;
   animation:shine 6.5s cubic-bezier(.45,0,.3,1) infinite;
   pointer-events:none;
 }
@@ -590,7 +590,7 @@ html:not([data-skin="orig"]) .sub{letter-spacing:.28em;text-indent:.28em}
 }
 
 @media (prefers-reduced-motion:reduce){
-  .artWrap,.glow,.dust i,.mist i,.logo::after,.btn{animation:none!important}
+  .artWrap,.glow,.dust i,.mist i,.logo-art::after,.btn{animation:none!important}
 }
 </style>
 </head>
@@ -624,7 +624,7 @@ html:not([data-skin="orig"]) .sub{letter-spacing:.28em;text-indent:.28em}
     <img class="frame" src="assets/gate/mir_frame.webp" alt="" draggable="false">
     <div class="inner">
       <div class="head">
-        <h1 class="logo" data-t="逍遥在线">逍遥在线</h1>
+        <h1 class="logo" role="img" aria-label="逍遥在线"><i class="logo-art" aria-hidden="true"></i></h1>
         <div class="sub" aria-hidden="true"></div>
         <div class="rule"></div>
       </div>
@@ -926,6 +926,6 @@ html:not([data-skin="orig"]) .sub{letter-spacing:.28em;text-indent:.28em}
   });
 })();
 </script>
-<!-- build:20261220c -->
+<!-- build:20261220d -->
 </body>
 </html>
