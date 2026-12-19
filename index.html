@@ -6,17 +6,239 @@
 <title>逍遥在线 · 进入</title>
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="theme-color" content="#0a0503">
-<link rel="preload" href="assets/gate/mir_art.jpg" as="image" fetchpriority="high">
 <link rel="preload" href="assets/gate/mir_frame.webp" as="image">
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap">
+<script>
+/* 门禁皮肤：纯静态（无接口、无 Workers），每日 00:00（北京时间）自动轮换；?skin=fire 可临时预览指定皮肤 */
+(function(){
+  var ORDER = ['orig','fire','ice','fortress','bloodmoon','dragon','wings'];
+  var ALIAS = {orig:'orig',fire:'fire',ice:'ice',fortress:'fortress',bloodmoon:'bloodmoon',dragon:'dragon',wings:'wings','09':'fire','10':'ice','11':'fortress','12':'bloodmoon','13':'dragon','14':'wings'};
+  var ART = {orig:'assets/gate/mir_art.jpg',fire:'assets/gate/gate-fire.webp',ice:'assets/gate/gate-ice.webp',fortress:'assets/gate/gate-fortress.webp',bloodmoon:'assets/gate/gate-bloodmoon.webp',dragon:'assets/gate/gate-dragon.webp',wings:'assets/gate/gate-wings.webp'};
+  var q='';
+  try{ q=(new URLSearchParams(location.search).get('skin')||'').toLowerCase(); }catch(e){}
+  var day = Math.floor((Date.now() + 8*3600*1000) / 86400000);
+  var id = ALIAS[q] || ORDER[((day % ORDER.length) + ORDER.length) % ORDER.length];
+  var doc = document.documentElement;
+  doc.setAttribute('data-skin', id);
+  try{
+    var l=document.createElement('link');
+    l.rel='preload'; l.as='image'; l.href=ART[id];
+    if('fetchPriority' in l) l.fetchPriority='high';
+    document.head.appendChild(l);
+  }catch(e){}
+})();
+</script>
 <style>
 :root{
   --u: .5px;    /* 场景单位 */
   --pu: .5px;   /* 登录框单位 */
   --px: 0;
   --py: 0;
+
+  /* ---- 门禁皮肤变量（默认 = 原版传奇） ---- */
+  --art: url("assets/gate/mir_art.jpg");
+  --artf: saturate(1.06) contrast(1.04) brightness(1.1);
+  --artf-m: saturate(1.08) contrast(1.05) brightness(1.24);
+  --framef: brightness(1) saturate(1);
+  --btnf: brightness(1.12) saturate(1.06) drop-shadow(0 calc(6 * var(--pu)) calc(14 * var(--pu)) rgba(0,0,0,.55));
+  --btnh: brightness(1.14) drop-shadow(0 0 calc(26 * var(--pu)) rgba(255,130,40,.5));
+  --btna: brightness(.96);
+  --btnp: brightness(1.1) drop-shadow(0 0 calc(30 * var(--pu)) rgba(255,150,60,.65));
+  --logo-grad: linear-gradient(180deg,#fffdf2 0%,#ffeec2 22%,#f4d195 52%,#d9a660 74%,#b57f36 100%);
+  --logof: drop-shadow(0 calc(2 * var(--pu)) calc(1 * var(--pu)) rgba(40,12,0,.9)) drop-shadow(0 calc(4 * var(--pu)) calc(10 * var(--pu)) rgba(0,0,0,.6)) drop-shadow(0 0 calc(26 * var(--pu)) rgba(255,168,80,.45));
+  --subc: rgba(232,190,132,.75);
+  --sub-txt: "XIAOYAO ONLINE";
+  --rule-line: linear-gradient(90deg,rgba(190,140,80,0),rgba(226,180,120,.72) 24%,rgba(226,180,120,.72) 76%,rgba(190,140,80,0));
+  --rule-dot: #d8a660;
+  --rule-glow: rgba(255,170,80,.7);
+  --innerglow: radial-gradient(58% 46% at 50% 44%,rgba(255,128,50,.14),rgba(255,110,40,.05) 48%,rgba(255,100,30,0) 72%);
+  --fborder: rgba(196,144,86,.62);
+  --fborder-f: rgba(238,186,120,.82);
+  --fgrad: linear-gradient(180deg,#2a1610 0%,#1d0f0a 46%,#120806 100%);
+  --fglow: rgba(255,140,50,.28);
+  --icoc: rgba(206,158,100,.7);
+  --eye-h: #ffd39a;
+  --pwc: #ffeccd;
+  --caretc: #ffca86;
+  --phc: rgba(238,198,142,.7);
+  --autofill: #170b08;
+  --btnspan: #ffe8b8;
+  --btnsh: 0 calc(2 * var(--pu)) calc(2 * var(--pu)) rgba(30,6,0,.95),0 0 calc(10 * var(--pu)) rgba(255,120,40,.5),0 0 calc(22 * var(--pu)) rgba(255,170,90,.45);
+  --footc: rgba(238,196,138,.82);
+  --footsh: rgba(255,170,90,.35);
+  --verc: rgba(212,164,110,.62);
+  --dustc: radial-gradient(circle,#ffe6bf,#ffb45e 55%,rgba(255,160,60,0) 75%);
+  --mistc: radial-gradient(ellipse at 50% 50%,rgba(255,214,170,.18),rgba(255,190,140,.06) 45%,rgba(255,180,120,0) 72%);
+  --vignette: radial-gradient(122% 96% at 50% 48%,rgba(0,0,0,0) 46%,rgba(0,0,0,.32) 80%,rgba(0,0,0,.6) 100%),linear-gradient(180deg,rgba(6,3,2,.55) 0%,rgba(6,3,2,0) 18%,rgba(6,3,2,0) 78%,rgba(6,3,2,.6) 100%);
+  --unlockglow: rgba(255,150,60,.5);
 }
+
+/* ============ 门禁皮肤（每日轮换，7 套） ============ */
+
+/* 09 烈焰屠龙 BLAZE DRAGON */
+html[data-skin="fire"]{
+  --art: url("assets/gate/gate-fire.webp");
+  --artf: saturate(1.08) contrast(1.05) brightness(1);
+  --artf-m: saturate(1.08) contrast(1.05) brightness(1.08);
+  --framef: brightness(1.08) saturate(1.12) contrast(1.03) drop-shadow(0 0 calc(34 * var(--pu)) rgba(255,110,30,.42));
+  --btnf: brightness(1.12) saturate(1.1) drop-shadow(0 calc(6 * var(--pu)) calc(14 * var(--pu)) rgba(0,0,0,.55)) drop-shadow(0 0 calc(22 * var(--pu)) rgba(255,110,30,.5));
+  --btnh: brightness(1.15) saturate(1.1) drop-shadow(0 0 calc(30 * var(--pu)) rgba(255,110,30,.62));
+  --btnp: brightness(1.12) drop-shadow(0 0 calc(34 * var(--pu)) rgba(255,130,40,.7));
+  --logo-grad: linear-gradient(180deg,#fffdf2 0%,#ffeec2 22%,#f4d195 52%,#d9a660 74%,#b57f36 100%);
+  --logof: drop-shadow(0 calc(2 * var(--pu)) calc(1 * var(--pu)) rgba(40,12,0,.9)) drop-shadow(0 calc(4 * var(--pu)) calc(10 * var(--pu)) rgba(0,0,0,.6)) drop-shadow(0 0 calc(28 * var(--pu)) rgba(255,150,60,.6));
+  --subc: rgba(255,217,160,.9);
+  --sub-txt: "烈焰屠龙 · BLAZE DRAGON";
+  --rule-line: linear-gradient(90deg,rgba(236,176,106,0),rgba(236,176,106,.82) 24%,rgba(236,176,106,.82) 76%,rgba(236,176,106,0));
+  --rule-dot: #f0b96e;
+  --rule-glow: rgba(255,150,60,.85);
+  --innerglow: radial-gradient(58% 46% at 50% 44%,rgba(255,110,30,.2),rgba(255,80,20,.07) 48%,rgba(255,70,10,0) 72%);
+  --footc: rgba(240,205,152,.86);
+  --footsh: rgba(255,140,50,.45);
+  --dustc: radial-gradient(circle,#ffe0b0,#ff9a3c 55%,rgba(255,120,30,0) 75%);
+  --mistc: radial-gradient(ellipse at 50% 50%,rgba(255,190,140,.2),rgba(255,150,90,.07) 45%,rgba(255,120,60,0) 72%);
+  --vignette: radial-gradient(122% 96% at 50% 48%,rgba(0,0,0,0) 42%,rgba(0,0,0,.34) 78%,rgba(0,0,0,.66) 100%),linear-gradient(180deg,rgba(20,5,1,.55) 0%,rgba(20,5,1,0) 18%,rgba(20,5,1,0) 76%,rgba(20,5,1,.66) 100%);
+  --unlockglow: rgba(255,120,30,.55);
+}
+
+/* 10 冰霜蓝月 FROST MOON */
+html[data-skin="ice"]{
+  --art: url("assets/gate/gate-ice.webp");
+  --artf: saturate(1.03) contrast(1.02) brightness(.98);
+  --artf-m: saturate(1.04) contrast(1.03) brightness(1.06);
+  --framef: hue-rotate(200deg) saturate(.92) brightness(1.08) contrast(1.02) drop-shadow(0 0 calc(34 * var(--pu)) rgba(80,160,255,.46));
+  --btnf: hue-rotate(200deg) saturate(.95) brightness(1.12) drop-shadow(0 calc(6 * var(--pu)) calc(14 * var(--pu)) rgba(0,0,0,.55)) drop-shadow(0 0 calc(22 * var(--pu)) rgba(80,160,255,.52));
+  --btnh: hue-rotate(200deg) saturate(.95) brightness(1.16) drop-shadow(0 0 calc(30 * var(--pu)) rgba(90,170,255,.66));
+  --btnp: hue-rotate(200deg) saturate(1) brightness(1.12) drop-shadow(0 0 calc(34 * var(--pu)) rgba(90,170,255,.72));
+  --logo-grad: linear-gradient(180deg,#ffffff 0%,#eaf7ff 24%,#b6e0ff 54%,#6fb6f5 76%,#3f82c9 100%);
+  --logof: drop-shadow(0 calc(2 * var(--pu)) calc(1 * var(--pu)) rgba(6,20,44,.92)) drop-shadow(0 calc(4 * var(--pu)) calc(10 * var(--pu)) rgba(0,0,0,.6)) drop-shadow(0 0 calc(28 * var(--pu)) rgba(90,180,255,.58));
+  --subc: rgba(194,227,255,.9);
+  --sub-txt: "冰霜蓝月 · FROST MOON";
+  --rule-line: linear-gradient(90deg,rgba(150,205,255,0),rgba(150,205,255,.82) 24%,rgba(150,205,255,.82) 76%,rgba(150,205,255,0));
+  --rule-dot: #bfe2ff;
+  --rule-glow: rgba(90,180,255,.85);
+  --innerglow: radial-gradient(58% 46% at 50% 44%,rgba(70,150,255,.18),rgba(40,110,255,.06) 48%,rgba(30,90,230,0) 72%);
+  --fborder: rgba(140,190,255,.55);
+  --fborder-f: rgba(175,218,255,.86);
+  --fgrad: linear-gradient(180deg,#101f31 0%,#0a1524 46%,#060d18 100%);
+  --fglow: rgba(80,160,255,.32);
+  --icoc: rgba(160,205,245,.8);
+  --eye-h: #bfe4ff;
+  --pwc: #eaf6ff;
+  --caretc: #9fd4ff;
+  --phc: rgba(180,215,250,.65);
+  --autofill: #0a1524;
+  --btnspan: #f0f9ff;
+  --btnsh: 0 calc(2 * var(--pu)) calc(2 * var(--pu)) rgba(4,14,34,.95),0 0 calc(10 * var(--pu)) rgba(110,180,255,.55),0 0 calc(22 * var(--pu)) rgba(160,215,255,.45);
+  --footc: rgba(207,230,255,.86);
+  --footsh: rgba(90,170,255,.45);
+  --verc: rgba(160,200,240,.62);
+  --dustc: radial-gradient(circle,#ffffff,#bfe4ff 55%,rgba(150,210,255,0) 75%);
+  --mistc: radial-gradient(ellipse at 50% 50%,rgba(190,228,255,.2),rgba(140,200,255,.07) 45%,rgba(110,180,255,0) 72%);
+  --vignette: radial-gradient(122% 96% at 50% 48%,rgba(0,0,0,0) 42%,rgba(0,4,14,.34) 78%,rgba(0,4,14,.66) 100%),linear-gradient(180deg,rgba(1,6,16,.52) 0%,rgba(1,6,16,0) 18%,rgba(1,6,16,0) 76%,rgba(1,6,16,.66) 100%);
+  --unlockglow: rgba(110,180,255,.58);
+}
+
+/* 11 沙巴克王城 SABAK FORTRESS */
+html[data-skin="fortress"]{
+  --art: url("assets/gate/gate-fortress.webp");
+  --artf: saturate(.96) contrast(1.04) brightness(.96);
+  --artf-m: saturate(.98) contrast(1.04) brightness(1.04);
+  --framef: sepia(.3) saturate(.76) brightness(.94) contrast(1.08) drop-shadow(0 0 calc(30 * var(--pu)) rgba(255,140,60,.3));
+  --btnf: sepia(.3) saturate(.82) brightness(.92) contrast(1.05) drop-shadow(0 calc(6 * var(--pu)) calc(14 * var(--pu)) rgba(0,0,0,.55)) drop-shadow(0 0 calc(18 * var(--pu)) rgba(255,130,50,.35));
+  --btnh: sepia(.3) saturate(.85) brightness(1) contrast(1.05) drop-shadow(0 0 calc(26 * var(--pu)) rgba(255,140,55,.5));
+  --btnp: sepia(.3) saturate(.9) brightness(.96) drop-shadow(0 0 calc(30 * var(--pu)) rgba(255,150,60,.6));
+  --logo-grad: linear-gradient(180deg,#fff4d6 0%,#efd49a 26%,#c99b55 56%,#a3773a 78%,#7a4f22 100%);
+  --logof: drop-shadow(0 calc(2 * var(--pu)) calc(1 * var(--pu)) rgba(24,10,2,.92)) drop-shadow(0 calc(4 * var(--pu)) calc(10 * var(--pu)) rgba(0,0,0,.62)) drop-shadow(0 0 calc(24 * var(--pu)) rgba(255,172,82,.42));
+  --subc: rgba(220,191,146,.88);
+  --sub-txt: "沙巴克王城 · SABAK FORTRESS";
+  --rule-line: linear-gradient(90deg,rgba(204,164,108,0),rgba(204,164,108,.78) 24%,rgba(204,164,108,.78) 76%,rgba(204,164,108,0));
+  --rule-dot: #c4a065;
+  --rule-glow: rgba(255,170,80,.65);
+  --innerglow: radial-gradient(58% 46% at 50% 44%,rgba(255,150,60,.12),rgba(255,120,40,.04) 48%,rgba(255,110,30,0) 72%);
+  --footc: rgba(216,189,148,.85);
+  --footsh: rgba(255,160,70,.3);
+  --dustc: radial-gradient(circle,#ffd9a0,#e89a54 55%,rgba(232,154,84,0) 75%);
+  --mistc: radial-gradient(ellipse at 50% 50%,rgba(255,204,150,.15),rgba(230,170,110,.05) 45%,rgba(220,150,90,0) 72%);
+  --vignette: radial-gradient(122% 96% at 50% 48%,rgba(0,0,0,0) 40%,rgba(0,0,0,.38) 78%,rgba(0,0,0,.7) 100%),linear-gradient(180deg,rgba(10,6,2,.56) 0%,rgba(10,6,2,0) 18%,rgba(10,6,2,0) 76%,rgba(10,6,2,.68) 100%);
+  --unlockglow: rgba(255,160,70,.52);
+}
+
+/* 12 赤月魔界 BLOOD MOON */
+html[data-skin="bloodmoon"]{
+  --art: url("assets/gate/gate-bloodmoon.webp");
+  --artf: saturate(1.05) contrast(1.04) brightness(1);
+  --artf-m: saturate(1.05) contrast(1.04) brightness(1.06);
+  --framef: hue-rotate(-42deg) saturate(1.35) brightness(.9) contrast(1.06) drop-shadow(0 0 calc(34 * var(--pu)) rgba(200,40,120,.44));
+  --btnf: hue-rotate(-26deg) saturate(1.35) brightness(.97) drop-shadow(0 calc(6 * var(--pu)) calc(14 * var(--pu)) rgba(0,0,0,.55)) drop-shadow(0 0 calc(22 * var(--pu)) rgba(205,40,120,.52));
+  --btnh: hue-rotate(-26deg) saturate(1.35) brightness(1.08) drop-shadow(0 0 calc(30 * var(--pu)) rgba(215,50,130,.66));
+  --btnp: hue-rotate(-26deg) saturate(1.35) brightness(1.04) drop-shadow(0 0 calc(34 * var(--pu)) rgba(215,50,130,.72));
+  --logo-grad: linear-gradient(180deg,#fff0ea 0%,#ffc6b4 24%,#f0705a 54%,#b73338 76%,#7c1822 100%);
+  --logof: drop-shadow(0 calc(2 * var(--pu)) calc(1 * var(--pu)) rgba(34,2,8,.92)) drop-shadow(0 calc(4 * var(--pu)) calc(10 * var(--pu)) rgba(0,0,0,.6)) drop-shadow(0 0 calc(28 * var(--pu)) rgba(225,60,130,.58));
+  --subc: rgba(242,174,187,.9);
+  --sub-txt: "赤月魔界 · BLOOD MOON";
+  --rule-line: linear-gradient(90deg,rgba(222,126,146,0),rgba(222,126,146,.78) 24%,rgba(222,126,146,.78) 76%,rgba(222,126,146,0));
+  --rule-dot: #e6a0b0;
+  --rule-glow: rgba(220,70,140,.85);
+  --innerglow: radial-gradient(58% 46% at 50% 44%,rgba(190,40,120,.18),rgba(120,20,160,.06) 48%,rgba(90,10,130,0) 72%);
+  --footc: rgba(232,188,194,.86);
+  --footsh: rgba(220,60,130,.45);
+  --dustc: radial-gradient(circle,#f4c2ff,#d86bff 55%,rgba(190,80,255,0) 75%);
+  --mistc: radial-gradient(ellipse at 50% 50%,rgba(226,160,240,.16),rgba(170,90,220,.05) 45%,rgba(130,60,190,0) 72%);
+  --vignette: radial-gradient(122% 96% at 50% 48%,rgba(0,0,0,0) 42%,rgba(8,0,10,.36) 78%,rgba(8,0,10,.68) 100%),linear-gradient(180deg,rgba(8,1,8,.56) 0%,rgba(8,1,8,0) 18%,rgba(8,1,8,0) 76%,rgba(8,1,8,.68) 100%);
+  --unlockglow: rgba(215,50,130,.58);
+}
+
+/* 13 龙腾九州 GOLDEN DRAGON */
+html[data-skin="dragon"]{
+  --art: url("assets/gate/gate-dragon.webp");
+  --artf: saturate(1.05) contrast(1.04) brightness(.97);
+  --artf-m: saturate(1.05) contrast(1.04) brightness(1.06);
+  --framef: brightness(1.16) saturate(1.22) contrast(1.04) drop-shadow(0 0 calc(38 * var(--pu)) rgba(255,185,70,.5));
+  --btnf: brightness(1.15) saturate(1.12) drop-shadow(0 calc(6 * var(--pu)) calc(14 * var(--pu)) rgba(0,0,0,.55)) drop-shadow(0 0 calc(24 * var(--pu)) rgba(255,185,70,.58));
+  --btnh: brightness(1.2) saturate(1.12) drop-shadow(0 0 calc(32 * var(--pu)) rgba(255,190,70,.7));
+  --btnp: brightness(1.16) drop-shadow(0 0 calc(36 * var(--pu)) rgba(255,190,70,.76));
+  --logo-grad: linear-gradient(180deg,#fffbe8 0%,#ffeeb0 24%,#ffd166 54%,#e8a634 76%,#b47a1c 100%);
+  --logof: drop-shadow(0 calc(2 * var(--pu)) calc(1 * var(--pu)) rgba(40,16,0,.92)) drop-shadow(0 calc(4 * var(--pu)) calc(10 * var(--pu)) rgba(0,0,0,.6)) drop-shadow(0 0 calc(30 * var(--pu)) rgba(255,190,70,.64));
+  --subc: rgba(255,226,164,.92);
+  --sub-txt: "龙腾九州 · GOLDEN DRAGON";
+  --rule-line: linear-gradient(90deg,rgba(246,202,122,0),rgba(246,202,122,.86) 24%,rgba(246,202,122,.86) 76%,rgba(246,202,122,0));
+  --rule-dot: #ffd98a;
+  --rule-glow: rgba(255,190,70,.9);
+  --innerglow: radial-gradient(58% 46% at 50% 44%,rgba(255,180,60,.22),rgba(255,140,30,.07) 48%,rgba(255,130,20,0) 72%);
+  --footc: rgba(246,219,164,.88);
+  --footsh: rgba(255,185,70,.48);
+  --dustc: radial-gradient(circle,#fff3c4,#ffc24a 55%,rgba(255,190,70,0) 75%);
+  --mistc: radial-gradient(ellipse at 50% 50%,rgba(255,226,170,.2),rgba(255,200,120,.07) 45%,rgba(255,180,90,0) 72%);
+  --vignette: radial-gradient(122% 96% at 50% 48%,rgba(0,0,0,0) 42%,rgba(10,4,0,.34) 78%,rgba(10,4,0,.66) 100%),linear-gradient(180deg,rgba(10,4,0,.52) 0%,rgba(10,4,0,0) 18%,rgba(10,4,0,0) 76%,rgba(10,4,0,.66) 100%);
+  --unlockglow: rgba(255,185,70,.58);
+}
+
+/* 14 黄金战翼 SACRED WINGS */
+html[data-skin="wings"]{
+  --art: url("assets/gate/gate-wings.webp");
+  --artf: saturate(1.03) contrast(1.02) brightness(1);
+  --artf-m: saturate(1.04) contrast(1.02) brightness(1.04);
+  --framef: brightness(1.15) saturate(1.06) contrast(1.02) drop-shadow(0 0 calc(38 * var(--pu)) rgba(255,230,160,.52)) drop-shadow(0 0 calc(72 * var(--pu)) rgba(150,200,255,.24));
+  --btnf: brightness(1.12) saturate(1.03) drop-shadow(0 calc(6 * var(--pu)) calc(14 * var(--pu)) rgba(0,0,0,.5)) drop-shadow(0 0 calc(24 * var(--pu)) rgba(255,225,150,.58));
+  --btnh: brightness(1.16) saturate(1.04) drop-shadow(0 0 calc(32 * var(--pu)) rgba(255,228,150,.7));
+  --btnp: brightness(1.14) drop-shadow(0 0 calc(36 * var(--pu)) rgba(255,228,150,.76));
+  --logo-grad: linear-gradient(180deg,#fffef8 0%,#fff3d2 24%,#ffe39b 54%,#f0c26a 76%,#c9933c 100%);
+  --logof: drop-shadow(0 calc(2 * var(--pu)) calc(1 * var(--pu)) rgba(44,26,4,.86)) drop-shadow(0 calc(4 * var(--pu)) calc(10 * var(--pu)) rgba(0,0,0,.52)) drop-shadow(0 0 calc(30 * var(--pu)) rgba(255,228,156,.64));
+  --subc: rgba(255,236,200,.92);
+  --sub-txt: "黄金战翼 · SACRED WINGS";
+  --rule-line: linear-gradient(90deg,rgba(250,222,162,0),rgba(250,222,162,.88) 24%,rgba(250,222,162,.88) 76%,rgba(250,222,162,0));
+  --rule-dot: #ffe7b4;
+  --rule-glow: rgba(255,228,156,.9);
+  --innerglow: radial-gradient(58% 46% at 50% 44%,rgba(255,236,190,.22),rgba(255,220,150,.07) 48%,rgba(255,210,130,0) 72%);
+  --footc: rgba(244,227,192,.88);
+  --footsh: rgba(255,225,150,.48);
+  --dustc: radial-gradient(circle,#ffffff,#ffe6a0 55%,rgba(255,220,140,0) 75%);
+  --mistc: radial-gradient(ellipse at 50% 50%,rgba(255,240,210,.2),rgba(255,225,180,.07) 45%,rgba(255,210,150,0) 72%);
+  --vignette: radial-gradient(122% 96% at 50% 48%,rgba(0,0,0,0) 40%,rgba(8,6,2,.32) 78%,rgba(8,6,2,.64) 100%),linear-gradient(180deg,rgba(8,6,2,.46) 0%,rgba(8,6,2,0) 18%,rgba(8,6,2,0) 76%,rgba(8,6,2,.62) 100%);
+  --unlockglow: rgba(255,230,160,.6);
+}
+
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{
@@ -31,7 +253,7 @@ img{display:block;border:0}
 .stage{position:fixed;inset:0;overflow:hidden;background:#070302}
 .stage::before{
   content:"";position:absolute;inset:-14%;
-  background:url("assets/gate/mir_art.jpg") center/cover no-repeat;
+  background:var(--art) center/cover no-repeat;
   filter:blur(60px) brightness(.22) saturate(1.1);
 }
 .center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
@@ -47,14 +269,13 @@ img{display:block;border:0}
 /* 主视觉：完全静止，不做推拉与视差 */
 .artWrap{
   inset:0;z-index:1;
-}
-.artWrap img{
-  width:100%;height:100%;object-fit:cover;
-  filter:saturate(1.06) contrast(1.04) brightness(1.1);
+  background:var(--art) center/cover no-repeat;
+  filter:var(--artf);
 }
 
-/* ================= 武器光效 ================= */
+/* ================= 武器光效（仅原版传奇） ================= */
 .fx{inset:0;z-index:2;pointer-events:none;overflow:hidden}
+html:not([data-skin="orig"]) .fx{display:none}
 .glow{
   position:absolute;border-radius:50%;mix-blend-mode:screen;
   transform:translate(-50%,-50%) scale(1);
@@ -99,7 +320,7 @@ img{display:block;border:0}
 .mist{inset:0;z-index:3;pointer-events:none;overflow:hidden;mix-blend-mode:screen}
 .mist i{
   position:absolute;border-radius:50%;
-  background:radial-gradient(ellipse at 50% 50%,rgba(255,214,170,.18),rgba(255,190,140,.06) 45%,rgba(255,180,120,0) 72%);
+  background:var(--mistc);
   animation:drift linear infinite;
 }
 @keyframes drift{
@@ -112,7 +333,7 @@ img{display:block;border:0}
 .dust{inset:0;z-index:4;pointer-events:none;overflow:hidden}
 .dust i{
   position:absolute;width:calc(3 * var(--u));height:calc(3 * var(--u));border-radius:50%;
-  background:radial-gradient(circle,#ffe6bf,#ffb45e 55%,rgba(255,160,60,0) 75%);
+  background:var(--dustc);
   mix-blend-mode:screen;opacity:0;animation:rise linear infinite;
 }
 @keyframes rise{
@@ -135,10 +356,11 @@ img{display:block;border:0}
 .panel .frame{
   position:absolute;inset:0;width:100%;height:100%;
   object-fit:fill;pointer-events:none;
+  filter:var(--framef);
 }
 .inner::before{
   content:"";position:absolute;left:-6%;right:-6%;top:2%;bottom:0;pointer-events:none;
-  background:radial-gradient(58% 46% at 50% 44%,rgba(255,128,50,.14),rgba(255,110,40,.05) 48%,rgba(255,100,30,0) 72%);
+  background:var(--innerglow);
 }
 .inner{
   position:absolute;left:9.5%;right:9.5%;top:11.5%;bottom:13%;
@@ -150,9 +372,9 @@ img{display:block;border:0}
   position:relative;display:inline-block;margin:0;
   font-size:calc(70 * var(--pu));line-height:1;font-weight:700;
   letter-spacing:.18em;text-indent:.18em;
-  background:linear-gradient(180deg,#fffdf2 0%,#ffeec2 22%,#f4d195 52%,#d9a660 74%,#b57f36 100%);
+  background:var(--logo-grad);
   -webkit-background-clip:text;background-clip:text;color:transparent;
-  filter:drop-shadow(0 calc(2 * var(--pu)) calc(1 * var(--pu)) rgba(40,12,0,.9)) drop-shadow(0 calc(4 * var(--pu)) calc(10 * var(--pu)) rgba(0,0,0,.6)) drop-shadow(0 0 calc(26 * var(--pu)) rgba(255,168,80,.45));
+  filter:var(--logof);
 }
 .logo::after{
   content:attr(data-t);position:absolute;left:0;top:0;width:100%;
@@ -170,23 +392,19 @@ img{display:block;border:0}
 .sub{
   margin-top:calc(10 * var(--pu));
   font-size:calc(13 * var(--pu));letter-spacing:.52em;text-indent:.52em;
-  color:rgba(232,190,132,.75);font-weight:400;
+  color:var(--subc);font-weight:400;
+  white-space:nowrap;
 }
-.rule::after{
-  content:"";position:absolute;left:50%;top:50%;
-  width:calc(5 * var(--pu));height:calc(5 * var(--pu));
-  margin:calc(-2.5 * var(--pu)) 0 0 calc(-2.5 * var(--pu));
-  background:linear-gradient(135deg,#ffedc8,#c98b3e);transform:rotate(45deg);
-  box-shadow:0 0 calc(7 * var(--pu)) rgba(255,196,120,.8);
-}
+.sub::before{content:var(--sub-txt)}
+html:not([data-skin="orig"]) .sub{letter-spacing:.28em;text-indent:.28em}
 .rule{
   margin:calc(16 * var(--pu)) auto 0;width:64%;height:1px;position:relative;
-  background:linear-gradient(90deg,rgba(190,140,80,0),rgba(226,180,120,.72) 24%,rgba(226,180,120,.72) 76%,rgba(190,140,80,0));
+  background:var(--rule-line);
 }
 .rule::after{
   content:"";position:absolute;left:50%;top:50%;width:calc(6 * var(--pu));height:calc(6 * var(--pu));
   transform:translate(-50%,-50%) rotate(45deg);
-  background:#d8a660;box-shadow:0 0 calc(8 * var(--pu)) rgba(255,170,80,.7);
+  background:var(--rule-dot);box-shadow:0 0 calc(8 * var(--pu)) var(--rule-glow);
 }
 
 /* 表单 */
@@ -194,15 +412,15 @@ img{display:block;border:0}
 .lb{
   align-self:flex-start;margin:0 0 calc(13 * var(--pu)) calc(4 * var(--pu));
   font-size:calc(13 * var(--pu));letter-spacing:.28em;
-  color:rgba(238,198,140,.8);
+  color:var(--subc);
 }
 .field{
   width:100%;height:max(calc(70 * var(--pu)),48px);
   display:flex;align-items:center;gap:calc(10 * var(--pu));
   padding:0 calc(14 * var(--pu));
   border-radius:calc(3 * var(--pu));
-  border:calc(1 * var(--pu)) solid rgba(196,144,86,.62);border-radius:calc(3 * var(--pu));
-  background:linear-gradient(180deg,#2a1610 0%,#1d0f0a 46%,#120806 100%);
+  border:calc(1 * var(--pu)) solid var(--fborder);border-radius:calc(3 * var(--pu));
+  background:var(--fgrad);
   box-shadow:
     inset 0 calc(4 * var(--pu)) calc(9 * var(--pu)) rgba(0,0,0,.92),
     inset 0 calc(-1 * var(--pu)) 0 rgba(255,206,150,.08),
@@ -210,25 +428,25 @@ img{display:block;border:0}
   transition:border-color .3s,box-shadow .3s;
 }
 .field:focus-within{
-  border-color:rgba(238,186,120,.82);
+  border-color:var(--fborder-f);
   box-shadow:
     inset 0 calc(4 * var(--pu)) calc(9 * var(--pu)) rgba(0,0,0,.92),
-    0 0 calc(26 * var(--pu)) rgba(255,140,50,.28),
+    0 0 calc(26 * var(--pu)) var(--fglow),
     0 calc(1 * var(--pu)) 0 rgba(255,206,150,.2);
 }
-.ico{flex:none;width:calc(22 * var(--pu));height:calc(22 * var(--pu));color:rgba(206,158,100,.7)}
+.ico{flex:none;width:calc(22 * var(--pu));height:calc(22 * var(--pu));color:var(--icoc)}
 .ico svg,.eye svg{width:100%;height:100%;display:block}
 .pw{
   flex:1;min-width:0;height:100%;border:0;outline:0;background:none;padding:0;margin:0;
   font-family:inherit;font-size:max(calc(20 * var(--pu)),16px);letter-spacing:.1em;
-  color:#ffeccd;caret-color:#ffca86;
+  color:var(--pwc);caret-color:var(--caretc);
 }
-.pw::placeholder{color:rgba(238,198,142,.7);letter-spacing:.16em}
+.pw::placeholder{color:var(--phc);letter-spacing:.16em}
 .pw::-ms-reveal,.pw::-ms-clear{display:none}
-.pw:-webkit-autofill{-webkit-text-fill-color:#ffeccd;-webkit-box-shadow:0 0 0 1000px #170b08 inset}
+.pw:-webkit-autofill{-webkit-text-fill-color:var(--pwc);-webkit-box-shadow:0 0 0 1000px var(--autofill) inset}
 .eye{flex:none;width:calc(22 * var(--pu));height:calc(22 * var(--pu));padding:0;border:0;background:none;
-  cursor:pointer;color:rgba(206,158,100,.62);transition:color .2s,opacity .2s;opacity:.9}
-.eye:hover{color:#ffd39a}
+  cursor:pointer;color:var(--icoc);transition:color .2s,opacity .2s;opacity:.9}
+.eye:hover{color:var(--eye-h)}
 .eye .slash{opacity:0;transition:opacity .15s}
 .eye.on .slash{opacity:1}
 
@@ -250,23 +468,23 @@ img{display:block;border:0}
   width:calc(372 * var(--pu));height:calc(113 * var(--pu));
   padding:0;border:0;background:url("assets/gate/mir_btn.webp") center/100% 100% no-repeat;
   cursor:pointer;position:relative;
-  filter:brightness(1.12) saturate(1.06) drop-shadow(0 calc(6 * var(--pu)) calc(14 * var(--pu)) rgba(0,0,0,.55));
+  filter:var(--btnf);
   transition:filter .28s,transform .28s cubic-bezier(.3,1.3,.5,1);
 }
 .btn span{
   position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
   font-family:inherit;font-size:calc(32 * var(--pu));font-weight:600;
   letter-spacing:.26em;text-indent:.26em;
-  color:#ffe8b8;
-  text-shadow:0 calc(2 * var(--pu)) calc(2 * var(--pu)) rgba(30,6,0,.95),0 0 calc(10 * var(--pu)) rgba(255,120,40,.5),0 0 calc(22 * var(--pu)) rgba(255,170,90,.45);
+  color:var(--btnspan);
+  text-shadow:var(--btnsh);
 }
-.btn:hover{filter:brightness(1.14) drop-shadow(0 0 calc(26 * var(--pu)) rgba(255,130,40,.5));transform:translateY(calc(-2 * var(--pu)))}
-.btn:active{transform:translateY(calc(1 * var(--pu))) scale(.99);filter:brightness(.96)}
+.btn:hover{filter:var(--btnh);transform:translateY(calc(-2 * var(--pu)))}
+.btn:active{transform:translateY(calc(1 * var(--pu))) scale(.99);filter:var(--btna)}
 .btn:focus-visible{outline:calc(2 * var(--pu)) solid rgba(255,196,120,.6);outline-offset:calc(6 * var(--pu))}
 .checking .btn{animation:pulseBtn 1s ease-in-out infinite}
 @keyframes pulseBtn{
-  0%,100%{filter:drop-shadow(0 calc(6 * var(--pu)) calc(14 * var(--pu)) rgba(0,0,0,.55))}
-  50%{filter:brightness(1.1) drop-shadow(0 0 calc(30 * var(--pu)) rgba(255,150,60,.65))}
+  0%,100%{filter:var(--btnf)}
+  50%{filter:var(--btnp)}
 }
 
 .seal{
@@ -285,12 +503,12 @@ img{display:block;border:0}
 .form{margin-top:calc(24 * var(--pu))}
 .foot{
   font-size:calc(11.5 * var(--pu));letter-spacing:.22em;
-  color:rgba(238,196,138,.82);text-align:center;text-shadow:0 0 calc(8 * var(--pu)) rgba(255,170,90,.35);
+  color:var(--footc);text-align:center;text-shadow:0 0 calc(8 * var(--pu)) var(--footsh);
 }
 .ver{
   margin-top:calc(8 * var(--pu));
   font-size:calc(10.5 * var(--pu));letter-spacing:.32em;
-  color:rgba(212,164,110,.62);
+  color:var(--verc);
 }
 
 @keyframes shakeX{
@@ -321,9 +539,7 @@ img{display:block;border:0}
 /* ================= 通用特效 ================= */
 .vignette{
   inset:0;z-index:5;pointer-events:none;
-  background:
-    radial-gradient(122% 96% at 50% 48%,rgba(0,0,0,0) 46%,rgba(0,0,0,.32) 80%,rgba(0,0,0,.6) 100%),
-    linear-gradient(180deg,rgba(6,3,2,.55) 0%,rgba(6,3,2,0) 18%,rgba(6,3,2,0) 78%,rgba(6,3,2,.6) 100%);
+  background:var(--vignette);
 }
 .grain{
   inset:0;z-index:5;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
@@ -336,19 +552,21 @@ img{display:block;border:0}
 }
 .flashing .flash{opacity:1}
 .unlocking .panel{transition:transform .9s cubic-bezier(.3,.9,.4,1),filter .9s;
-  transform:scale(1.035);filter:brightness(1.25) drop-shadow(0 0 calc(60 * var(--u)) rgba(255,150,60,.5))}
-.unlocking .artWrap img{filter:saturate(1.1) contrast(1.06) brightness(1.06)}
+  transform:scale(1.035);filter:brightness(1.25) drop-shadow(0 0 calc(60 * var(--u)) var(--unlockglow))}
+.unlocking .artWrap{filter:saturate(1.1) contrast(1.06) brightness(1.06)}
 
 /* ================= 竖屏（手机）布局 ================= */
 @media (max-aspect-ratio: 1.15){
   .center{top:5%;transform:translateX(-50%)}
+  html:not([data-skin="orig"]) .center{top:0}
   .panel{top:62%}
   .stage::before{filter:blur(40px) brightness(.46) saturate(1.05)}
-  .artWrap img{filter:saturate(1.08) contrast(1.05) brightness(1.24)}
+  .artWrap{filter:var(--artf-m)}
   .artWrap::after{
     content:"";position:absolute;left:0;right:0;bottom:-1px;height:62%;pointer-events:none;
     background:linear-gradient(to bottom,rgba(7,3,2,0) 0%,rgba(7,3,2,.3) 40%,rgba(7,3,2,.62) 100%);
   }
+  html:not([data-skin="orig"]) .sub{letter-spacing:.2em;text-indent:.2em}
   /* 竖屏画面尺寸小，光晕按比例收小，避免变成漂浮光球 */
   .g-sword{width:calc(282 * var(--u));height:calc(58 * var(--u));border-radius:calc(29 * var(--u))}
   .g-spear{width:calc(140 * var(--u));height:calc(140 * var(--u))}
@@ -357,7 +575,7 @@ img{display:block;border:0}
 }
 
 @media (prefers-reduced-motion:reduce){
-  .artWrap img,.glow,.dust i,.mist i,.logo::after,.btn{animation:none!important}
+  .artWrap,.glow,.dust i,.mist i,.logo::after,.btn{animation:none!important}
 }
 </style>
 </head>
@@ -367,9 +585,7 @@ img{display:block;border:0}
     <div class="zoom">
       <div class="scene">
 
-        <div class="layer artWrap">
-          <img src="assets/gate/mir_art.jpg" alt="" draggable="false" fetchpriority="high" decoding="async">
-        </div>
+        <div class="layer artWrap"></div>
 
         <div class="layer fx">
           <div class="glow blue g-sword"></div>
@@ -394,7 +610,7 @@ img{display:block;border:0}
     <div class="inner">
       <div class="head">
         <h1 class="logo" data-t="逍遥在线">逍遥在线</h1>
-        <div class="sub">XIAOYAO ONLINE</div>
+        <div class="sub" aria-hidden="true"></div>
         <div class="rule"></div>
       </div>
 
@@ -696,7 +912,7 @@ img{display:block;border:0}
 })();
 </script>
 <script>
-if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=20261220a').catch(function () {}); }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=20261220b').catch(function () {}); }); }
 </script>
 </body>
 </html>
