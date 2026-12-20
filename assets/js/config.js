@@ -148,7 +148,17 @@
     note: 'VIP 专属 · 奶香片库',
     format: 'xml',
   };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3];
+  const VIP_SOURCE_4 = {
+    id: 'vip4',
+    name: '玉兔',
+    short: '玉兔',
+    en: 'YUTU',
+    color: '#5ec8f2',
+    api: 'https://apiyutu.com/api.php/Seacms/vod/',
+    note: 'VIP 专属 · 玉兔片库',
+    format: 'xml',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,
