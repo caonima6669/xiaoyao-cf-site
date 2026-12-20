@@ -119,6 +119,12 @@
       format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
       color: '#a78bfa', note: '新增 · 片库全',
     },
+    {
+      id: 'uk', name: 'U酷线路', short: 'U酷', en: 'UKU',
+      api: 'https://api.ukuapi88.com/api.php/provide/vod/from/ukm3u8/at/xml/',
+      format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#fb923c', note: '新增 · 直连 m3u8',
+    },
   ];
 
   const SOURCE_MAP = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
@@ -445,6 +451,78 @@
     });
   });
 
+  // U酷线路(uk) 分类类型ID（API ac=list，另含隐藏动画类 37）：电影 1/6-12/20/25/33/34/37，剧集 2/13-16/21-23/35，综艺 3，动漫 4，短剧 32，纪录 24
+  const UK_IDS = {
+    all: [],
+    movie: {
+      ids: [1,6,7,8,9,10,11,12,20,25,33,34,37],
+      subs: {
+        action: [6],
+        comedy: [7],
+        romance: [8],
+        scifi: [9],
+        horror: [10],
+        drama: [11],
+        war: [12],
+        docfilm: [],
+        animation: [20,37],
+        ethic: [25]
+      },
+    },
+    tv: {
+      ids: [2,13,14,15,16,21,22,23,35],
+      subs: {
+        mainland: [13],
+        hktw: [14,21],
+        jpk: [15,22],
+        western: [16],
+        thai: [23],
+        overseas: [35]
+      },
+    },
+    variety: {
+      ids: [3],
+      subs: {
+        mainland: [],
+        hktw: [],
+        jpk: [],
+        western: []
+      },
+    },
+    anime: {
+      ids: [4],
+      subs: {
+        domestic: [],
+        jpk: [],
+        western: [],
+        hktw: [],
+        overseas: [],
+        ai: []
+      },
+    },
+    short: { ids: [32], subs: {} },
+    sports: {
+      ids: [],
+      subs: {
+        football: [],
+        basketball: [],
+        tennis: [],
+        snooker: []
+      },
+    },
+    doc: { ids: [24], subs: {} },
+  };
+  CATEGORIES.forEach((c) => {
+    const conf = UK_IDS[c.key];
+    if (!conf) return;
+    c.ids = c.ids || {};
+    c.ids.uk = conf.ids;
+    (c.subs || []).forEach((sub) => {
+      sub.ids = sub.ids || {};
+      sub.ids.uk = (conf.subs && conf.subs[sub.key]) || [];
+    });
+  });
+
   // SUBO (sub) type ids.
   const SUB_IDS = {
     all: { ids: [], subs: {} },
@@ -487,7 +565,7 @@
   // 全站不再屏蔽任何分类/关键词（伦理、福利、解说、预告均正常入库）
   const BLOCK_WORDS = /$^/;
   const BLOCK_IDS = {
-    lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], sub: [], jy: [], bf: [], kc: [], mg: [], zy: [], jl: [], mj: [], yh: [], wj: [],
+    lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], sub: [], jy: [], bf: [], kc: [], mg: [], zy: [], jl: [], mj: [], yh: [], wj: [], uk: [],
   };
 
 

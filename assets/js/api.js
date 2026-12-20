@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261220ah';
+  const DATA_V = '20261220ai';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -606,7 +606,7 @@
   /* 详情不再请求上游接口：构建期已把全库播放地址切成静态桶（每源 512 桶），
      打开一部片只取一个桶（约 300KB，边缘缓存 + 浏览器缓存）。 */
   const DETAIL_ORIGIN = 'https://xiaoyao-detail.pages.dev';
-  const DETAIL_ORIGINS = { jl: 'https://xiaoyao-detail-jl.pages.dev', mj: 'https://xiaoyao-detail-mj.pages.dev', yh: 'https://xiaoyao-detail-yh.pages.dev', wj: 'https://xiaoyao-detail-wj.pages.dev' };
+  const DETAIL_ORIGINS = { jl: 'https://xiaoyao-detail-jl.pages.dev', mj: 'https://xiaoyao-detail-mj.pages.dev', yh: 'https://xiaoyao-detail-yh.pages.dev', wj: 'https://xiaoyao-detail-wj.pages.dev', uk: 'https://xiaoyao-detail-uk.pages.dev' };
   const DETAIL_BUCKETS = 512;
   const bucketCache = new Map();
 

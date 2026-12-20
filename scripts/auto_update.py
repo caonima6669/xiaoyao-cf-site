@@ -55,6 +55,7 @@ JL = "https://api.juliang.live/api/provide/vod/"
 MJ = "https://mujiziyuan00.com/api.php/provide/vod/"
 YH = "https://api.apiyhzy.com/api.php/provide/vod/"
 WJ = "https://api.wujinapi.me/api.php/provide/vod/from/wjm3u8/at/xmlsea/"
+UK = "https://api.ukuapi88.com/api.php/provide/vod/from/ukm3u8/at/xml/"
 
 # 全站不屏蔽任何内容
 BLOCK_WORDS = re.compile(r"(?!x)x")
@@ -426,8 +427,8 @@ def update_home(source, fresh):
     return True
 
 
-CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc", "mg", "zy", "jl", "mj", "yh", "wj"]
-CATALOG_SOURCE_BIT = {"lz": 1, "ff": 2, "hy": 4, "ry": 8, "bd": 16, "hh": 32, "jy": 64, "yy": 128, "sub": 256, "bf": 512, "kc": 1024, "mg": 2048, "zy": 4096, "jl": 8192, "mj": 16384, "yh": 32768, "wj": 65536}
+CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc", "mg", "zy", "jl", "mj", "yh", "wj", "uk"]
+CATALOG_SOURCE_BIT = {"lz": 1, "ff": 2, "hy": 4, "ry": 8, "bd": 16, "hh": 32, "jy": 64, "yy": 128, "sub": 256, "bf": 512, "kc": 1024, "mg": 2048, "zy": 4096, "jl": 8192, "mj": 16384, "yh": 32768, "wj": 65536, "uk": 131072}
 CATALOG_TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
 
 
@@ -639,10 +640,10 @@ def update_catalog(fresh_by_source):
 def main():
     overall = False
     fresh_by_source = {}
-    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml", "bf": "xml", "kc": "xml", "mg": "xml", "zy": "xml", "jl": "json", "mj": "xml", "yh": "json", "wj": "xml"}.items():
+    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml", "bf": "xml", "kc": "xml", "mg": "xml", "zy": "xml", "jl": "json", "mj": "xml", "yh": "json", "wj": "xml", "uk": "xml"}.items():
         try:
             fresh, total = (fetch_json_today({"lz": LZ, "ff": FF, "jl": JL, "yh": YH}[source], source)
-                        if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB, "jy": JY, "bf": BF, "kc": KC, "mg": MG, "zy": ZY, "mj": MJ, "wj": WJ}[source], source))
+                        if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB, "jy": JY, "bf": BF, "kc": KC, "mg": MG, "zy": ZY, "mj": MJ, "wj": WJ, "uk": UK}[source], source))
             if not fresh:
                 print(f"{source}: no updates today ({TODAY}), nothing to do", file=sys.stderr)
                 continue
