@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261220aq';
+  const DATA_V = '20261220as';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -1014,10 +1014,10 @@
       progMap.forEach((p) => { done += Number(p.done) || 0; chunks += Number(p.chunks) || 0; total += Number(p.total) || 0; });
       onProgress({ done, chunks, total });
     };
-    // 分批、低并发扫描全部 VIP 线路，避免一次并发几十个大索引请求互相拖慢；单条线路超时只算该线路失败
+    // 分批扫描全部 VIP 线路；单条线路超时只算该线路失败，线路增多后适当提高批大小与总时限
     const settled = [];
-    const BATCH = 2;
-    const deadline = Date.now() + 25000;
+    const BATCH = 4;
+    const deadline = Date.now() + 35000;
     for (let i = 0; i < VIP_LINES.length; i += BATCH) {
       const remain = deadline - Date.now();
       if (remain <= 0) break;

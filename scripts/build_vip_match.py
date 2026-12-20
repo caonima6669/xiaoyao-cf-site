@@ -29,6 +29,7 @@ LINE_ROOTS = [
     ("vip9", "/home/user/xiaoyao-vip9/vip9"),
     ("vip10", "/home/user/xiaoyao-vip10/vip10"),
     ("vip11", "/home/user/xiaoyao-vip11/vip11"),
+    ("vip12", "/home/user/xiaoyao-vip12/vip12"),
 ]
 _env_roots = (os.environ.get("VIP_MATCH_ROOTS") or "").strip()
 if _env_roots:

@@ -120,17 +120,29 @@ def main():
         tid = int(it.get("type_id") or 0)
         by_cat[tid] = by_cat.get(tid, 0) + 1
     categories = []
+    cat_by_name = {}
+    listed_ids = set()
+    def add_cat(tid, name, cnt):
+        entry = cat_by_name.get(name)
+        if entry is not None:
+            entry["count"] += cnt
+            entry["_tids"].append(tid)
+        else:
+            entry = {"id": tid, "name": name, "count": cnt, "_tids": [tid]}
+            cat_by_name[name] = entry
+            categories.append(entry)
+        listed_ids.add(tid)
     for c in src_cats:
         try:
             tid = int(c.get("id"))
         except Exception:
             continue
         if by_cat.get(tid, 0) > 0:
-            categories.append({"id": tid, "name": c.get("name") or str(tid), "count": by_cat[tid]})
-    listed_ids = {c["id"] for c in categories}
+            add_cat(tid, c.get("name") or str(tid), by_cat[tid])
     for tid, cnt in sorted(by_cat.items(), key=lambda kv: -kv[1]):
         if tid > 0 and tid not in listed_ids and cnt > 0:
-            categories.append({"id": tid, "name": cat_names.get(tid, str(tid)), "count": cnt})
+            add_cat(tid, cat_names.get(tid, str(tid)), cnt)
+    public_categories = [{"id": c["id"], "name": c["name"], "count": c["count"]} for c in categories]
 
     os.makedirs(OUT_DIR, exist_ok=True)
     if os.path.isdir(PREFIX_DIR):
@@ -158,7 +170,8 @@ def main():
 
     all_pages = write_list("all", items)
     for c in categories:
-        write_list(str(c["id"]), [x for x in items if int(x.get("type_id") or 0) == c["id"]])
+        member = set(c.get("_tids") or [c["id"]])
+        write_list(str(c["id"]), [x for x in items if int(x.get("type_id") or 0) in member])
 
     # detail buckets
     detail_buckets = [[] for _ in range(DETAIL_BUCKETS)]
@@ -228,7 +241,7 @@ def main():
         "rawTotal": raw_total,
         "pageSize": PAGE_SIZE,
         "allPages": all_pages,
-        "categories": categories,
+        "categories": public_categories,
         "search": {"chunks": chunk_no, "chunkSize": SEARCH_CHUNK_SIZE, "buckets": SEARCH_BUCKETS},
     }
     write_json(os.path.join(PREFIX_DIR, "meta.json"), vip_meta)

@@ -252,7 +252,18 @@
     format: 'xml',
     origin: 'https://xiaoyao-vip11.pages.dev',
   };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8, VIP_SOURCE_9, VIP_SOURCE_10, VIP_SOURCE_11];
+  const VIP_SOURCE_12 = {
+    id: 'vip12',
+    name: '番茄',
+    short: '番茄',
+    en: 'FANQIE',
+    color: '#ef4444',
+    api: 'https://fqzy.me/api.php/provide/vod/at/xml',
+    note: 'VIP 专属 · 番茄片库',
+    format: 'xml',
+    origin: 'https://xiaoyao-vip12.pages.dev',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8, VIP_SOURCE_9, VIP_SOURCE_10, VIP_SOURCE_11, VIP_SOURCE_12];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,
