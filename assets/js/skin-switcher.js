@@ -10,20 +10,20 @@
 (function () {
   'use strict';
   var THEMES = [
-    { id: 'orig', no: '00', name: '原版黑炭', en: 'CLASSIC', desc: '经典原版 · 黑炭顶栏 · 影院红', color: '#0f1216' },
-    { id: '15', no: '15', name: '私人放映室', en: 'PROJECTION ROOM', desc: '胶片黑场 · 香槟金 · 衬线排印', color: '#0B0B0D' },
-    { id: '28', no: '28', name: '暗夜流媒体', en: 'NOIR STREAM', desc: '纯黑暗场 · 流媒体红 · 圆角卡片', color: '#08080A' },
-    { id: '35', no: '35', name: '极光渐变', en: 'AURORA FLUX', desc: '暗紫底 · 极光渐变 · 玻璃卡片', color: '#0F0B1A' },
-    { id: '43', no: '43', name: '流光旗舰', en: 'STREAMING FLAGSHIP', desc: 'Apple TV+ 式 · 全屏电影感', color: '#081321' },
-    { id: '48', no: '48', name: '假日流媒体', en: 'JOY STREAM', desc: 'Disney+ 式 · 明亮圆角流媒体', color: '#F5FAFF' },
-    { id: '49', no: '49', name: '热榜影院', en: 'TOP 10', desc: 'Netflix 式 · 红色标识 + TOP10', color: '#FAFAF8' },
-    { id: '50', no: '50', name: '蓝调剧场', en: 'HBO MAX', desc: 'HBO Max 式 · 靛紫光影', color: '#17103A' },
-    { id: '51', no: '51', name: '蓝牌影院', en: 'PRIME VIDEO', desc: 'Prime Video 式 · 亮蓝分屏', color: '#ffffff' },
-    { id: '54', no: '54', name: '流光电影感 PRO', en: 'APPLE TV+ 2.0', desc: 'Apple TV+ 式 · 白顶栏 + 居中电影感', color: '#F5F5F7' }
+    { id: 'orig', no: '01', name: '原版黑炭', en: 'CLASSIC', desc: '经典原版 · 黑炭顶栏 · 浅色内容', color: '#0f1216' },
+    { id: '15', no: '02', name: '私人放映室', en: 'PROJECTION ROOM', desc: '胶片黑场 · 香槟金 · 衬线排印', color: '#0B0B0D' },
+    { id: '28', no: '03', name: '暗夜流媒体', en: 'NOIR STREAM', desc: '纯黑暗场 · 流媒体红 · 圆角卡片', color: '#08080A' },
+    { id: '35', no: '04', name: '极光渐变', en: 'AURORA FLUX', desc: '暗紫底 · 极光渐变 · 玻璃卡片', color: '#0F0B1A' },
+    { id: '43', no: '05', name: '流光旗舰', en: 'STREAMING FLAGSHIP', desc: 'Apple TV+ 式 · 全屏电影感', color: '#081321' },
+    { id: '48', no: '06', name: '假日流媒体', en: 'JOY STREAM', desc: 'Disney+ 式 · 明亮圆角流媒体', color: '#F5FAFF' },
+    { id: '49', no: '07', name: '热榜影院', en: 'TOP 10', desc: 'Netflix 式 · 红色标识 + TOP10', color: '#FAFAF8' },
+    { id: '50', no: '08', name: '蓝调剧场', en: 'HBO MAX', desc: 'HBO Max 式 · 靛紫光影', color: '#17103A' },
+    { id: '51', no: '09', name: '蓝牌影院', en: 'PRIME VIDEO', desc: 'Prime Video 式 · 亮蓝分屏', color: '#ffffff' },
+    { id: '54', no: '10', name: '流光电影感 PRO', en: 'APPLE TV+ 2.0', desc: 'Apple TV+ 式 · 白顶栏 + 居中电影感', color: '#F5F5F7' }
   ];
   var ORDER = ['orig', '15', '28', '35', '43', '48', '49', '50', '51', '54'];
-  var LIGHT = ['48', '49', '51', '54'];            /* 浅色系：48 假日流媒体 / 49 热榜影院 / 51 蓝牌影院 / 54 流光电影感 PRO */
-  var DARK = ['orig', '15', '28', '35', '43', '50']; /* 深色系：原版 / 15 / 28 / 35 / 43 / 50 */
+  var LIGHT = ['orig', '48', '49', '51', '54'];     /* 浅色系：01 原版黑炭（黑顶栏+浅色内容） / 06 假日流媒体 / 07 热榜影院 / 09 蓝牌影院 / 10 流光电影感 PRO */
+  var DARK = ['15', '28', '35', '43', '50'];        /* 深色系：02 私人放映室 / 03 暗夜流媒体 / 04 极光渐变 / 05 流光旗舰 / 08 蓝调剧场 */
   var DAY_START = 6, NIGHT_START = 18;             /* 06:00–18:00 白天，18:00–次日 06:00 夜间 */
   var KEY = 'xy_skin_v2';
   var root = document.documentElement;
