@@ -219,7 +219,18 @@
     format: 'json',
     origin: 'https://xiaoyao-vip8.pages.dev',
   };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8];
+  const VIP_SOURCE_9 = {
+    id: 'vip9',
+    name: '精品98',
+    short: '精品98',
+    en: 'JP98',
+    color: '#ec4899',
+    api: 'https://jp98.vip/api.php/provide/vod/at/xml',
+    note: 'VIP 专属 · 精品98片库',
+    format: 'xml',
+    origin: 'https://xiaoyao-vip9.pages.dev',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8, VIP_SOURCE_9];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,
