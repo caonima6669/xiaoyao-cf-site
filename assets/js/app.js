@@ -210,10 +210,179 @@
     </section>`;
   }
 
+  /* ---------------- 新世代影院皮肤首页（43/48/49/50/51/54） ---------------- */
+  const NX_SKINS = ['43', '48', '49', '50', '51', '54'];
+  const NX_HERO = {
+    '43': { name: '她们的罪名', en: 'THEIR CRIMES · SEASON 1', meta: '2026 <i></i> 国产剧 <i></i> 更新至第 06 集 <i></i> 4K', desc: '三桩悬案，三个女人，同一张被撕碎的真相。当沉默开始说话，她们决定亲手改写结局。', tag: '逍遥独家' },
+    '48': { name: '大师第四季', en: 'MAESTRO IN BLUE · SEASON 4', meta: '2026 <i></i> 欧美剧 <i></i> 全 12 集 <i></i> 4K 蓝光', desc: '碧海、白墙与不期而遇的乐章。这个夏天，跟随大师回到爱琴海畔，在金色日落里听完最后一首未完成的歌。', tag: '热门剧集' },
+    '49': { name: '法医罪影', en: 'FORENSIC SHADOWS · SEASON 1', meta: '2026 <i>·</i> 国产剧 <i>·</i> 更新至第 08 集 <span class="hd">4K</span><span class="hd">HDR</span>', desc: '每一具尸体都记得真相。年轻法医在冰冷的解剖室里，拼凑出一座城市最隐秘的罪与罚。', tag: 'TOP 10' },
+    '50': { name: '沉没2025', en: 'SINKING 2025 · THE LAST VOYAGE', meta: '2025 <i></i> 剧情片 <i></i> HD <i></i> 美国 <i></i> 限定剧', desc: '一场没有归途的航行，一艘载满秘密的船。当风暴逼近，每个人都必须决定，谁值得被留下。', tag: 'Max 原创' },
+    '51': { name: '极速飞车·巅峰', en: 'FULL THROTTLE · PEAK', meta: '2026 <i></i> 动作片 <i></i> HD <span class="imdb">IMDb 8.2</span>', desc: '海岸公路、最后一战、没有刹车的决胜圈。一个退役车手，为尊严重回巅峰赛道。', tag: '含在会员' },
+    '54': { name: '火场追凶', en: 'INTO THE FLAMES · SEASON 1', meta: '2026 <i></i> 国产剧 <i></i> 更新至第 06 集 <i></i> 4K 杜比视界', desc: '当所有证据都指向意外，只有他从灰烬里看见了另一个答案。一部关于执念与救赎的年度悬疑剧。', tag: '逍遥独家' },
+  };
+  const NX_PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';
+
+  function nxHeroData(skin, sections) {
+    const pool = sections.flatMap((x) => x.list || []);
+    const cfg = NX_HERO[skin];
+    const item = pool.find((x) => x.name === cfg.name) || pool[0] || {};
+    const match = item.name === cfg.name;
+    return {
+      name: match ? cfg.name : (item.name || cfg.name),
+      en: match ? cfg.en : 'FEATURED PRESENTATION',
+      meta: match ? cfg.meta : ([item.year, item.typeName, item.remarks].filter(Boolean).join(' <i></i> ') || '2026 <i></i> 高清'),
+      desc: match ? cfg.desc : (item.name ? ('《' + item.name + '》正在逍遥影院热映，高清片库在线观看，点击即可进入影片详情。') : cfg.desc),
+      tag: cfg.tag,
+      link: item.key ? ('#/detail/' + item.source + '/' + item.id) : '#/browse/all',
+    };
+  }
+
+  function nxCard(skin, it, idx) {
+    const pic = Api.imgUrl(it.pic);
+    const url = '#/detail/' + it.source + '/' + it.id;
+    const sub = [it.year, it.typeName].filter(Boolean).join(' · ');
+    const im = pic ? `<img src="${esc(pic)}" data-orig="${esc(it.pic)}" alt="${esc(it.name)}" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : '';
+    const rem = it.remarks || 'HD';
+    if (skin === '49') {
+      return `<a class="card" href="${url}"><div class="ph">${im}<span class="badge">${esc(rem)}</span></div><span class="rank">${idx + 1}</span><div class="cap"><b>${esc(it.name)}</b><span>${esc(sub)}</span></div></a>`;
+    }
+    if (skin === '50') {
+      const tags = ['Max 原创', '热播第1', '新片', '编辑精选', '口碑佳作'];
+      return `<a class="card" href="${url}"><div class="frame"><div class="in"><div class="ph">${im}<span class="tag">${esc(tags[idx % tags.length])}</span></div></div></div><div class="cap"><b>${esc(it.name)}</b><span>${esc(sub)}</span></div></a>`;
+    }
+    if (skin === '51') {
+      return `<a class="card" href="${url}"><div class="ph">${im}<span class="badge">含在会员</span></div><div class="cap"><b>${esc(it.name)}</b><span>${esc(sub)}</span></div></a>`;
+    }
+    const badge = skin === '48' ? (it.score ? ('★ ' + it.score) : rem) : rem;
+    return `<a class="card" href="${url}"><div class="ph">${im}<span class="badge">${esc(badge)}</span></div><div class="cap"><b>${esc(it.name)}</b><span>${esc(sub)}</span></div></a>`;
+  }
+
+  function nxRow(skin, list, limit) {
+    return (list || []).slice(0, limit).map((it, i) => nxCard(skin, it, i)).join('');
+  }
+
+  function nxHead(skin, sec) {
+    const cat = sec.cat;
+    const href = '#/browse/' + cat.key;
+    if (skin === '43') return `<div class="sec-head"><h2>${esc(cat.name)} · 精选</h2><a class="more" href="${href}">查看全部 →</a></div>`;
+    if (skin === '49') return `<div class="sec-head"><span class="red">${esc(cat.en)}</span><h2>${esc(cat.name)} · 热门榜单</h2><em>TRENDING · 每日更新</em><a href="${href}">查看全部 →</a></div>`;
+    if (skin === '50') return `<div class="sec-head"><span class="grad">MAX ORIGINAL</span><h2>${esc(cat.name)} · 编辑精选</h2><em>HANDPICKED FOR YOU</em><a href="${href}">查看全部 →</a></div>`;
+    if (skin === '51') return `<div class="sec-head"><h2>${esc(cat.name)} · 本周热播</h2><span>INCLUDED WITH PRIME</span><a href="${href}">查看全部 →</a></div>`;
+    if (skin === '54') return `<div class="sec-head"><h2>${esc(cat.name)}<span>NOW STREAMING</span></h2><a href="${href}">查看全部 →</a></div>`;
+    return `<div class="nx-cat-head"><h2>${esc(cat.name)}</h2><a href="${href}">查看全部 →</a></div>`;
+  }
+
+  function nxHeroHtml(skin, h) {
+    const play = `<a class="btn p" href="${h.link}">${NX_PLAY}立即播放</a>`;
+    const detail = `<a class="btn g" href="${h.link}">＋ 加入片单</a>`;
+    if (skin === '43') return `<div class="hero">
+      <div class="hero-bg"></div>
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="tag">${esc(h.tag)}</span><span>ORIGINAL SERIES</span></div>
+        <h1>${esc(h.name)}</h1><div class="h-en">${h.en}</div><div class="h-meta">${h.meta}</div>
+        <p class="h-desc">${esc(h.desc)}</p><div class="h-cta">${play}${detail}</div>
+      </div>
+      <div class="hero-dots"><span class="on">01</span><span>02</span><span>03</span></div>
+    </div>`;
+    if (skin === '48') return `<div class="hero">
+      <div class="hero-bg"></div>
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pill">${esc(h.tag)}</span><span>ORIGINAL SERIES</span></div>
+        <h1>${esc(h.name)}</h1><div class="en">${h.en}</div><div class="meta">${h.meta}</div>
+        <p class="desc">${esc(h.desc)}</p><div class="cta"><a class="btn main" href="${h.link}">${NX_PLAY}立即播放</a><a class="btn soft" href="${h.link}">＋ 加入片单</a></div>
+      </div><div class="hero-tag">S4 · 全 12 集</div>
+    </div>`;
+    if (skin === '49') return `<div class="hero-wrap"><div class="hero">
+      <div class="hero-bg"></div>
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="top10">TOP 10</span><span>今日榜单 · 第 1 名</span></div>
+        <h1>${esc(h.name)}</h1><div class="h-en">${h.en}</div><div class="h-meta">${h.meta}</div>
+        <p class="h-desc">${esc(h.desc)}</p><div class="cta">${play}${detail}</div>
+      </div><div class="hero-foot"><b>01</b> / 05 · 每日更新</div>
+    </div></div>`;
+    if (skin === '50') return `<div class="hero">
+      <div class="hero-bg"></div>
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pill">${esc(h.tag)}</span><span>ORIGINAL LIMITED SERIES</span></div>
+        <h1>${esc(h.name)}</h1><div class="en">${h.en}</div><div class="meta">${h.meta}</div>
+        <p class="desc">${esc(h.desc)}</p><div class="cta">${play}${detail}</div>
+      </div><div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+    </div>`;
+    if (skin === '51') return `<div class="hero-wrap"><div class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pill">${esc(h.tag)}</span><span>PRIME ORIGINAL · 独家首播</span></div>
+        <h1>${esc(h.name)}</h1><div class="en">${h.en}</div><div class="meta">${h.meta}</div>
+        <p class="desc">${esc(h.desc)}</p><div class="cta">${play}${detail}</div>
+      </div><div class="hero-art"><span class="hero-tag">4K UHD · 杜比视界</span></div>
+    </div></div>`;
+    return `<div class="hero">
+      <div class="hero-bg"></div>
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="tag">${esc(h.tag)}</span><span>ORIGINAL SERIES</span></div>
+        <h1>${esc(h.name)}</h1><div class="h-en">${h.en}</div><div class="h-meta">${h.meta}</div>
+        <p class="h-desc">${esc(h.desc)}</p><div class="cta">${play}${detail}</div>
+      </div><div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+    </div>`;
+  }
+
+  function nxChips(skin) {
+    const cats = [['all', '为你推荐'], ['movie', '电影'], ['tv', '剧集'], ['anime', '动漫'], ['variety', '综艺'], ['short', '短剧']];
+    return '<div class="chips">' + cats.map((c, i) => `<a class="chip${i === 0 ? ' on' : ''}" href="#/browse/${c[0]}">${c[1]}</a>`).join('') + '</div>';
+  }
+
+  function nxHomeHtml(skin, sections) {
+    const h = nxHeroData(skin, sections);
+    const hero = nxHeroHtml(skin, h);
+    const secs = (sections || []).filter((s) => s.list && s.list.length).map((s) => ({ cat: s.cat, list: s.list.filter((x) => !/沙丘/.test(x.name || '')) })).filter((s) => s.list.length);
+    if (!secs.length) return '';
+    const first = secs[0];
+    const rest = secs.slice(1);
+    const mixed = secs.map((s) => s.list[0]).filter(Boolean);
+    secs.forEach((s) => { if (mixed.length < 6 && s.list[1]) mixed.push(s.list[1]); });
+    const limit = (skin === '49' || skin === '50') ? 5 : 6;
+    if (skin === '43') {
+      return `<div class="xyhome xyh43">${hero}<div class="shelf"><div class="shelf-in">
+        ${nxHead(skin, first)}<div class="row">${nxRow(skin, first.list, 6)}</div>
+        ${rest.map((s) => `<div class="nx-block">${nxHead(skin, s)}<div class="row">${nxRow(skin, s.list, 6)}</div></div>`).join('')}
+      </div></div></div>`;
+    }
+    if (skin === '50') {
+      return `<div class="xyhome xyh50">${hero}<div class="shelf"><div class="shelf-in">
+        ${nxHead(skin, first)}<div class="row">${nxRow(skin, first.list, 5)}</div>
+        ${rest.map((s) => `<div class="nx-block">${nxHead(skin, s)}<div class="row">${nxRow(skin, s.list, 5)}</div></div>`).join('')}
+      </div></div></div>`;
+    }
+    if (skin === '49') {
+      return `<div class="xyhome xyh49">${hero}
+        <div class="section">${nxHead(skin, first)}<div class="row">${nxRow(skin, first.list, 5)}</div></div>
+        ${rest.map((s) => `<div class="section nx-block">${nxHead(skin, s)}<div class="row">${nxRow(skin, s.list, 5)}</div></div>`).join('')}
+      </div>`;
+    }
+    if (skin === '51') {
+      return `<div class="xyhome xyh51">${hero}<div class="content">
+        ${nxHead(skin, first)}<div class="row">${nxRow(skin, first.list, 6)}</div>
+        ${rest.map((s) => `<div class="nx-block">${nxHead(skin, s)}<div class="row">${nxRow(skin, s.list, 6)}</div></div>`).join('')}
+      </div></div>`;
+    }
+    // 48 / 54：胶囊分类 + 混合推荐 + 分类片单
+    const second = 'chips';
+    return `<div class="xyhome xyh${skin}">${hero}<div class="content">
+      ${nxChips(skin)}
+      ${nxHead(skin, first)}<div class="row">${nxRow(skin, mixed, limit)}</div>
+      ${secs.map((s) => `<div class="nx-block">${nxHead(skin, s)}<div class="row">${nxRow(skin, s.list, limit)}</div></div>`).join('')}
+    </div></div>`;
+  }
+
   function renderHomeView(sections) {
     const pool = sections.flatMap((x) => x.list);
     const picks = pool.slice(0, 14);
     const setHtml = picks.map(marqueeCard).join('');
+    const skin = document.documentElement.getAttribute('data-skin') || '';
+    if (NX_SKINS.indexOf(skin) >= 0) {
+      view.innerHTML = nxHomeHtml(skin, sections);
+      paintStatus();
+      return;
+    }
 
     view.innerHTML = `
       <section class="mq-sec">
@@ -1426,6 +1595,15 @@
     const wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
     el.textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wd;
   }
+
+  /* 换肤后重渲染首页（仅新世代布局皮肤需要重建 DOM） */
+  window.addEventListener('xy:skinchange', function () {
+    const shell = $('#shell');
+    if (!shell || !shell.classList.contains('is-ready')) return;
+    const raw = (location.hash || '#/home').replace(/^#/, '');
+    const seg = (raw.split('?')[0].split('/').filter(Boolean)[0] || 'home');
+    if (seg === 'home') router();
+  });
 
   /* ---------------- boot ---------------- */
   async function boot() {

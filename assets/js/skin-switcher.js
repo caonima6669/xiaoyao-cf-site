@@ -1,7 +1,7 @@
 /* =========================================================
    逍遥 XIAOYAO · 影院换肤（全站共用）
    - 导航条右侧「换肤」按钮 → 弹窗选皮肤
-   - 四套皮肤：orig 原版黑炭 / 15 私人放映室 / 28 暗夜流媒体 / 35 极光渐变
+   - 十套皮肤：orig 原版黑炭 / 15 / 28 / 35 + 43 / 48 / 49 / 50 / 51 / 54
    - 每日轮换：按本地日期每天自动换一套；手动选定后本地记住，可随时切回「每日轮换」
    - 纯前端：不新增任何网络请求；首屏由 app.html <head> 内联脚本提前落地 data-skin，无闪屏
    - localStorage: xy_skin_v2（有值 = 手动选定；无值 = 跟随每日轮换）
@@ -12,9 +12,15 @@
     { id: 'orig', no: '00', name: '原版黑炭', en: 'CLASSIC', desc: '经典原版 · 黑炭顶栏 · 影院红', color: '#0f1216' },
     { id: '15', no: '15', name: '私人放映室', en: 'PROJECTION ROOM', desc: '胶片黑场 · 香槟金 · 衬线排印', color: '#0B0B0D' },
     { id: '28', no: '28', name: '暗夜流媒体', en: 'NOIR STREAM', desc: '纯黑暗场 · 流媒体红 · 圆角卡片', color: '#08080A' },
-    { id: '35', no: '35', name: '极光渐变', en: 'AURORA FLUX', desc: '暗紫底 · 极光渐变 · 玻璃卡片', color: '#0F0B1A' }
+    { id: '35', no: '35', name: '极光渐变', en: 'AURORA FLUX', desc: '暗紫底 · 极光渐变 · 玻璃卡片', color: '#0F0B1A' },
+    { id: '43', no: '43', name: '流光旗舰', en: 'STREAMING FLAGSHIP', desc: 'Apple TV+ 式 · 全屏电影感', color: '#081321' },
+    { id: '48', no: '48', name: '假日流媒体', en: 'JOY STREAM', desc: 'Disney+ 式 · 明亮圆角流媒体', color: '#F5FAFF' },
+    { id: '49', no: '49', name: '热榜影院', en: 'TOP 10', desc: 'Netflix 式 · 红色标识 + TOP10', color: '#FAFAF8' },
+    { id: '50', no: '50', name: '蓝调剧场', en: 'HBO MAX', desc: 'HBO Max 式 · 靛紫光影', color: '#17103A' },
+    { id: '51', no: '51', name: '蓝牌影院', en: 'PRIME VIDEO', desc: 'Prime Video 式 · 亮蓝分屏', color: '#ffffff' },
+    { id: '54', no: '54', name: '流光电影感 PRO', en: 'APPLE TV+ 2.0', desc: 'Apple TV+ 式 · 白顶栏 + 居中电影感', color: '#F5F5F7' }
   ];
-  var ORDER = ['orig', '15', '28', '35'];
+  var ORDER = ['orig', '15', '28', '35', '43', '48', '49', '50', '51', '54'];
   var KEY = 'xy_skin_v2';
   var root = document.documentElement;
   var btn = null, modal = null;
@@ -111,10 +117,14 @@
   /* ---------------- 应用 / 绘制 ---------------- */
   function apply(id) {
     var tid = has(id) ? String(id) : (saved() || todayId());
+    var prev = root.getAttribute('data-skin');
     root.setAttribute('data-skin', tid);
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', cfg(tid).color);
     paint();
+    if (prev !== tid) {
+      try { window.dispatchEvent(new CustomEvent('xy:skinchange', { detail: { id: tid } })); } catch (e) {}
+    }
   }
   function paint() {
     var cur = curId();

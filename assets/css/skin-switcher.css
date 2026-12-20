@@ -99,8 +99,8 @@ html[data-skin="35"] .skin-btn:hover{background:linear-gradient(135deg,rgba(110,
 .xy-sk-auto[aria-pressed="true"] .xy-sk-sw span{left:21px;background:#1a1408}
 .xy-sk-auto[aria-pressed="true"]{border-color:rgba(201,176,126,.55)}
 
-/* 四套皮肤卡 */
-.xy-sk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+/* 十套皮肤卡 */
+.xy-sk-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px}
 .xy-sk-card{display:flex;flex-direction:column;gap:10px;padding:0;background:none;border:0;cursor:pointer;text-align:left;color:inherit;border-radius:14px}
 .xy-sk-pv{position:relative;display:block;aspect-ratio:16/10;border-radius:12px;overflow:hidden;
   background-size:cover;background-position:top center;background-color:#1a1824;
@@ -127,12 +127,13 @@ html[data-skin="35"] .skin-btn:hover{background:linear-gradient(135deg,rgba(110,
   border:1px solid rgba(201,176,126,.4);box-shadow:0 16px 40px rgba(0,0,0,.5);transition:opacity .24s ease,transform .24s ease;white-space:nowrap}
 .xy-sk-toast.is-on{opacity:1;transform:translate(-50%,0)}
 
-@media (max-width:980px){
-  .xy-sk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:1080px){
+  .xy-sk-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
   .xy-sk-dlg{width:min(640px,calc(100vw - 28px))}
 }
 
 @media (max-width:640px){
+  .xy-sk-grid{grid-template-columns:1fr;gap:10px}
   .xy-sk-dlg{padding:20px 16px 16px;border-radius:18px;width:calc(100vw - 20px);max-height:90vh}
   .xy-sk-head{margin-bottom:12px}
   .xy-sk-head h3{font-size:20px}
