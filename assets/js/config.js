@@ -125,6 +125,12 @@
       format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
       color: '#fb923c', note: '新增 · 直连 m3u8',
     },
+    {
+      id: 'gs', name: '光速线路', short: '光速', en: 'GUANGSU',
+      api: 'https://api.guangsuapi.com/api.php/provide/vod/from/gsm3u8/at/xml/',
+      format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#f43f5e', note: '新增 · 直连 m3u8',
+    },
   ];
 
   const SOURCE_MAP = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
@@ -545,6 +551,78 @@
     });
   });
 
+  // 光速线路(gs) 分类类型ID（API ac=list 的 class 分类）：电影 1/6-12/20/25/32，剧集 2/13-16/21-23，综艺 3/37-40，动漫 4/41-43/52，短剧 31/44-51，体育 30/33-36，纪录 24
+  const GS_IDS = {
+    all: [],
+    movie: {
+      ids: [1,6,7,8,9,10,11,12,20,25,32],
+      subs: {
+        action: [6],
+        comedy: [7],
+        romance: [8],
+        scifi: [9],
+        horror: [11],
+        drama: [10],
+        war: [12],
+        docfilm: [],
+        animation: [20],
+        ethic: [25]
+      },
+    },
+    tv: {
+      ids: [2,13,14,15,16,21,22,23],
+      subs: {
+        mainland: [13],
+        hktw: [15,22],
+        jpk: [16,21],
+        western: [14],
+        thai: [23],
+        overseas: []
+      },
+    },
+    variety: {
+      ids: [3,37,38,39,40],
+      subs: {
+        mainland: [37],
+        hktw: [39],
+        jpk: [38],
+        western: [40]
+      },
+    },
+    anime: {
+      ids: [4,41,42,43,52],
+      subs: {
+        domestic: [41],
+        jpk: [42],
+        western: [43],
+        hktw: [],
+        overseas: [],
+        ai: [52]
+      },
+    },
+    short: { ids: [31,44,45,46,47,48,49,50,51], subs: {} },
+    sports: {
+      ids: [30,33,34,35,36],
+      subs: {
+        football: [33],
+        basketball: [34],
+        tennis: [],
+        snooker: [35]
+      },
+    },
+    doc: { ids: [24], subs: {} },
+  };
+  CATEGORIES.forEach((c) => {
+    const conf = GS_IDS[c.key];
+    if (!conf) return;
+    c.ids = c.ids || {};
+    c.ids.gs = conf.ids;
+    (c.subs || []).forEach((sub) => {
+      sub.ids = sub.ids || {};
+      sub.ids.gs = (conf.subs && conf.subs[sub.key]) || [];
+    });
+  });
+
   // SUBO (sub) type ids.
   const SUB_IDS = {
     all: { ids: [], subs: {} },
@@ -587,7 +665,7 @@
   // 全站不再屏蔽任何分类/关键词（伦理、福利、解说、预告均正常入库）
   const BLOCK_WORDS = /$^/;
   const BLOCK_IDS = {
-    lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], sub: [], jy: [], bf: [], kc: [], mg: [], zy: [], jl: [], mj: [], yh: [], wj: [], uk: [],
+    lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], sub: [], jy: [], bf: [], kc: [], mg: [], zy: [], jl: [], mj: [], yh: [], wj: [], uk: [], gs: [],
   };
 
 

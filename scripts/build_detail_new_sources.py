@@ -77,7 +77,7 @@ def build_src(src, out_dir):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--srcs", default="bf,kc,mg,zy,jl,mj,yh,wj,uk")
+    ap.add_argument("--srcs", default="bf,kc,mg,zy,jl,mj,yh,wj,uk,gs")
     ap.add_argument("--out", default="/home/user/xiaoyao-detail")
     a = ap.parse_args()
     meta_path = os.path.join(a.out, "meta.json")
