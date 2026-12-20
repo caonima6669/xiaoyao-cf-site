@@ -37,14 +37,28 @@
   const VIP_CFG = VIP || {};
   const VIP_AUTH_KEY = VIP_CFG.authKey || 'xy.vip.session.v1';
   const VIP_RECENT_KEY = VIP_CFG.recentKey || 'xy.vip.searches.v1';
+  /* VIP 登录只保存在 sessionStorage：当前标签页内刷新/跳转保持，关闭浏览器或标签页即退出 VIP */
+  const vipStore = {
+    get(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
+    set(k, v) {
+      try { sessionStorage.setItem(k, v); } catch (_) {}
+      try { localStorage.removeItem(k); } catch (_) {}
+    },
+    remove(k) {
+      try { sessionStorage.removeItem(k); } catch (_) {}
+      try { localStorage.removeItem(k); } catch (_) {}
+    },
+  };
+  // 清理旧版本留在 localStorage 里的持久 VIP 登录态和搜索词；升级后关闭浏览器就会退出 VIP
+  try { localStorage.removeItem(VIP_AUTH_KEY); localStorage.removeItem(VIP_RECENT_KEY); } catch (_) {}
   function vipB64(s) { try { return atob(String(s || '')); } catch (_) { return ''; } }
   function vipAuthed() {
     try {
-      const raw = localStorage.getItem(VIP_AUTH_KEY);
+      const raw = vipStore.get(VIP_AUTH_KEY);
       if (!raw) return false;
       const d = JSON.parse(raw);
       if (!d || d.ok !== true || !(Number(d.exp) > Date.now())) {
-        try { localStorage.removeItem(VIP_AUTH_KEY); } catch (_) {}
+        vipStore.remove(VIP_AUTH_KEY);
         return false;
       }
       return true;
@@ -52,14 +66,14 @@
   }
   function vipSaveSession() {
     const days = Number(VIP_CFG.sessionDays) > 0 ? Number(VIP_CFG.sessionDays) : 7;
-    try { localStorage.setItem(VIP_AUTH_KEY, JSON.stringify({ ok: true, exp: Date.now() + days * 86400000 })); } catch (_) {}
+    vipStore.set(VIP_AUTH_KEY, JSON.stringify({ ok: true, exp: Date.now() + days * 86400000 }));
   }
   function vipForgetSession() {
-    try { localStorage.removeItem(VIP_AUTH_KEY); } catch (_) {}
+    vipStore.remove(VIP_AUTH_KEY);
   }
   function vipRecent() {
     try {
-      const arr = JSON.parse(localStorage.getItem(VIP_RECENT_KEY) || '[]');
+      const arr = JSON.parse(vipStore.get(VIP_RECENT_KEY) || '[]');
       return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string' && x.trim()).slice(0, 8) : [];
     } catch (_) { return []; }
   }
@@ -69,7 +83,7 @@
     try {
       const list = vipRecent().filter((x) => x !== term);
       list.unshift(term);
-      localStorage.setItem(VIP_RECENT_KEY, JSON.stringify(list.slice(0, 8)));
+      vipStore.set(VIP_RECENT_KEY, JSON.stringify(list.slice(0, 8)));
     } catch (_) {}
   }
   function stopVipWatch() {
