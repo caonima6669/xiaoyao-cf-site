@@ -6,16 +6,21 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261220k';
+  const DATA_V = '20261220l';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
   SOURCES.forEach((s) => { status[s.id] = { state: 'idle', ms: 0, at: 0, count: 0 }; });
 
-  // 封面一律直连，不再走本站代理；直连失败由 imgFail 占位。
+  // 封面一律直连，绝不走本站代理/Worker；直连失败由前端换成静态「跑路」占位图。
   function imgUrl(pic) {
     if (!pic) return '';
     let u = String(pic).trim();
+    // 清理片源脏数据：部分海报 URL 末尾被追加了 #err2026-12-15#err... 错误标记，会导致图片 404/418
+    const bad = u.indexOf('#err');
+    if (bad > -1) u = u.slice(0, bad);
+    u = u.trim();
+    if (!u) return '';
     if (u.startsWith('//')) u = 'https:' + u;
     if (u.startsWith('http://')) u = 'https://' + u.slice(7);
     return u;

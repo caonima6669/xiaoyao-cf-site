@@ -54,14 +54,13 @@
   }
   MJ.toast = toast;
 
+  const POSTER_FALLBACK = '/assets/img/poster-fallback.webp';
   MJ.imgFail = function (img) {
-    const orig = img.getAttribute('data-orig');
-    if (orig && img.dataset.fb !== '1') {
-      img.dataset.fb = '1';
-      img.src = Api.imgProxy(orig);
-      return;
-    }
-    img.classList.add('is-dead');
+    if (!img || img.dataset.fb === '1') return;
+    img.dataset.fb = '1';
+    img.onerror = null;
+    img.classList.add('is-dead', 'is-fb');
+    img.src = POSTER_FALLBACK;
     const box = img.closest('.img-box');
     if (box) box.classList.add('is-fallback');
   };
@@ -69,7 +68,6 @@
   function cssUrl(u) {
     return String(u || '').replace(/["\\\n\r]/g, encodeURIComponent);
   }
-  function firstChar(name) { return String(name || '幕').trim().slice(0, 1); }
   function ago(ts) {
     const d = Date.now() - Number(ts || 0);
     if (!d || d < 0) return '刚刚';
@@ -98,7 +96,7 @@
   function imgBox(item, eager) {
     const pic = Api.imgUrl(item.pic);
     return `<div class="img-box">
-      <span class="img-ph">${esc(firstChar(item.name))}</span>
+      <span class="img-ph" aria-hidden="true"></span>
       ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" ${eager ? '' : 'loading="eager"'} decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
     </div>`;
   }
@@ -113,7 +111,7 @@
     return `<article class="pcard${o.extra ? ' ' + o.extra : ''}">
       <a class="pcard-media" href="#/detail/${item.source}/${item.id}" aria-label="${esc(item.name)}">
         <div class="img-box">
-          <span class="img-ph">${esc(firstChar(item.name))}</span>
+          <span class="img-ph" aria-hidden="true"></span>
           ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
         </div>
         <span class="pcard-src" style="--c:${SOURCE_MAP[item.source] ? SOURCE_MAP[item.source].color : '#c8ff3e'}">${esc(SOURCE_MAP[item.source] ? SOURCE_MAP[item.source].short : item.sourceName)}</span>
@@ -132,7 +130,7 @@
     const src = SOURCE_MAP[item.source] ? SOURCE_MAP[item.source].short : '';
     return `<a class="mq-card" href="#/detail/${item.source}/${item.id}" aria-label="${esc(item.name)}">
       <div class="img-box">
-        <span class="img-ph">${esc(firstChar(item.name))}</span>
+        <span class="img-ph" aria-hidden="true"></span>
         ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
       </div>
       <span class="mq-badge">${esc(src)}</span>
@@ -147,7 +145,7 @@
     return `<article class="ccard" data-resume="${esc(entry.key)}" data-g="${entry.groupIndex || 0}" data-e="${entry.epIndex || 0}" data-time="${entry.time || 0}">
       <div class="ccard-media">
         <div class="img-box">
-          <span class="img-ph">${esc(firstChar(item.name))}</span>
+          <span class="img-ph" aria-hidden="true"></span>
           ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="eager" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
         </div>
         <span class="ccard-play"><svg><use href="#i-play"/></svg></span>
@@ -728,7 +726,7 @@
     if (it.lines) meta.push(it.lines + '条线路');
     return `<a class="s-row" href="#/detail/${esc(it.source)}/${esc(it.id)}" data-item-key="${esc(it.source + ':' + it.id)}">
       <span class="img-box s-poster">
-        <span class="img-ph">${esc(firstChar(it.name))}</span>
+        <span class="img-ph" aria-hidden="true"></span>
         ${pic ? `<img src="${esc(pic)}" data-orig="${esc(orig)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
       </span>
       <span class="s-row-dot" style="--c:${src.color}"></span>
@@ -1206,7 +1204,7 @@
           const item = h.snapshot || {};
           const pic = Api.imgUrl(item.pic);
           return `<article class="hrow" data-resume="${esc(h.key)}" data-g="${h.groupIndex || 0}" data-e="${h.epIndex || 0}" data-time="${h.time || 0}">
-            <div class="hrow-img img-box"><span class="img-ph">${esc(firstChar(item.name))}</span>${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="eager" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}</div>
+            <div class="hrow-img img-box"><span class="img-ph" aria-hidden="true"></span>${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="eager" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}</div>
             <div class="hrow-main"><h3>${esc(item.name || h.name)}</h3><p>${esc(h.epName || '')} · ${esc(item.typeName || '')} ${item.year ? '· ' + esc(item.year) : ''}</p><div class="hrow-bar"><i style="width:${pct(h.time, h.duration)}%"></i></div><small>${Math.round(pct(h.time, h.duration))}% · ${ago(h.updatedAt)}</small></div>
             <button class="hrow-play" type="button" aria-label="继续观看"><svg><use href="#i-play"/></svg></button>
             <button class="hrow-del" type="button" data-history-del="${esc(h.key)}" aria-label="删除记录"><svg><use href="#i-close"/></svg></button>
