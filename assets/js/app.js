@@ -214,27 +214,64 @@
   /* ---------------- 新世代影院皮肤首页（43/48/49/50/51/54） ---------------- */
   const NX_SKINS = ['43', '48', '49', '50', '51', '54'];
   const NX_HERO = {
-    '43': { name: '她们的罪名', en: 'THEIR CRIMES · SEASON 1', meta: '2026 <i></i> 国产剧 <i></i> 更新至第 06 集 <i></i> 4K', desc: '三桩悬案，三个女人，同一张被撕碎的真相。当沉默开始说话，她们决定亲手改写结局。', tag: '逍遥独家' },
-    '48': { name: '大师第四季', en: 'MAESTRO IN BLUE · SEASON 4', meta: '2026 <i></i> 欧美剧 <i></i> 全 12 集 <i></i> 4K 蓝光', desc: '碧海、白墙与不期而遇的乐章。这个夏天，跟随大师回到爱琴海畔，在金色日落里听完最后一首未完成的歌。', tag: '热门剧集' },
-    '49': { name: '法医罪影', en: 'FORENSIC SHADOWS · SEASON 1', meta: '2026 <i>·</i> 国产剧 <i>·</i> 更新至第 08 集 <span class="hd">4K</span><span class="hd">HDR</span>', desc: '每一具尸体都记得真相。年轻法医在冰冷的解剖室里，拼凑出一座城市最隐秘的罪与罚。', tag: 'TOP 10' },
-    '50': { name: '沉没2025', en: 'SINKING 2025 · THE LAST VOYAGE', meta: '2025 <i></i> 剧情片 <i></i> HD <i></i> 美国 <i></i> 限定剧', desc: '一场没有归途的航行，一艘载满秘密的船。当风暴逼近，每个人都必须决定，谁值得被留下。', tag: 'Max 原创' },
-    '51': { name: '极速飞车·巅峰', en: 'FULL THROTTLE · PEAK', meta: '2026 <i></i> 动作片 <i></i> HD <span class="imdb">IMDb 8.2</span>', desc: '海岸公路、最后一战、没有刹车的决胜圈。一个退役车手，为尊严重回巅峰赛道。', tag: '含在会员' },
-    '54': { name: '火场追凶', en: 'INTO THE FLAMES · SEASON 1', meta: '2026 <i></i> 国产剧 <i></i> 更新至第 06 集 <i></i> 4K 杜比视界', desc: '当所有证据都指向意外，只有他从灰烬里看见了另一个答案。一部关于执念与救赎的年度悬疑剧。', tag: '逍遥独家' },
+    '43': { name: '她们的罪名', en: 'FEATURED PRESENTATION', meta: '2026 <i></i> 国产剧 <i></i> 更新至第 06 集 <i></i> 4K', desc: '三桩悬案，三个女人，同一张被撕碎的真相。当沉默开始说话，她们决定亲手改写结局。', tag: '逍遥独家' },
+    '48': { name: '大师第四季', en: 'NOW STREAMING', meta: '2026 <i></i> 欧美剧 <i></i> 全 12 集 <i></i> 4K 蓝光', desc: '碧海、白墙与不期而遇的乐章。这个夏天，跟随大师回到爱琴海畔，在金色日落里听完最后一首未完成的歌。', tag: '热门剧集' },
+    '49': { name: '法医罪影', en: 'TRENDING NOW', meta: '2026 <i>·</i> 国产剧 <i>·</i> 更新至第 08 集 <span class="hd">4K</span><span class="hd">HDR</span>', desc: '每一具尸体都记得真相。年轻法医在冰冷的解剖室里，拼凑出一座城市最隐秘的罪与罚。', tag: 'TOP 10' },
+    '50': { name: '沉没2025', en: "EDITOR'S PICK", meta: '2025 <i></i> 剧情片 <i></i> HD <i></i> 美国 <i></i> 限定剧', desc: '一场没有归途的航行，一艘载满秘密的船。当风暴逼近，每个人都必须决定，谁值得被留下。', tag: 'Max 原创' },
+    '51': { name: '极速飞车·巅峰', en: 'FEATURED THIS WEEK', meta: '2026 <i></i> 动作片 <i></i> HD <span class="imdb">IMDb 8.2</span>', desc: '海岸公路、最后一战、没有刹车的决胜圈。一个退役车手，为尊严重回巅峰赛道。', tag: '含在会员' },
+    '54': { name: '火场追凶', en: 'NOW STREAMING', meta: '2026 <i></i> 国产剧 <i></i> 更新至第 06 集 <i></i> 4K 杜比视界', desc: '当所有证据都指向意外，只有他从灰烬里看见了另一个答案。一部关于执念与救赎的年度悬疑剧。', tag: '逍遥独家' },
   };
   const NX_PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';
+  const NX_HERO_PICK = {};
 
+  function nxTitleLen(name) {
+    const n = Array.from(String(name || '')).length;
+    return n <= 4 ? 's' : (n <= 6 ? 'm' : 'l');
+  }
+  function nxCssUrl(u) {
+    return String(u || '').replace(/["'()\\\s]/g, function (c) { return encodeURIComponent(c); });
+  }
+  /* 每次打开页面，每个新皮肤从真实片库里随机抽一部电影/剧集做首页主视觉（内存记住，翻页回来不跳） */
   function nxHeroData(skin, sections) {
-    const pool = sections.flatMap((x) => x.list || []);
     const cfg = NX_HERO[skin];
-    const item = pool.find((x) => x.name === cfg.name) || pool[0] || {};
-    const match = item.name === cfg.name;
+    const pool = [];
+    (sections || []).forEach(function (sec) {
+      const cat = sec && sec.cat && sec.cat.key;
+      if (cat !== 'movie' && cat !== 'tv') return;
+      (sec.list || []).forEach(function (it) {
+        if (!it || !it.pic || !it.name || !it.id) return;
+        const name = String(it.name).trim();
+        const n = Array.from(name).length;
+        if (n < 2 || n > 7) return;
+        if (/沙丘|解说|预告|花絮|合集|动态漫/.test(name)) return;
+        pool.push({ it: it, cat: cat });
+      });
+    });
+    const keyOf = function (it) { return String(it.source || '') + '/' + String(it.id || ''); };
+    let pick = NX_HERO_PICK[skin];
+    if (!pick || !pool.some(function (x) { return keyOf(x.it) === keyOf(pick.it); })) {
+      pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+      if (pick) NX_HERO_PICK[skin] = pick;
+    }
+    if (!pick) {
+      return { name: cfg.name, en: cfg.en, meta: cfg.meta, desc: cfg.desc, tag: cfg.tag, link: '#/browse/all', pic: '', picCss: '', len: nxTitleLen(cfg.name), remark: '高清' };
+    }
+    const item = pick.it;
+    const pic = Api.imgUrl(item.pic);
+    const meta = [item.year, item.typeName, item.remarks].filter(Boolean).map(esc).join(' <i></i> ') || '2026 <i></i> 高清';
+    const desc = '《' + item.name + '》正在逍遥影院热映，' + (item.typeName ? item.typeName + ' · ' : '') + (item.remarks || '高清') + '，点击即可进入详情页选集播放。';
+    const en = (pick.cat === 'movie' ? 'FEATURE FILM' : 'TELEVISION SERIES') + (item.year ? ' · ' + item.year : '');
     return {
-      name: match ? cfg.name : (item.name || cfg.name),
-      en: match ? cfg.en : 'FEATURED PRESENTATION',
-      meta: match ? cfg.meta : ([item.year, item.typeName, item.remarks].filter(Boolean).join(' <i></i> ') || '2026 <i></i> 高清'),
-      desc: match ? cfg.desc : (item.name ? ('《' + item.name + '》正在逍遥影院热映，高清片库在线观看，点击即可进入影片详情。') : cfg.desc),
+      name: item.name,
+      en: en,
+      meta: meta,
+      desc: desc,
       tag: cfg.tag,
-      link: item.key ? ('#/detail/' + item.source + '/' + item.id) : '#/browse/all',
+      link: '#/detail/' + item.source + '/' + item.id,
+      pic: pic,
+      picCss: nxCssUrl(pic),
+      len: nxTitleLen(item.name),
+      remark: item.remarks || '高清',
     };
   }
 
@@ -276,51 +313,54 @@
   function nxHeroHtml(skin, h) {
     const play = `<a class="btn p" href="${h.link}">${NX_PLAY}立即播放</a>`;
     const detail = `<a class="btn g" href="${h.link}">＋ 加入片单</a>`;
-    if (skin === '43') return `<div class="hero">
-      <div class="hero-bg"></div>
+    const picStyle = h.pic ? ` style="background-image:url('${h.picCss}')"` : '';
+    const poster = h.pic ? `<div class="nx-poster"><img src="${esc(h.pic)}" alt="${esc(h.name)}" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)"></div>` : '';
+    const hlen = h.len || 's';
+    if (skin === '43') return `<div class="hero nx-rand">
+      <div class="hero-bg"${picStyle}></div>${poster}
       <div class="hero-copy">
-        <div class="eyebrow"><span class="tag">${esc(h.tag)}</span><span>ORIGINAL SERIES</span></div>
-        <h1>${esc(h.name)}</h1><div class="h-en">${h.en}</div><div class="h-meta">${h.meta}</div>
+        <div class="eyebrow"><span class="tag">${esc(h.tag)}</span><span>FEATURED PRESENTATION</span></div>
+        <h1 data-len="${hlen}">${esc(h.name)}</h1><div class="h-en">${esc(h.en)}</div><div class="h-meta">${h.meta}</div>
         <p class="h-desc">${esc(h.desc)}</p><div class="h-cta">${play}${detail}</div>
       </div>
       <div class="hero-dots"><span class="on">01</span><span>02</span><span>03</span></div>
     </div>`;
-    if (skin === '48') return `<div class="hero">
-      <div class="hero-bg"></div>
+    if (skin === '48') return `<div class="hero nx-rand">
+      <div class="hero-bg"${picStyle}></div>${poster}
       <div class="hero-copy">
-        <div class="eyebrow"><span class="pill">${esc(h.tag)}</span><span>ORIGINAL SERIES</span></div>
-        <h1>${esc(h.name)}</h1><div class="en">${h.en}</div><div class="meta">${h.meta}</div>
+        <div class="eyebrow"><span class="pill">${esc(h.tag)}</span><span>NOW STREAMING</span></div>
+        <h1 data-len="${hlen}">${esc(h.name)}</h1><div class="en">${esc(h.en)}</div><div class="meta">${h.meta}</div>
         <p class="desc">${esc(h.desc)}</p><div class="cta"><a class="btn main" href="${h.link}">${NX_PLAY}立即播放</a><a class="btn soft" href="${h.link}">＋ 加入片单</a></div>
-      </div><div class="hero-tag">S4 · 全 12 集</div>
+      </div><div class="hero-tag">${esc(h.remark)} · 高清</div>
     </div>`;
-    if (skin === '49') return `<div class="hero-wrap"><div class="hero">
-      <div class="hero-bg"></div>
+    if (skin === '49') return `<div class="hero-wrap"><div class="hero nx-rand">
+      <div class="hero-bg"${picStyle}></div>${poster}
       <div class="hero-copy">
-        <div class="eyebrow"><span class="top10">TOP 10</span><span>今日榜单 · 第 1 名</span></div>
-        <h1>${esc(h.name)}</h1><div class="h-en">${h.en}</div><div class="h-meta">${h.meta}</div>
+        <div class="eyebrow"><span class="top10">TOP 10</span><span>正在热播 · 每日更新</span></div>
+        <h1 data-len="${hlen}">${esc(h.name)}</h1><div class="h-en">${esc(h.en)}</div><div class="h-meta">${h.meta}</div>
         <p class="h-desc">${esc(h.desc)}</p><div class="cta">${play}${detail}</div>
       </div><div class="hero-foot"><b>01</b> / 05 · 每日更新</div>
     </div></div>`;
-    if (skin === '50') return `<div class="hero">
-      <div class="hero-bg"></div>
+    if (skin === '50') return `<div class="hero nx-rand">
+      <div class="hero-bg"${picStyle}></div>${poster}
       <div class="hero-copy">
-        <div class="eyebrow"><span class="pill">${esc(h.tag)}</span><span>ORIGINAL LIMITED SERIES</span></div>
-        <h1>${esc(h.name)}</h1><div class="en">${h.en}</div><div class="meta">${h.meta}</div>
+        <div class="eyebrow"><span class="pill">${esc(h.tag)}</span><span>FEATURED PRESENTATION</span></div>
+        <h1 data-len="${hlen}">${esc(h.name)}</h1><div class="en">${esc(h.en)}</div><div class="meta">${h.meta}</div>
         <p class="desc">${esc(h.desc)}</p><div class="cta">${play}${detail}</div>
       </div><div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
     </div>`;
-    if (skin === '51') return `<div class="hero-wrap"><div class="hero">
+    if (skin === '51') return `<div class="hero-wrap"><div class="hero nx-rand">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="pill">${esc(h.tag)}</span><span>PRIME ORIGINAL · 独家首播</span></div>
-        <h1>${esc(h.name)}</h1><div class="en">${h.en}</div><div class="meta">${h.meta}</div>
+        <div class="eyebrow"><span class="pill">${esc(h.tag)}</span><span>FEATURED · 本周推荐</span></div>
+        <h1 data-len="${hlen}">${esc(h.name)}</h1><div class="en">${esc(h.en)}</div><div class="meta">${h.meta}</div>
         <p class="desc">${esc(h.desc)}</p><div class="cta">${play}${detail}</div>
-      </div><div class="hero-art"><span class="hero-tag">4K UHD · 杜比视界</span></div>
+      </div><div class="hero-art"><div class="hero-art-bg"${picStyle}></div>${poster}<span class="hero-tag">4K UHD · 杜比视界</span></div>
     </div></div>`;
-    return `<div class="hero">
-      <div class="hero-bg"></div>
+    return `<div class="hero nx-rand">
+      <div class="hero-bg"${picStyle}></div>${poster}
       <div class="hero-copy">
-        <div class="eyebrow"><span class="tag">${esc(h.tag)}</span><span>ORIGINAL SERIES</span></div>
-        <h1>${esc(h.name)}</h1><div class="h-en">${h.en}</div><div class="h-meta">${h.meta}</div>
+        <div class="eyebrow"><span class="tag">${esc(h.tag)}</span><span>NOW STREAMING</span></div>
+        <h1 data-len="${hlen}">${esc(h.name)}</h1><div class="h-en">${esc(h.en)}</div><div class="h-meta">${h.meta}</div>
         <p class="h-desc">${esc(h.desc)}</p><div class="cta">${play}${detail}</div>
       </div><div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
     </div>`;

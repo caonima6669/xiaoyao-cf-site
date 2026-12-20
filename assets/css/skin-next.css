@@ -909,3 +909,124 @@ html[data-skin="43"] .xyhome .hero,html[data-skin="48"] .xyhome .hero,html[data-
 html[data-skin="50"] .xyhome .hero,html[data-skin="51"] .xyhome .hero,html[data-skin="54"] .xyhome .hero{min-height:0!important}
 html[data-skin="43"] .xyhome .hero,html[data-skin="48"] .xyhome .hero,html[data-skin="49"] .xyhome .hero,
 html[data-skin="50"] .xyhome .hero,html[data-skin="51"] .xyhome .hero,html[data-skin="54"] .xyhome .hero{padding:0!important}
+
+/* =========================================================
+   新六套皮肤 · 随机真实影片主视觉
+   - 背景：用随机影片海报做高斯模糊氛围底
+   - 前景：右侧/上方清晰海报卡
+   - 文案：随影片同步（长片名自动缩字号）
+   ========================================================= */
+html[data-skin="43"] .xyhome .hero.nx-rand .hero-bg,
+html[data-skin="49"] .xyhome .hero.nx-rand .hero-bg,
+html[data-skin="50"] .xyhome .hero.nx-rand .hero-bg,
+html[data-skin="54"] .xyhome .hero.nx-rand .hero-bg{background-size:cover;background-position:center 26%;filter:blur(34px) brightness(.58) saturate(1.16);transform:scale(1.38);opacity:.96;}
+html[data-skin="48"] .xyhome .hero.nx-rand .hero-bg{background-size:cover;background-position:center 26%;filter:blur(36px) brightness(.94) saturate(1.08);transform:scale(1.38);}
+html[data-skin="50"] .xyhome .hero.nx-rand .hero-bg{filter:blur(34px) brightness(.52) saturate(1.2);}
+
+html[data-skin="43"] .xyhome .hero.nx-rand .nx-poster,
+html[data-skin="48"] .xyhome .hero.nx-rand .nx-poster,
+html[data-skin="49"] .xyhome .hero.nx-rand .nx-poster,
+html[data-skin="50"] .xyhome .hero.nx-rand .nx-poster,
+html[data-skin="54"] .xyhome .hero.nx-rand .nx-poster,
+html[data-skin="51"] .xyhome .hero.nx-rand .hero-art .nx-poster{position:absolute;display:block;overflow:hidden;z-index:2;background:#111;}
+html[data-skin="43"] .xyhome .hero.nx-rand .nx-poster img,
+html[data-skin="48"] .xyhome .hero.nx-rand .nx-poster img,
+html[data-skin="49"] .xyhome .hero.nx-rand .nx-poster img,
+html[data-skin="50"] .xyhome .hero.nx-rand .nx-poster img,
+html[data-skin="54"] .xyhome .hero.nx-rand .nx-poster img,
+html[data-skin="51"] .xyhome .hero.nx-rand .hero-art .nx-poster img{width:100%;height:100%;object-fit:cover;display:block;}
+
+/* 43 */
+html[data-skin="43"] .xyhome .hero.nx-rand .nx-poster{right:62px;top:50%;height:78%;aspect-ratio:2/3;transform:translateY(-50%);border-radius:20px;box-shadow:0 32px 74px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.16);}
+/* 48 */
+html[data-skin="48"] .xyhome .hero.nx-rand .hero::after{background:linear-gradient(90deg,rgba(248,252,255,.99) 0%,rgba(248,252,255,.95) 26%,rgba(248,252,255,.72) 44%,rgba(248,252,255,.08) 68%,rgba(248,252,255,0) 100%);}
+html[data-skin="48"] .xyhome .hero.nx-rand .nx-poster{right:54px;top:50%;height:77%;aspect-ratio:2/3;transform:translateY(-50%);border-radius:22px;box-shadow:0 26px 58px rgba(23,70,120,.34),0 0 0 5px rgba(255,255,255,.72);}
+/* 49 */
+html[data-skin="49"] .xyhome .hero.nx-rand .nx-poster{right:44px;top:50%;height:80%;aspect-ratio:2/3;transform:translateY(-50%);border-radius:16px;box-shadow:0 28px 62px rgba(0,0,0,.66),0 0 0 1px rgba(255,255,255,.14);}
+/* 50 */
+html[data-skin="50"] .xyhome .hero.nx-rand .nx-poster{right:46px;top:50%;height:80%;aspect-ratio:2/3;transform:translateY(-50%);border-radius:14px;box-shadow:0 28px 66px rgba(3,2,20,.72),0 0 0 1px rgba(255,255,255,.16);}
+/* 54 */
+html[data-skin="54"] .xyhome .hero.nx-rand .nx-poster{right:52px;top:50%;height:78%;aspect-ratio:2/3;transform:translateY(-50%);border-radius:16px;box-shadow:0 30px 68px rgba(0,0,0,.68),0 0 0 1px rgba(255,255,255,.16);}
+/* 51：右侧画幅内 = 模糊海报底 + 居中海报卡 */
+html[data-skin="51"] .xyhome .hero.nx-rand .hero-art{overflow:hidden;}
+html[data-skin="51"] .xyhome .hero.nx-rand .hero-art-bg{position:absolute;inset:-12%;background-size:cover;background-position:center 26%;filter:blur(26px) brightness(.7) saturate(1.12);transform:scale(1.16);}
+html[data-skin="51"] .xyhome .hero.nx-rand .hero-art::after{z-index:1;background:linear-gradient(90deg,rgba(0,112,160,.34) 0%,transparent 30%,rgba(0,40,70,.12) 100%);}
+html[data-skin="51"] .xyhome .hero.nx-rand .hero-art .nx-poster{left:50%;top:50%;height:83%;aspect-ratio:2/3;transform:translate(-50%,-50%);border-radius:12px;box-shadow:0 24px 50px rgba(0,34,60,.5),0 0 0 4px rgba(255,255,255,.24);}
+html[data-skin="51"] .xyhome .hero.nx-rand .hero-art .hero-tag{z-index:3;}
+
+/* 长片名自适应字号 */
+html[data-skin="43"] .xyhome .hero h1[data-len="m"]{font-size:72px;}
+html[data-skin="43"] .xyhome .hero h1[data-len="l"]{font-size:58px;}
+html[data-skin="48"] .xyhome .hero h1[data-len="m"]{font-size:64px;}
+html[data-skin="48"] .xyhome .hero h1[data-len="l"]{font-size:52px;}
+html[data-skin="49"] .xyhome .hero h1[data-len="m"]{font-size:62px;}
+html[data-skin="49"] .xyhome .hero h1[data-len="l"]{font-size:50px;}
+html[data-skin="50"] .xyhome .hero h1[data-len="m"]{font-size:66px;}
+html[data-skin="50"] .xyhome .hero h1[data-len="l"]{font-size:54px;}
+html[data-skin="51"] .xyhome .hero h1[data-len="m"]{font-size:52px;}
+html[data-skin="51"] .xyhome .hero h1[data-len="l"]{font-size:42px;}
+html[data-skin="54"] .xyhome .hero h1[data-len="m"]{font-size:64px;}
+html[data-skin="54"] .xyhome .hero h1[data-len="l"]{font-size:52px;}
+
+@media (max-width:1280px){
+  html[data-skin="50"] .xyhome .hero.nx-rand .nx-poster,
+  html[data-skin="54"] .xyhome .hero.nx-rand .nx-poster{display:none;}
+}
+@media (max-width:1080px){
+  html[data-skin="43"] .xyhome .hero.nx-rand .nx-poster{right:36px;height:72%;}
+}
+
+@media (max-width:600px){
+  /* 手机：模糊氛围底 + 顶部居中清晰海报卡（不压底部文案） */
+  html[data-skin="43"] .xyhome .hero.nx-rand .hero-bg,
+  html[data-skin="49"] .xyhome .hero.nx-rand .hero-bg,
+  html[data-skin="50"] .xyhome .hero.nx-rand .hero-bg,
+  html[data-skin="54"] .xyhome .hero.nx-rand .hero-bg{filter:blur(26px) brightness(.54) saturate(1.16);transform:scale(1.3);}
+  html[data-skin="48"] .xyhome .hero.nx-rand .hero-bg{filter:blur(28px) brightness(.96) saturate(1.08);transform:scale(1.3);}
+  html[data-skin="43"] .xyhome .hero.nx-rand .nx-poster,
+  html[data-skin="49"] .xyhome .hero.nx-rand .nx-poster,
+  html[data-skin="50"] .xyhome .hero.nx-rand .nx-poster,
+  html[data-skin="54"] .xyhome .hero.nx-rand .nx-poster,
+  html[data-skin="48"] .xyhome .hero.nx-rand .nx-poster{display:block;left:50%;right:auto;top:44px;height:205px;width:auto;aspect-ratio:2/3;transform:translateX(-50%);border-radius:14px;}
+  html[data-skin="43"] .xyhome .hero.nx-rand .nx-poster{top:48px;height:215px;border-radius:16px;box-shadow:0 20px 46px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.16);}
+  html[data-skin="48"] .xyhome .hero.nx-rand .nx-poster{top:38px;height:184px;border-radius:16px;box-shadow:0 16px 36px rgba(23,70,120,.3),0 0 0 4px rgba(255,255,255,.74);}
+  html[data-skin="49"] .xyhome .hero.nx-rand .nx-poster{top:42px;height:196px;box-shadow:0 18px 42px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.14);}
+  html[data-skin="50"] .xyhome .hero.nx-rand .nx-poster{top:40px;height:196px;box-shadow:0 18px 44px rgba(3,2,20,.7),0 0 0 1px rgba(255,255,255,.16);}
+  html[data-skin="54"] .xyhome .hero.nx-rand .nx-poster{top:38px;height:192px;box-shadow:0 18px 44px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.16);}
+  html[data-skin="48"] .xyhome .hero.nx-rand .hero::after{background:linear-gradient(180deg,rgba(248,252,255,0) 22%,rgba(248,252,255,.5) 39%,rgba(248,252,255,.94) 52%,#F8FCFF 66%);}
+  /* 51 手机端画幅（顶部 244px）内居中海报卡 */
+  html[data-skin="51"] .xyhome .hero.nx-rand .hero-art .nx-poster{display:block;left:50%;top:50%;height:86%;aspect-ratio:2/3;transform:translate(-50%,-50%);border-radius:10px;box-shadow:0 16px 34px rgba(0,34,60,.48),0 0 0 3px rgba(255,255,255,.26);}
+  html[data-skin="51"] .xyhome .hero.nx-rand .hero-art-bg{filter:blur(20px) brightness(.72) saturate(1.12);}
+
+  /* 手机长片名字号 */
+  html[data-skin="43"] .xyhome .hero h1[data-len="m"]{font-size:45px;}
+  html[data-skin="43"] .xyhome .hero h1[data-len="l"]{font-size:37px;}
+  html[data-skin="48"] .xyhome .hero h1[data-len="m"]{font-size:39px;}
+  html[data-skin="48"] .xyhome .hero h1[data-len="l"]{font-size:32px;}
+  html[data-skin="49"] .xyhome .hero h1[data-len="m"]{font-size:42px;}
+  html[data-skin="49"] .xyhome .hero h1[data-len="l"]{font-size:34px;}
+  html[data-skin="50"] .xyhome .hero h1[data-len="m"]{font-size:41px;}
+  html[data-skin="50"] .xyhome .hero h1[data-len="l"]{font-size:34px;}
+  html[data-skin="51"] .xyhome .hero h1[data-len="m"]{font-size:34px;}
+  html[data-skin="51"] .xyhome .hero h1[data-len="l"]{font-size:28px;}
+  html[data-skin="54"] .xyhome .hero h1[data-len="m"]{font-size:41px;}
+  html[data-skin="54"] .xyhome .hero h1[data-len="l"]{font-size:33px;}
+}
+
+/* 平板宽度（601–900）：43/48/49 隐藏海报卡防压字；51 缩字号防左栏裁切 */
+@media (min-width:601px) and (max-width:900px){
+  html[data-skin="43"] .xyhome .hero.nx-rand .nx-poster,
+  html[data-skin="48"] .xyhome .hero.nx-rand .nx-poster,
+  html[data-skin="49"] .xyhome .hero.nx-rand .nx-poster{display:none;}
+  html[data-skin="51"] .xyhome .hero-copy{padding:24px 24px;}
+  html[data-skin="51"] .xyhome .hero h1{font-size:42px;letter-spacing:1px;}
+  html[data-skin="51"] .xyhome .hero h1[data-len="m"]{font-size:36px;}
+  html[data-skin="51"] .xyhome .hero h1[data-len="l"]{font-size:30px;}
+  html[data-skin="51"] .xyhome .hero .hero-desc{font-size:12px;line-height:1.65;}
+}
+@media (min-width:601px) and (max-width:700px){
+  html[data-skin="51"] .xyhome .hero-copy{padding:20px 18px;}
+  html[data-skin="51"] .xyhome .hero h1{font-size:38px;}
+  html[data-skin="51"] .xyhome .hero h1[data-len="m"]{font-size:32px;}
+  html[data-skin="51"] .xyhome .hero h1[data-len="l"]{font-size:27px;}
+}
