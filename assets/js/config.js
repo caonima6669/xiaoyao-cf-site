@@ -274,7 +274,18 @@
     format: 'json',
     origin: 'https://xiaoyao-vip13.pages.dev',
   };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8, VIP_SOURCE_9, VIP_SOURCE_10, VIP_SOURCE_11, VIP_SOURCE_12, VIP_SOURCE_13];
+  const VIP_SOURCE_14 = {
+    id: 'vip14',
+    name: '小鸡',
+    short: '小鸡',
+    en: 'XIAOJI',
+    color: '#0ea5e9',
+    api: 'https://api.xjzyapi.com/provide/vod',
+    note: 'VIP 专属 · 小鸡片库',
+    format: 'json',
+    origin: 'https://xiaoyao-vip14.pages.dev',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8, VIP_SOURCE_9, VIP_SOURCE_10, VIP_SOURCE_11, VIP_SOURCE_12, VIP_SOURCE_13, VIP_SOURCE_14];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,

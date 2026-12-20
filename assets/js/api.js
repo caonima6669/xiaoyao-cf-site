@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261220at';
+  const DATA_V = '20261220ba';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -690,6 +690,21 @@
   const vipJsonCache = new Map();
   const vipBucketPromises = new Map();
   const vipMetaPromises = new Map();
+  const VIP_FETCH_CONCURRENCY = 96;
+  let vipFetchActive = 0;
+  const vipFetchQueue = [];
+  function vipAcquireSlot() {
+    if (vipFetchActive < VIP_FETCH_CONCURRENCY) {
+      vipFetchActive++;
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => vipFetchQueue.push(resolve));
+  }
+  function vipReleaseSlot() {
+    const next = vipFetchQueue.shift();
+    if (next) next();
+    else vipFetchActive = Math.max(0, vipFetchActive - 1);
+  }
 
   function vipLineOrigin(lineId) {
     if (!lineId) return VIP_ORIGIN;
@@ -703,8 +718,10 @@
     const p = (async () => {
       let lastErr;
       for (let a = 0; a < 2; a++) {
+        await vipAcquireSlot();
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), timeout || 15000);
+        const timer = setTimeout(() => ctrl.abort(), timeout || 25000);
+        let data = null, attemptErr = null;
         try {
           const r = await fetch(url, {
             credentials: 'omit',
@@ -712,14 +729,17 @@
             headers: { accept: 'application/json' },
             signal: ctrl.signal,
           });
-          clearTimeout(timer);
           if (!r.ok) throw new Error('VIP data HTTP ' + r.status);
-          return await r.json();
+          data = await r.json();
         } catch (e) {
+          attemptErr = e;
+        } finally {
           clearTimeout(timer);
-          lastErr = e;
-          if (a === 0) await new Promise((res) => setTimeout(res, 350));
+          vipReleaseSlot();
         }
+        if (!attemptErr) return data;
+        lastErr = attemptErr;
+        if (a === 0) await new Promise((res) => setTimeout(res, 350));
       }
       throw lastErr;
     })();
@@ -733,7 +753,7 @@
     const line = vipLine(id);
     let p = vipMetaPromises.get(id);
     if (!p) {
-      p = vipFetchJson(vipBase(id) + '/meta.json', 15000, id).catch((e) => {
+      p = vipFetchJson(vipBase(id) + '/meta.json', 25000, id).catch((e) => {
         if (vipMetaPromises.get(id) === p) vipMetaPromises.delete(id);
         throw e;
       });
@@ -811,7 +831,7 @@
     const base = vipBase(sid);
     const cat = tid && tid !== 'all' ? String(tid) : 'all';
     const no = String(Math.max(1, Number(page) || 1)).padStart(3, '0');
-    const doc = await vipFetchJson(base + '/list/' + encodeURIComponent(cat) + '/p' + no + '.json', 15000, sid);
+    const doc = await vipFetchJson(base + '/list/' + encodeURIComponent(cat) + '/p' + no + '.json', 25000, sid);
     return {
       page: Number(doc.page) || 1,
       pages: Number(doc.pages) || 1,
@@ -826,7 +846,7 @@
     const cacheKey = sid + ':' + no;
     let p = vipBucketPromises.get(cacheKey);
     if (!p) {
-      p = vipFetchJson(base + '/detail/d' + String(no).padStart(3, '0') + '.json', 15000, sid)
+      p = vipFetchJson(base + '/detail/d' + String(no).padStart(3, '0') + '.json', 25000, sid)
         .then((doc) => {
           const m = new Map();
           (doc.i || []).forEach((row) => { if (Array.isArray(row) && row.length > 1) m.set(String(row[0]), row); });
@@ -899,13 +919,13 @@
     if (!query) return empty;
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return empty;
-    const meta = await vipFetchJson(base + '/search/meta.json', 12000, sid);
+    const meta = await vipFetchJson(base + '/search/meta.json', 25000, sid);
     const chunkSize = Number(meta && meta.chunkSize) || 100;
     const bucketCache = new Map();
     async function getBucket(b) {
       const key = 'g' + String(b).padStart(2, '0');
       if (bucketCache.has(key)) return bucketCache.get(key);
-      const data = await vipFetchJson(base + '/search/' + key + '.json', 15000, sid);
+      const data = await vipFetchJson(base + '/search/' + key + '.json', 25000, sid);
       bucketCache.set(key, data);
       return data;
     }
@@ -972,7 +992,7 @@
       while (queue.length) {
         const n = queue.shift();
         try {
-          const doc = await vipFetchJson(base + '/search/c' + String(n).padStart(3, '0') + '.json', 15000, sid);
+          const doc = await vipFetchJson(base + '/search/c' + String(n).padStart(3, '0') + '.json', 25000, sid);
           scanDoc(doc, n);
         } catch (e) {
           failed++;
@@ -1014,19 +1034,20 @@
       progMap.forEach((p) => { done += Number(p.done) || 0; chunks += Number(p.chunks) || 0; total += Number(p.total) || 0; });
       onProgress({ done, chunks, total });
     };
-    // 分批扫描全部 VIP 线路；单条线路超时只算该线路失败，线路增多后适当提高批大小与总时限
+    // 全部 VIP 线路并行搜索，由共享请求池限制总并发；单条线路超时只算该线路失败
     const settled = [];
-    const BATCH = 4;
-    const deadline = Date.now() + 35000;
+    let finished = false;
+    const BATCH = Math.max(1, VIP_LINES.length);
+    const deadline = Date.now() + 45000;
     for (let i = 0; i < VIP_LINES.length; i += BATCH) {
       const remain = deadline - Date.now();
       if (remain <= 0) break;
-      const batchTimeout = Math.min(12000, Math.max(2500, remain));
+      const batchTimeout = Math.min(30000, Math.max(5000, remain));
       const batch = VIP_LINES.slice(i, i + BATCH);
       const part = await Promise.all(batch.map(async (line) => {
         const lid = String(line.id);
         try {
-          const searchP = vipSearch(lid, query, (p) => { progMap.set(lid, p); report(); }, VIP_GLOBAL_MAX_CHUNKS, 3);
+          const searchP = vipSearch(lid, query, (p) => { if (finished) return; progMap.set(lid, p); report(); }, VIP_GLOBAL_MAX_CHUNKS, 3);
           const r = await Promise.race([
             searchP,
             new Promise((resolve) => setTimeout(() => resolve(null), batchTimeout)),
@@ -1039,6 +1060,7 @@
       settled.push(...part);
       report();
     }
+    finished = true;
     const merged = new Map();
     let total = 0, failed = VIP_LINES.length - settled.length, partial = false;
     settled.forEach(({ lid, r }) => {
