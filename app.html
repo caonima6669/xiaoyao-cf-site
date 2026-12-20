@@ -7,14 +7,14 @@
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
 <meta name="referrer" content="no-referrer">
 <script>
-/* 首屏皮肤判定（同步执行，早于首次绘制；与 assets/js/skin-switcher.js 保持一致：?skin= > 手动保存 > 每日轮换） */
+/* 首屏皮肤判定（同步执行，早于首次绘制；与 assets/js/skin-switcher.js 保持一致：?skin= > 手动保存 > 日夜轮换） */
 (function(){
-  var ORDER=['orig','15','28','35','43','48','49','50','51','54'], id='';
+  var ORDER=['orig','15','28','35','43','48','49','50','51','54'], LIGHT=['48','49','51','54'], DARK=['orig','15','28','35','43','50'], id='';
   try{
     var m=/[?&]skin=([a-z0-9]+)/i.exec(location.search); m=m?[m[0],m[1].toLowerCase()]:null;
     if(m && ORDER.indexOf(m[1])>=0) id=m[1];
     if(!id){ var v=localStorage.getItem('xy_skin_v2'); if(v && ORDER.indexOf(v)>=0) id=v; }
-    if(!id){ var d=new Date(); var n=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000); id=ORDER[((n%ORDER.length)+ORDER.length)%ORDER.length]; }
+    if(!id){ var d=new Date(), h=d.getHours(), pool=(h>=6&&h<18)?LIGHT:DARK; var n=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000); id=pool[((n%pool.length)+pool.length)%pool.length]; }
   }catch(e){}
   if(!id) id='orig';
   window.__xySkin=id;
@@ -26,13 +26,13 @@
 <link rel="icon" type="image/png" sizes="512x512" href="assets/img/favicon-512.png?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/favicon-180.png?v=1">
-<link rel="stylesheet" href="assets/css/app.css?v=20261220h">
-<link rel="stylesheet" href="assets/css/skin.css?v=20261220h">
-<link rel="stylesheet" href="assets/css/skin-15.css?v=20261220h">
-<link rel="stylesheet" href="assets/css/skin-28.css?v=20261220h">
-<link rel="stylesheet" href="assets/css/skin-35.css?v=20261220h">
-<link rel="stylesheet" href="assets/css/skin-next.css?v=20261220h">
-<link rel="stylesheet" href="assets/css/skin-switcher.css?v=20261220h">
+<link rel="stylesheet" href="assets/css/app.css?v=20261220i">
+<link rel="stylesheet" href="assets/css/skin.css?v=20261220i">
+<link rel="stylesheet" href="assets/css/skin-15.css?v=20261220i">
+<link rel="stylesheet" href="assets/css/skin-28.css?v=20261220i">
+<link rel="stylesheet" href="assets/css/skin-35.css?v=20261220i">
+<link rel="stylesheet" href="assets/css/skin-next.css?v=20261220i">
+<link rel="stylesheet" href="assets/css/skin-switcher.css?v=20261220i">
 </head>
 <body>
 
@@ -178,15 +178,15 @@
 <div id="overlayRoot"></div>
 <div id="toastRoot" class="toast-root"></div>
 
-<script src="assets/js/auth.js?v=20261220h"></script>
-<script src="assets/js/config.js?v=20261220h"></script>
-<script src="assets/js/store.js?v=20261220h"></script>
-<script src="assets/js/api.js?v=20261220h"></script>
-<script src="assets/js/player.js?v=20261220h"></script>
-<script src="assets/js/app.js?v=20261220h"></script>
-<script src="assets/js/skin-switcher.js?v=20261220h"></script>
+<script src="assets/js/auth.js?v=20261220i"></script>
+<script src="assets/js/config.js?v=20261220i"></script>
+<script src="assets/js/store.js?v=20261220i"></script>
+<script src="assets/js/api.js?v=20261220i"></script>
+<script src="assets/js/player.js?v=20261220i"></script>
+<script src="assets/js/app.js?v=20261220i"></script>
+<script src="assets/js/skin-switcher.js?v=20261220i"></script>
 <script>
-if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=20261220h').catch(function () {}); }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=20261220i').catch(function () {}); }); }
 </script>
 </body>
 </html>

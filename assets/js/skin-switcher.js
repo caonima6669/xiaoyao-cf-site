@@ -2,9 +2,10 @@
    逍遥 XIAOYAO · 影院换肤（全站共用）
    - 导航条右侧「换肤」按钮 → 弹窗选皮肤
    - 十套皮肤：orig 原版黑炭 / 15 / 28 / 35 + 43 / 48 / 49 / 50 / 51 / 54
-   - 每日轮换：按本地日期每天自动换一套；手动选定后本地记住，可随时切回「每日轮换」
+   - 日夜轮换：白天（06:00–18:00）浅色系 / 夜间（18:00–06:00）深色系，各池内按本地日期每天轮换一套
+   - 手动选定后本地记住，可随时切回「日夜自动轮换」
    - 纯前端：不新增任何网络请求；首屏由 app.html <head> 内联脚本提前落地 data-skin，无闪屏
-   - localStorage: xy_skin_v2（有值 = 手动选定；无值 = 跟随每日轮换）
+   - localStorage: xy_skin_v2（有值 = 手动选定；无值 = 跟随日夜轮换）
    ========================================================= */
 (function () {
   'use strict';
@@ -21,18 +22,24 @@
     { id: '54', no: '54', name: '流光电影感 PRO', en: 'APPLE TV+ 2.0', desc: 'Apple TV+ 式 · 白顶栏 + 居中电影感', color: '#F5F5F7' }
   ];
   var ORDER = ['orig', '15', '28', '35', '43', '48', '49', '50', '51', '54'];
+  var LIGHT = ['48', '49', '51', '54'];            /* 浅色系：48 假日流媒体 / 49 热榜影院 / 51 蓝牌影院 / 54 流光电影感 PRO */
+  var DARK = ['orig', '15', '28', '35', '43', '50']; /* 深色系：原版 / 15 / 28 / 35 / 43 / 50 */
+  var DAY_START = 6, NIGHT_START = 18;             /* 06:00–18:00 白天，18:00–次日 06:00 夜间 */
   var KEY = 'xy_skin_v2';
   var root = document.documentElement;
   var btn = null, modal = null;
 
   function has(id) { return ORDER.indexOf(String(id)) >= 0; }
   function cfg(id) { for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === String(id)) return THEMES[i]; return THEMES[0]; }
-  function dayNum() { var d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }
-  function todayId() { return ORDER[((dayNum() % ORDER.length) + ORDER.length) % ORDER.length]; }
+  function dayNum(d) { d = d || new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }
+  function isDay(d) { d = d || new Date(); var h = d.getHours(); return h >= DAY_START && h < NIGHT_START; }
+  function autoPool(d) { return isDay(d) ? LIGHT : DARK; }
+  function autoId(d) { d = d || new Date(); var p = autoPool(d); return p[((dayNum(d) % p.length) + p.length) % p.length]; }
+  function phaseName(d) { return isDay(d) ? '日间' : '夜间'; }
   function saved() { try { var v = localStorage.getItem(KEY); return (v && has(v)) ? String(v) : ''; } catch (e) { return ''; } }
   function store(v) { try { if (v) localStorage.setItem(KEY, String(v)); else localStorage.removeItem(KEY); } catch (e) {} }
   function querySkin() { try { var m = /[?&]skin=([a-z0-9]+)/i.exec(location.search); var v = m ? m[1].toLowerCase() : ''; return (v && has(v)) ? v : ''; } catch (e) { return ''; } }
-  function curId() { return (root.getAttribute('data-skin') && has(root.getAttribute('data-skin'))) ? root.getAttribute('data-skin') : todayId(); }
+  function curId() { return (root.getAttribute('data-skin') && has(root.getAttribute('data-skin'))) ? root.getAttribute('data-skin') : autoId(); }
 
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2a8.8 8.8 0 1 0 0 17.6c1.1 0 1.8-.7 1.8-1.6 0-.5-.2-.8-.4-1.2-.2-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9a4.3 4.3 0 0 0 4.3-4.3c0-4.3-4-7.8-8.8-7.8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7.6" cy="11.4" r="1.15" fill="currentColor"/><circle cx="10.2" cy="7.6" r="1.15" fill="currentColor"/><circle cx="14.7" cy="7.4" r="1.15" fill="currentColor"/><circle cx="17.3" cy="10.9" r="1.15" fill="currentColor"/></svg>';
 
@@ -46,7 +53,7 @@
     var cards = THEMES.map(function (t) {
       return '<button type="button" class="xy-sk-card" data-pick="' + t.id + '" style="--sw:' + t.id + '">' +
         '<span class="xy-sk-pv" style="background-image:url(assets/img/skin-pv-' + t.id + '.jpg)">' +
-          '<i class="xy-sk-today">今日</i><em class="xy-sk-cur">当前</em>' +
+          '<i class="xy-sk-today">本轮</i><em class="xy-sk-cur">当前</em>' +
         '</span>' +
         '<span class="xy-sk-meta">' +
           '<b>' + t.no + ' · ' + t.name + '</b>' +
@@ -63,11 +70,11 @@
           '<button type="button" class="xy-sk-x" data-sk-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>' +
         '</div>' +
         '<button type="button" class="xy-sk-auto" id="skinAuto" aria-pressed="false">' +
-          '<span class="xy-sk-auto-t"><b>每日轮换</b><i>按日期每天自动换一套 · 今日「' + cfg(todayId()).name + '」</i></span>' +
+          '<span class="xy-sk-auto-t"><b>日夜自动轮换</b><i>白天浅色系 · 夜间深色系 · 当前' + phaseName() + '「' + cfg(autoId()).name + '」</i></span>' +
           '<em class="xy-sk-sw"><span></span></em>' +
         '</button>' +
         '<div class="xy-sk-grid">' + cards + '</div>' +
-        '<p class="xy-sk-foot">选择后立即生效，并在本机记住；打开「每日轮换」则每天自动轮换一套。</p>' +
+        '<p class="xy-sk-foot">选择后立即生效，并在本机记住；打开「日夜自动轮换」则白天走浅色系、夜间走深色系，并按日期自动换一套。</p>' +
       '</div>';
     document.body.appendChild(modal);
     modal.addEventListener('click', function (e) {
@@ -84,9 +91,10 @@
       var auto = e.target.closest('#skinAuto');
       if (auto) {
         store('');
-        apply(todayId());
+        var nowId = autoId();
+        apply(nowId);
         closeModal();
-        toast('每日轮换已开启 · 今日：' + cfg(todayId()).name);
+        toast('日夜自动轮换已开启 · 当前' + phaseName() + '：' + cfg(nowId).name);
       }
     });
     document.addEventListener('keydown', function (e) {
@@ -116,7 +124,7 @@
 
   /* ---------------- 应用 / 绘制 ---------------- */
   function apply(id) {
-    var tid = has(id) ? String(id) : (saved() || todayId());
+    var tid = has(id) ? String(id) : (saved() || autoId());
     var prev = root.getAttribute('data-skin');
     root.setAttribute('data-skin', tid);
     var meta = document.querySelector('meta[name="theme-color"]');
@@ -128,7 +136,7 @@
   }
   function paint() {
     var cur = curId();
-    var today = todayId();
+    var today = autoId();
     var auto = !saved();
     var c = cfg(cur);
     if (btn) {
@@ -147,7 +155,7 @@
     var autoRow = modal.querySelector('#skinAuto');
     if (autoRow) autoRow.setAttribute('aria-pressed', String(auto));
     var autoTxt = modal.querySelector('.xy-sk-auto-t i');
-    if (autoTxt) autoTxt.textContent = auto ? ('按日期每天自动换一套 · 今日「' + cfg(today).name + '」') : ('当前已手动选定 · 今日轮换为「' + cfg(today).name + '」');
+    if (autoTxt) autoTxt.textContent = auto ? ('白天浅色系 · 夜间深色系 · 当前' + phaseName() + '「' + cfg(today).name + '」') : ('当前已手动选定 · 自动轮换本轮为「' + cfg(today).name + '」');
   }
   function pick(id) {
     if (!has(id)) return;
@@ -194,23 +202,24 @@
     buildButton();
     buildModal();
     var q = querySkin();
-    apply(q || saved() || todayId());
-    /* 跨零点自动换肤（仅「每日轮换」模式且没有 ?skin= 覆盖时） */
-    setInterval(function () {
+    apply(q || saved() || autoId());
+    /* 自动换肤：跨 06:00 / 18:00 切日夜池，跨零点也换一套（仅自动模式且没有 ?skin= 覆盖时） */
+    function autoRefresh() {
       try {
         if (!saved() && !querySkin()) {
-          var t = todayId();
+          var t = autoId();
           if (curId() !== t) apply(t);
         }
       } catch (e) {}
-    }, 60000);
+    }
+    setInterval(autoRefresh, 60000);
     try {
       window.addEventListener('storage', function (e) {
-        if (e.key === KEY) apply(saved() || todayId());
+        if (e.key === KEY) apply(saved() || autoId());
       });
     } catch (e) {}
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && !saved() && !querySkin()) apply(todayId());
+      if (!document.hidden) autoRefresh();
     });
   }
 
