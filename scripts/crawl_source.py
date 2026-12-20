@@ -55,6 +55,8 @@ SOURCES = {
     "mg": {"url": "https://caiji.mgzyapi.com/api.php/provide/vod/from/m3u8/at/xml/", "kind": "xml", "pagesize": 100, "workers": 10},
     "zy": {"url": "https://360zyzz.com/api.php/seaxml/vod/at/xml", "kind": "xml", "pagesize": 100, "workers": 10},
     "jl": {"url": "https://api.juliang.live/api/provide/vod/", "kind": "json", "pagesize": 100, "workers": 12},
+    "mj": {"url": "https://mujiziyuan00.com/api.php/provide/vod/", "kind": "xml", "pagesize": 100, "workers": 6,
+           "params": {"at": "xml"}},
 }
 
 _tls = threading.local()
@@ -170,6 +172,7 @@ def parse_response(src, body):
 def page_url(src, pg):
     cfg = SOURCES[src]
     params = {"ac": "videolist", "pg": pg}
+    params.update(cfg.get("params") or {})
     if cfg.get("pagesize"):
         params["pagesize"] = cfg["pagesize"]
     url = cfg["url"] + "?" + urllib.parse.urlencode(params)

@@ -23,7 +23,7 @@ DATA = os.path.join(ROOT, "data")
 OUT = os.path.join(DATA, "catalog")
 PAGES_INDEX = os.path.join(DATA, "pages", "index.json")
 TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
-PRIORITY = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc", "mg", "zy", "jl"]
+PRIORITY = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc", "mg", "zy", "jl", "mj"]
 CST = timezone(timedelta(hours=8))
 
 

@@ -101,6 +101,12 @@
       format: 'json', detail: 'ac=detail&ids=', timeout: 18000,
       color: '#fb923c', note: '新增 · 片库超大',
     },
+    {
+      id: 'mj', name: '母鸡线路', short: '母鸡', en: 'MUJI',
+      api: 'https://mujiziyuan00.com/api.php/provide/vod/?at=xml',
+      format: 'xml', detail: 'ac=detail&at=xml&ids=', timeout: 18000,
+      color: '#f9a8d4', note: '新增 · 经典片库',
+    },
   ];
 
   const SOURCE_MAP = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
@@ -217,6 +223,43 @@
     });
   });
 
+  // 母鸡线路(mj) 分类类型ID（API ac=list&at=xml）：电影 1/6-23/39，剧集 2/13-19，综艺 3/25-60，动漫 4/29-61，短剧 5/62-69
+  const MJ_IDS = {
+    all: [],
+    movie: {
+      ids: [1, 6, 7, 8, 9, 10, 11, 12, 20, 23, 39],
+      subs: {
+        action: [6], comedy: [7], romance: [8], scifi: [9], horror: [10], drama: [11], war: [12],
+        docfilm: [], animation: [39], ethic: [],
+      },
+    },
+    tv: {
+      ids: [2, 13, 14, 15, 16, 17, 18, 19],
+      subs: { mainland: [13], hktw: [17, 18], jpk: [15, 16], western: [14], thai: [19], overseas: [] },
+    },
+    variety: {
+      ids: [3, 25, 26, 27, 28, 55, 60],
+      subs: { mainland: [25], hktw: [27, 60], jpk: [26, 55], western: [28] },
+    },
+    anime: {
+      ids: [4, 29, 30, 31, 44, 61],
+      subs: { domestic: [29, 61], jpk: [30, 31], western: [44], hktw: [], overseas: [], ai: [] },
+    },
+    short: { ids: [5, 62, 63, 64, 69], subs: {} },
+    sports: { ids: [], subs: {} },
+    doc: { ids: [], subs: {} },
+  };
+  CATEGORIES.forEach((c) => {
+    const conf = MJ_IDS[c.key];
+    if (!conf) return;
+    c.ids = c.ids || {};
+    c.ids.mj = Array.isArray(conf) ? conf : conf.ids;
+    (c.subs || []).forEach((sub) => {
+      sub.ids = sub.ids || {};
+      sub.ids.mj = (conf.subs && conf.subs[sub.key]) || [];
+    });
+  });
+
   // SUBO (sub) type ids.
   const SUB_IDS = {
     all: { ids: [], subs: {} },
@@ -259,7 +302,7 @@
   // 全站不再屏蔽任何分类/关键词（伦理、福利、解说、预告均正常入库）
   const BLOCK_WORDS = /$^/;
   const BLOCK_IDS = {
-    lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], sub: [], jy: [], bf: [], kc: [], mg: [], zy: [], jl: [],
+    lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], sub: [], jy: [], bf: [], kc: [], mg: [], zy: [], jl: [], mj: [],
   };
 
 

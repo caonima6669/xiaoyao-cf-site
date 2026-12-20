@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DETAIL = "/home/user/xiaoyao-detail"
 BUCKETS = 128
-SOURCES = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc", "mg", "zy", "jl"]
+SOURCES = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc", "mg", "zy", "jl", "mj"]
 CST = timezone(timedelta(hours=8))
 
 
