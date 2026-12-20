@@ -184,9 +184,10 @@
       // 只读 data/home-<源>.json + counts.json 静态首屏，不再回退上游实时接口
       const [local, counts] = await Promise.all([Api.localHome(state.source), Api.localCounts()]);
       const sc = (counts && counts[state.source]) || {};
+      const isNextSkin = NX_SKINS.indexOf(document.documentElement.getAttribute('data-skin') || '') >= 0;
       const sections = ORDER.map((k) => {
         const cat = CAT_MAP[k];
-        const list = (local.cats[k] || []).filter((x) => x.pic).slice(0, 12);
+        const list = (local.cats[k] || []).filter((x) => x.pic).slice(0, isNextSkin ? 18 : 12);
         return { cat, list, total: Number(sc[k]) || 0, local: true };
       });
       if (t !== state.token) return;
