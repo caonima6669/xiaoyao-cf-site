@@ -191,7 +191,18 @@
     format: 'json',
     origin: 'https://xiaoyao-vip6.pages.dev',
   };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6];
+  const VIP_SOURCE_7 = {
+    id: 'vip7',
+    name: '黑料',
+    short: '黑料',
+    en: 'HEILIAO',
+    color: '#a3e635',
+    api: 'https://www.heiliaozyapi.com/api.php/provide/vod/',
+    note: 'VIP 专属 · 黑料片库',
+    format: 'json',
+    origin: 'https://xiaoyao-vip7.pages.dev',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,

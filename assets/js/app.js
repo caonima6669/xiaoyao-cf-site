@@ -1581,9 +1581,17 @@ function vipHeroHtml(meta, opts) {
     });
     if (added) refreshDetailPlay();
     let mIdx = null;
-    let targets;
+    let targets = [];
+    let vipTargets = [];
+    // 已经通过本地缓存/上一轮自动匹配加进来的线路也算“存在其它线路”，手动按钮再点时提示已全部匹配而不是“没找到”
+    let hasMatch = d.groups.length > 1;
     if (vipMode) {
-      targets = VIP_LINES.filter((src) => String(src.id) !== String(d.item.source) && !localMatched.has(String(src.id)));
+      // VIP 只查 VIP-only 轻量匹配索引（一次小请求），再按命中的线路取详情，不扫全文索引、不碰普通匹配索引
+      try {
+        const matches = await Api.vipMatches(d.item.source, d.item);
+        vipTargets = (matches || []).filter((m) => !localMatched.has(String(m.lineId)));
+        if (vipTargets.length) hasMatch = true;
+      } catch (_) { vipTargets = []; }
     } else {
       // 匹配索引是构建期从全量 detail 桶生成的，search:false 的线路（如优质）同样能匹配，不再排除
       targets = SOURCES.filter((src) => src.id !== d.item.source && !localMatched.has(src.id));
@@ -1592,31 +1600,33 @@ function vipHeroHtml(meta, opts) {
     const y4 = (v) => { const m = String(v || '').match(/\d{4}/); return m ? m[0] : ''; };
     const myYear = y4(d.item.year);
     const yearOk = (c) => { const cy = y4(c.year); return !myYear || !cy || cy === myYear; };
-    // 已经通过本地缓存/上一轮自动匹配加进来的线路也算“存在其它线路”，手动按钮再点时提示已全部匹配而不是“没找到”
-    let hasMatch = false;
     if (mIdx) {
       SOURCES.forEach((src) => {
         if (src.id === d.item.source) return;
         if ((mIdx[src.id] || []).some(yearOk)) hasMatch = true;
       });
     }
-    if (vipMode) hasMatch = d.groups.length > 1;
-    await Promise.allSettled(targets.map(async (src) => {
-      try {
-        let match = null;
-        if (vipMode) {
-          // VIP 只在同片名/同年份的其它 VIP 线路里精确匹配，不查公共匹配索引、不碰普通线路
-          match = await Api.vipFind(src.id, d.item);
-        } else {
+    if (vipMode) {
+      await Promise.allSettled(vipTargets.map(async (m) => {
+        try {
+          const src = VIP_LINES.find((x) => String(x.id) === String(m.lineId));
+          if (!src) return;
+          const full = await Api.detail(src.id, m.id);
+          addGroups(src, full);
+        } catch (_) {}
+      }));
+    } else {
+      await Promise.allSettled(targets.map(async (src) => {
+        try {
           const cands = (mIdx && mIdx[src.id]) || [];
           if (!cands.length) return;
-          match = cands.find(yearOk);
-        }
-        if (!match) return;
-        const full = await Api.detail(src.id, match.id);
-        addGroups(src, full);
-      } catch (_) {}
-    }));
+          const match = cands.find(yearOk);
+          if (!match) return;
+          const full = await Api.detail(src.id, match.id);
+          addGroups(src, full);
+        } catch (_) {}
+      }));
+    }
     d.enriching = false;
     d.matchedOnce = true;
     if (t !== state.token || !state.detail) return;
@@ -1669,7 +1679,12 @@ function vipHeroHtml(meta, opts) {
     if (!item) return;
     // VIP 详情首屏的自动匹配还在跑时，稍等它拿到其它 VIP 线路再起播，这样线路失败能自动切换
     if (state.detail && isVipSource(state.detail.item && state.detail.item.source) && item.key && state.detail.item && state.detail.item.key === item.key && state.detail.enrichPromise) {
-      try { await state.detail.enrichPromise; } catch (_) {}
+      try {
+        await Promise.race([
+          state.detail.enrichPromise,
+          new Promise((resolve) => setTimeout(resolve, 2500)),
+        ]);
+      } catch (_) {}
       if (state.detail && state.detail.item && state.detail.item.key === item.key && state.detail.groups && state.detail.groups.length) {
         item = { ...item, groups: state.detail.groups };
       }
