@@ -27,6 +27,7 @@
     detail: null,
     sourceMenuOpen: false,
     accountOpen: false,
+    vipLineMenuOpen: false,
     vip: null,
     vipSearch: null,
     vipWatch: null,
@@ -96,12 +97,45 @@
       return true;
     } catch (_) { return false; }
   }
+  const VIP_AUTH_BACKUP = VIP_AUTH_KEY + '.reload';
   function vipSaveSession() {
     const days = Number(VIP_CFG.sessionDays) > 0 ? Number(VIP_CFG.sessionDays) : 7;
+    vipClearBackup();
     vipStore.set(VIP_AUTH_KEY, JSON.stringify({ ok: true, exp: Date.now() + days * 86400000 }));
   }
   function vipForgetSession() {
     vipStore.remove(VIP_AUTH_KEY);
+  }
+  function vipClearBackup() {
+    try { sessionStorage.removeItem(VIP_AUTH_BACKUP); } catch (_) {}
+  }
+  function vipBackupSession() {
+    try {
+      const raw = sessionStorage.getItem(VIP_AUTH_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (!d || d.ok !== true || !(Number(d.exp) > Date.now())) return;
+      sessionStorage.setItem(VIP_AUTH_BACKUP, JSON.stringify({ raw, ts: Date.now() }));
+    } catch (_) {}
+  }
+  function vipNavigationIsReload() {
+    try {
+      const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      if (nav && nav.type) return nav.type === 'reload';
+      return !!(performance.navigation && performance.navigation.type === 1);
+    } catch (_) { return false; }
+  }
+  // 刷新页面时临时备份一次登录态；切换标签页/离开站点/关闭浏览器都在离开前清掉登录态，不再恢复
+  function vipRestoreReloadSession() {
+    let prev = null;
+    try { prev = JSON.parse(sessionStorage.getItem(VIP_AUTH_BACKUP) || 'null'); } catch (_) {}
+    vipClearBackup();
+    if (!prev || !vipNavigationIsReload()) return;
+    if (!(Date.now() - Number(prev.ts || 0) < 20000)) return;
+    try {
+      const d = JSON.parse(prev.raw || '');
+      if (d && d.ok === true && Number(d.exp) > Date.now()) sessionStorage.setItem(VIP_AUTH_KEY, prev.raw);
+    } catch (_) {}
   }
   function vipRecent(lineId) {
     try {
@@ -1249,17 +1283,51 @@
     router();
   }
 
-  function vipLogout() {
-    const wasVip = inVipLocation();
+  function vipLogout(opts) {
+    const o = opts || {};
+    const wasVip = inVipLocation() || document.body.classList.contains('is-vip');
     vipForgetSession();
+    if (!o.keepBackup) vipClearBackup();
     Api.vipClearCache();
     state.vip = null;
     state.vipSearch = null;
     state.detail = null;
+    closeVipLineMenu();
     stopVipWatch();
+    stopVipLazy();
+    closePlayer();
     [...state.itemMap.keys()].forEach((k) => { if (VIP_LINE_IDS.some((id) => k.indexOf(id + ':') === 0)) state.itemMap.delete(k); });
-    if (wasVip) router();
-    toast('已退出 VIP');
+    if (wasVip && !o.noRoute) router();
+    if (!o.silent) toast('已退出 VIP');
+  }
+
+  // 离开当前标签页/浏览器即退出 VIP：刷新时用临时备份恢复，切换标签页、离开站点或关闭页面都不再恢复
+  let vipHiddenByPage = false;
+  function vipHandleVisibility() {
+    if (document.visibilityState === 'hidden') {
+      if (!vipAuthed()) return;
+      vipBackupSession();
+      vipHiddenByPage = true;
+      vipLogout({ silent: true, keepBackup: true });
+      return;
+    }
+    if (document.visibilityState === 'visible') {
+      if (vipHiddenByPage) {
+        vipHiddenByPage = false;
+        vipClearBackup();
+      }
+      if (inVipLocation() && !vipAuthed() && !document.querySelector('.vip-gate')) router();
+    }
+  }
+  function vipHandlePageHide() {
+    if (!vipAuthed()) return;
+    vipBackupSession();
+    vipLogout({ silent: true, keepBackup: true, noRoute: true });
+  }
+  function vipHandlePageShow(e) {
+    if (!e || !e.persisted) return;
+    vipClearBackup();
+    if (inVipLocation() && !vipAuthed()) router();
   }
 
   function vipPageSkeleton() {
@@ -1291,20 +1359,104 @@ function vipHeroHtml(meta, opts) {
           <p>${esc(o.desc || '独立片库 · 原线路分类 · 搜索与播放自动匹配全部 VIP 线路')}${total}</p>
         </div>
       </div>
-      <button class="vip-logout" type="button" data-vip-logout>退出 VIP</button>
     </div>`;
   }
 
   function vipLineSwitcherHtml(activeId) {
     if (VIP_LINES.length < 2) return '';
+    const cur = vipLineInfo(activeId);
     return `<div class="vip-lines" role="navigation" aria-label="VIP 线路">
-      ${VIP_LINES.map((x) => {
-        const on = String(x.id) === String(activeId);
-        return `<a class="vip-line-tab${on ? ' is-on' : ''}" href="${vipRouteBase(x.id)}"${on ? ' aria-current="page"' : ''}>
-          <span>${esc(x.name || x.short || 'VIP')}</span><small>${esc(x.en || 'VIP')}</small>
-        </a>`;
-      }).join('')}
+      <button class="vip-line-pill" id="vipLinePill" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="vipLineMenu" data-active-vip-line="${esc(cur.id || 'vip')}">
+        <span class="vip-line-pill-copy"><small>当前 VIP 线路</small><b>${esc(cur.name || cur.short || 'VIP')}</b></span>
+        <span class="vip-line-pill-hint">点击切换线路</span>
+        <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+      </button>
     </div>`;
+  }
+
+  function vipLineMenuRows(activeId) {
+    return VIP_LINES.map((x) => {
+      const on = String(x.id) === String(activeId);
+      return `<button class="src-option vip-line-option${on ? ' is-on' : ''}" type="button" role="menuitemradio" aria-checked="${on}" data-vip-line-option="${esc(x.id)}">
+        <i class="dot" style="--c:${esc(x.color || '#e3c07c')}"></i>
+        <span class="src-info"><b>${esc(x.name || x.short || 'VIP')}</b><small>${esc(x.en || 'VIP')} · ${esc(x.note || 'VIP 专属片库')}</small></span>
+        ${on ? '<svg class="src-check"><use href="#i-check"/></svg>' : ''}
+      </button>`;
+    }).join('');
+  }
+
+  function placeVipLineMenu(menu, anchor) {
+    if (!anchor) return;
+    if (innerWidth <= 900) {
+      menu.style.width = 'auto';
+      menu.style.left = '10px';
+      menu.style.right = '10px';
+      menu.style.top = 'auto';
+      menu.style.bottom = 'calc(78px + env(safe-area-inset-bottom))';
+      menu.style.maxHeight = '62vh';
+      menu.style.overflowY = 'auto';
+      menu.style.borderRadius = '18px';
+      return;
+    }
+    const r = anchor.getBoundingClientRect();
+    const w = Math.min(560, innerWidth - 24);
+    const left = Math.max(12, Math.min(innerWidth - w - 12, r.left));
+    const top = Math.max(8, Math.min(innerHeight - 120, r.bottom + 10));
+    menu.style.width = w + 'px';
+    menu.style.left = left + 'px';
+    menu.style.right = 'auto';
+    menu.style.bottom = 'auto';
+    menu.style.top = top + 'px';
+    menu.style.maxHeight = Math.max(180, innerHeight - top - 14) + 'px';
+    menu.style.overflowX = 'hidden';
+    menu.style.overflowY = 'auto';
+    menu.style.borderRadius = '';
+  }
+
+  function closeVipLineMenu() {
+    state.vipLineMenuOpen = false;
+    const menu = $('#vipLineMenu');
+    const pill = $('#vipLinePill');
+    if (menu) { menu.classList.remove('is-open'); menu.setAttribute('aria-hidden', 'true'); }
+    if (pill) pill.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleVipLineMenu(force) {
+    const menu = $('#vipLineMenu');
+    const pill = $('#vipLinePill');
+    if (!menu || !pill) return;
+    const open = typeof force === 'boolean' ? force : !state.vipLineMenuOpen;
+    if (open) {
+      toggleSourceMenu(false);
+      closeAccountMenu();
+    }
+    state.vipLineMenuOpen = open;
+    menu.classList.toggle('is-open', open);
+    menu.setAttribute('aria-hidden', String(!open));
+    pill.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    const list = $('#vipLineMenuList');
+    if (list) list.innerHTML = vipLineMenuRows(pill.dataset.activeVipLine || currentVipLineId());
+    placeVipLineMenu(menu, pill);
+  }
+
+  function changeVipLine(lineId) {
+    const next = String(lineId || '');
+    if (!isVipSource(next)) return;
+    closeVipLineMenu();
+    const r = parseRoute();
+    if (r.parts[0] === 'vip') {
+      const vr = parseVipRoute(r.parts, r.q);
+      if (vr.kind === 'search') {
+        const hash = vipSearchHash(next, vr.q || '');
+        if (location.hash === hash) return;
+        location.hash = hash;
+        return;
+      }
+    }
+    const base = vipRouteBase(next);
+    if (location.hash === base) return;
+    location.hash = base;
   }
 
   function vipSearchFormHtml(q, lineId) {
@@ -1992,6 +2144,7 @@ function vipHeroHtml(meta, opts) {
     closePlayer();
     toggleSourceMenu(false);
     closeAccountMenu();
+    closeVipLineMenu();
     closeRocketDock();
     clearHero();
     if (searchWatch) { searchWatch.disconnect(); searchWatch = null; }
@@ -2076,6 +2229,9 @@ function vipHeroHtml(meta, opts) {
   /* ---------------- events ---------------- */
   function bind() {
     window.addEventListener('hashchange', router);
+    document.addEventListener('visibilitychange', vipHandleVisibility);
+    window.addEventListener('pagehide', vipHandlePageHide);
+    window.addEventListener('pageshow', vipHandlePageShow);
 
     const rocketDock = $('#rocketDock');
     const rocketFab = $('#rocketFab');
@@ -2127,7 +2283,7 @@ function vipHeroHtml(meta, opts) {
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeRocketDock();
+      if (e.key === 'Escape') { closeRocketDock(); closeVipLineMenu(); }
       if (e.key === '/' && !e.target.matches('input,textarea')) {
         e.preventDefault();
         $('#globalSearchInput').focus();
@@ -2147,8 +2303,22 @@ function vipHeroHtml(meta, opts) {
     });
 
     document.addEventListener('click', (e) => {
+      const vipPill = e.target.closest('#vipLinePill');
+      if (vipPill) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleVipLineMenu();
+        return;
+      }
+      const vipOpt = e.target.closest('[data-vip-line-option]');
+      if (vipOpt) {
+        e.preventDefault();
+        changeVipLine(vipOpt.dataset.vipLineOption);
+        return;
+      }
       if (!e.target.closest('#sourceMenu, #sourcePill, #railSource')) toggleSourceMenu(false);
       if (!e.target.closest('#accountMenu, #avatarBtn')) closeAccountMenu();
+      if (state.vipLineMenuOpen && !e.target.closest('#vipLineMenu')) closeVipLineMenu();
     });
 
     document.addEventListener('click', (e) => {
@@ -2162,12 +2332,6 @@ function vipHeroHtml(meta, opts) {
           signinToggle.textContent = form.hidden ? '签到' : '收起';
           if (!form.hidden) setTimeout(() => { const a = $('#vipAccount'); if (a) a.focus(); }, 60);
         }
-        return;
-      }
-      const vlo = e.target.closest('[data-vip-logout]');
-      if (vlo) {
-        e.preventDefault();
-        vipLogout();
         return;
       }
       const hdelEarly = e.target.closest('[data-history-del]');
@@ -2319,6 +2483,7 @@ function vipHeroHtml(meta, opts) {
 
   function logout() {
     vipForgetSession();
+    vipClearBackup();
     Api.vipClearCache();
     MJAuth.logout().finally(() => { location.replace('/'); });
   }
@@ -2342,6 +2507,7 @@ function vipHeroHtml(meta, opts) {
 
   /* ---------------- boot ---------------- */
   async function boot() {
+    vipRestoreReloadSession();
     paintClock();
     setInterval(paintClock, 60e3);
     const ok = await MJAuth.hasSession();
