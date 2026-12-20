@@ -208,7 +208,18 @@
     format: 'json',
     origin: 'https://xiaoyao-vip7.pages.dev',
   };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7];
+  const VIP_SOURCE_8 = {
+    id: 'vip8',
+    name: '嘿嘿',
+    short: '嘿嘿',
+    en: 'HEIHEI',
+    color: '#f97316',
+    api: 'https://api.heiapi.cc/api.php/provide/vod/?ac=list',
+    note: 'VIP 专属 · 嘿嘿片库',
+    format: 'json',
+    origin: 'https://xiaoyao-vip8.pages.dev',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,
