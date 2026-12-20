@@ -128,9 +128,21 @@
     note: 'VIP 专属 · 独立片库',
     format: 'xml',
   };
-  SOURCE_MAP.vip = VIP_SOURCE;
+  const VIP_SOURCE_2 = {
+    id: 'vip2',
+    name: '星夜线路',
+    short: '星夜',
+    en: 'XINGYE',
+    color: '#8f7dff',
+    api: 'https://xyezy.com/api.php/provide/vod/at/xml/',
+    note: 'VIP 专属 · 星夜片库',
+    format: 'xml',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2];
+  VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,
+    lines: VIP_LINES,
     origin: 'https://xiaoyao-vip-2ud.pages.dev',
     authKey: 'xy.vip.session.v1',
     recentKey: 'xy.vip.searches.v1',

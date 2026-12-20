@@ -21,6 +21,10 @@ CACHE_DIR = os.environ.get("VIP_CACHE_DIR") or "/home/user/xiaoyao-vip-cache"
 RAW_DIR = os.path.join(CACHE_DIR, "raw")
 CAT_PATH = os.path.join(CACHE_DIR, "categories.json")
 OUT_DIR = os.environ.get("VIP_OUT_DIR") or "/home/user/xiaoyao-vip"
+LINE_ID = os.environ.get("VIP_LINE_ID") or "vip"
+if not re.match(r"^[a-z0-9_]+$", LINE_ID):
+    raise SystemExit(f"invalid VIP_LINE_ID: {LINE_ID}")
+PREFIX_DIR = os.path.join(OUT_DIR, LINE_ID)
 PAGE_SIZE = 200
 DETAIL_BUCKETS = 512
 SEARCH_BUCKETS = 64
@@ -91,7 +95,7 @@ def main():
         try:
             arr = json.load(open(os.path.join(RAW_DIR, fn), encoding="utf-8"))
         except Exception as e:
-            print(f"[vip-build] skip bad raw {fn}: {e}", flush=True)
+            print(f"[vip-build:{LINE_ID}] skip bad raw {fn}: {e}", flush=True)
             continue
         for it in arr:
             vid = it.get("vod_id")
@@ -128,11 +132,12 @@ def main():
         if tid > 0 and tid not in listed_ids and cnt > 0:
             categories.append({"id": tid, "name": cat_names.get(tid, str(tid)), "count": cnt})
 
-    if os.path.isdir(OUT_DIR):
-        shutil.rmtree(OUT_DIR)
     os.makedirs(OUT_DIR, exist_ok=True)
+    if os.path.isdir(PREFIX_DIR):
+        shutil.rmtree(PREFIX_DIR)
+    os.makedirs(PREFIX_DIR, exist_ok=True)
     with open(os.path.join(OUT_DIR, "_headers"), "w") as f:
-        f.write("/vip/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=300, s-maxage=86400\n")
+        f.write("/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=300, s-maxage=86400\n")
 
     def to_list_row(it):
         tid = int(it.get("type_id") or 0)
@@ -148,7 +153,7 @@ def main():
         for p in range(pages):
             chunk = arr[p * PAGE_SIZE:(p + 1) * PAGE_SIZE]
             out = {"v": 1, "page": p + 1, "pages": pages, "total": len(arr), "items": [to_list_row(x) for x in chunk]}
-            write_json(os.path.join(OUT_DIR, "vip", "list", str(cid), f"p{p + 1:03d}.json"), out)
+            write_json(os.path.join(PREFIX_DIR, "list", str(cid), f"p{p + 1:03d}.json"), out)
         return pages
 
     all_pages = write_list("all", items)
@@ -168,10 +173,10 @@ def main():
         ]
         detail_buckets[bucket_no(vid)].append(row)
     for i, rows in enumerate(detail_buckets):
-        write_json(os.path.join(OUT_DIR, "vip", "detail", f"d{i:03d}.json"), {"i": rows})
+        write_json(os.path.join(PREFIX_DIR, "detail", f"d{i:03d}.json"), {"i": rows})
 
     # search index: per-doc metadata chunks (100 docs each) + gram -> doc-index postings
-    search_dir = os.path.join(OUT_DIR, "vip", "search")
+    search_dir = os.path.join(PREFIX_DIR, "search")
     os.makedirs(search_dir, exist_ok=True)
     grams = {}
     chunk_buf = []
@@ -222,11 +227,11 @@ def main():
         "categories": categories,
         "search": {"chunks": chunk_no, "chunkSize": SEARCH_CHUNK_SIZE, "buckets": SEARCH_BUCKETS},
     }
-    write_json(os.path.join(OUT_DIR, "vip", "meta.json"), vip_meta)
-    size_mb = sum(os.path.getsize(os.path.join(dp, fn)) for dp, _, fns in os.walk(OUT_DIR) for fn in fns) / 1024 / 1024
-    print(f"[vip-build] raw={raw_total} playable={total} pages={all_pages} categories={len(categories)} "
+    write_json(os.path.join(PREFIX_DIR, "meta.json"), vip_meta)
+    size_mb = sum(os.path.getsize(os.path.join(dp, fn)) for dp, _, fns in os.walk(PREFIX_DIR) for fn in fns) / 1024 / 1024
+    print(f"[vip-build:{LINE_ID}] raw={raw_total} playable={total} pages={all_pages} categories={len(categories)} "
           f"chunks={chunk_no} grams={len(grams)} files_size={size_mb:.1f}MB time={time.time()-started:.1f}s", flush=True)
-    print("[vip-build] categories: " + ", ".join(f"{c['id']}:{c['name']}={c['count']}" for c in categories), flush=True)
+    print(f"[vip-build:{LINE_ID}] categories: " + ", ".join(f"{c['id']}:{c['name']}={c['count']}" for c in categories), flush=True)
 
 
 if __name__ == "__main__":

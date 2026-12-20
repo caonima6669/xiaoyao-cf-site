@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261220ab';
+  const DATA_V = '20261220ac';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -641,7 +641,7 @@
   }
 
   async function detail(sourceId, id) {
-    if (sourceId === 'vip') return vipDetail(id);
+    if (isVipSource(sourceId)) return vipDetail(sourceId, id);
     const cached = itemCache.get(sourceId + ':' + id);
     if (cached && cached.groups && cached.groups.length) return cached;
     const source = SOURCE_MAP[sourceId];
@@ -664,16 +664,26 @@
   }
 
   /* ---------------- VIP 独立静态数据层 ----------------
-     只读 xiaoyao-vip 项目的 /vip/*，不进入 itemCache、公共目录、公共搜索、匹配索引、
+     只读 xiaoyao-vip 项目的 /vip/*、/vip2/*，不进入 itemCache、公共目录、公共搜索、匹配索引、
      分片池或 Service Worker 缓存白名单。所有请求都等登录门禁通过后才会发生。 */
   const VIP = MJ.VIP || {};
   const VIP_ORIGIN = VIP.origin || 'https://xiaoyao-vip.pages.dev';
+  const VIP_LINES = Array.isArray(VIP.lines) && VIP.lines.length ? VIP.lines : [VIP.source || { id: 'vip', name: 'VIP线路' }];
+  const VIP_LINE_MAP = new Map(VIP_LINES.filter((x) => x && x.id).map((x) => [String(x.id), x]));
+  function isVipSource(sourceId) { return VIP_LINE_MAP.has(String(sourceId || '')); }
+  function vipLine(lineId) {
+    const line = VIP_LINE_MAP.get(String(lineId || 'vip'));
+    if (!line) throw new Error('未知 VIP 线路');
+    return line;
+  }
+  function vipBase(lineId) { return '/' + encodeURIComponent(vipLine(lineId).dataKey || lineId); }
+  function vipSourceName(lineId) { const s = SOURCE_MAP[lineId]; return (s && s.name) || 'VIP线路'; }
   const VIP_SEARCH_LIMIT = 120;
   const VIP_MAX_CHUNKS = 120;
   const vipItemCache = new Map();
   const vipJsonCache = new Map();
   const vipBucketPromises = new Map();
-  let vipMetaPromise = null;
+  const vipMetaPromises = new Map();
 
   function vipFetchJson(path, timeout) {
     const url = dv(VIP_ORIGIN + path);
@@ -706,24 +716,29 @@
     return p;
   }
 
-  function vipMeta() {
-    if (!vipMetaPromise) {
-      vipMetaPromise = vipFetchJson('/vip/meta.json', 15000).catch((e) => {
-        vipMetaPromise = null;
+  function vipMeta(lineId) {
+    const id = String(lineId || 'vip');
+    const line = vipLine(id);
+    let p = vipMetaPromises.get(id);
+    if (!p) {
+      p = vipFetchJson(vipBase(id) + '/meta.json', 15000).catch((e) => {
+        if (vipMetaPromises.get(id) === p) vipMetaPromises.delete(id);
         throw e;
       });
+      vipMetaPromises.set(id, p);
     }
-    return vipMetaPromise;
+    return p;
   }
 
-  function vipListRow(row) {
+  function vipListRow(row, lineId) {
     if (!Array.isArray(row) || row.length < 2) return null;
     const id = normId(row[0]);
     if (!id || !row[1]) return null;
+    const sid = String(lineId || 'vip');
     const item = {
-      key: 'vip:' + id,
-      source: 'vip',
-      sourceName: (SOURCE_MAP.vip && SOURCE_MAP.vip.name) || 'VIP线路',
+      key: sid + ':' + id,
+      source: sid,
+      sourceName: vipSourceName(sid),
       id,
       name: String(row[1]).trim(),
       sub: '',
@@ -747,14 +762,15 @@
     return item;
   }
 
-  function vipSearchItem(rec) {
+  function vipSearchItem(rec, lineId) {
     if (!Array.isArray(rec) || rec.length < 2) return null;
     const id = normId(rec[0]);
     if (!id || !rec[1]) return null;
+    const sid = String(lineId || 'vip');
     const item = {
-      key: 'vip:' + id,
-      source: 'vip',
-      sourceName: (SOURCE_MAP.vip && SOURCE_MAP.vip.name) || 'VIP线路',
+      key: sid + ':' + id,
+      source: sid,
+      sourceName: vipSourceName(sid),
       id,
       name: String(rec[1]).trim(),
       sub: '',
@@ -778,45 +794,51 @@
     return item;
   }
 
-  async function vipList(tid, page) {
+  async function vipList(lineId, tid, page) {
+    const sid = String(lineId || 'vip');
+    const base = vipBase(sid);
     const cat = tid && tid !== 'all' ? String(tid) : 'all';
     const no = String(Math.max(1, Number(page) || 1)).padStart(3, '0');
-    const doc = await vipFetchJson('/vip/list/' + encodeURIComponent(cat) + '/p' + no + '.json', 15000);
+    const doc = await vipFetchJson(base + '/list/' + encodeURIComponent(cat) + '/p' + no + '.json', 15000);
     return {
       page: Number(doc.page) || 1,
       pages: Number(doc.pages) || 1,
       total: Number(doc.total) || 0,
-      items: (doc.items || []).map(vipListRow).filter(Boolean),
+      items: (doc.items || []).map((r) => vipListRow(r, sid)).filter(Boolean),
     };
   }
 
-  function vipBucketMap(no) {
-    let p = vipBucketPromises.get(no);
+  function vipBucketMap(lineId, no) {
+    const sid = String(lineId || 'vip');
+    const base = vipBase(sid);
+    const cacheKey = sid + ':' + no;
+    let p = vipBucketPromises.get(cacheKey);
     if (!p) {
-      p = vipFetchJson('/vip/detail/d' + String(no).padStart(3, '0') + '.json', 15000)
+      p = vipFetchJson(base + '/detail/d' + String(no).padStart(3, '0') + '.json', 15000)
         .then((doc) => {
           const m = new Map();
           (doc.i || []).forEach((row) => { if (Array.isArray(row) && row.length > 1) m.set(String(row[0]), row); });
           return m;
         })
-        .catch((e) => { vipBucketPromises.delete(no); throw e; });
-      vipBucketPromises.set(no, p);
+        .catch((e) => { vipBucketPromises.delete(cacheKey); throw e; });
+      vipBucketPromises.set(cacheKey, p);
     }
     return p;
   }
 
-  async function vipDetail(id) {
-    const key = 'vip:' + id;
+  async function vipDetail(lineId, id) {
+    const sid = String(lineId || 'vip');
+    const key = sid + ':' + id;
     const cached = vipItemCache.get(key);
     if (cached && cached.groups && cached.groups.length) return cached;
-    const map = await vipBucketMap(bucketNo(id));
+    const map = await vipBucketMap(sid, bucketNo(id));
     const row = map.get(String(id));
     if (!row) throw new Error('VIP 线路没有收录这部片');
     const item = {
       ...(cached || {}),
       key,
-      source: 'vip',
-      sourceName: (SOURCE_MAP.vip && SOURCE_MAP.vip.name) || 'VIP线路',
+      source: sid,
+      sourceName: vipSourceName(sid),
       id: normId(row[0]) || id,
       name: String(row[1] || (cached && cached.name) || '').trim(),
       pic: row[2] || (cached && cached.pic) || '',
@@ -857,19 +879,21 @@
     return [...new Set(out)];
   }
 
-  async function vipSearch(q, onProgress) {
+  async function vipSearch(lineId, q, onProgress) {
+    const sid = String(lineId || 'vip');
+    const base = vipBase(sid);
     const query = String(q || '').trim();
     const empty = { ok: true, q: query, total: 0, items: [], partial: false, failed: 0 };
     if (!query) return empty;
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return empty;
-    const meta = await vipFetchJson('/vip/search/meta.json', 12000);
+    const meta = await vipFetchJson(base + '/search/meta.json', 12000);
     const chunkSize = Number(meta && meta.chunkSize) || 100;
     const bucketCache = new Map();
     async function getBucket(b) {
       const key = 'g' + String(b).padStart(2, '0');
       if (bucketCache.has(key)) return bucketCache.get(key);
-      const data = await vipFetchJson('/vip/search/' + key + '.json', 15000);
+      const data = await vipFetchJson(base + '/search/' + key + '.json', 15000);
       bucketCache.set(key, data);
       return data;
     }
@@ -935,7 +959,7 @@
       while (queue.length) {
         const n = queue.shift();
         try {
-          const doc = await vipFetchJson('/vip/search/c' + String(n).padStart(3, '0') + '.json', 15000);
+          const doc = await vipFetchJson(base + '/search/c' + String(n).padStart(3, '0') + '.json', 15000);
           scanDoc(doc, n);
         } catch (e) {
           failed++;
@@ -957,7 +981,7 @@
       if (ya !== yb) return yb - ya;
       return String(a.rec[1]).localeCompare(String(b.rec[1]), 'zh-Hans-CN');
     });
-    const items = hits.slice(0, VIP_SEARCH_LIMIT).map((h) => vipSearchItem(h.rec)).filter(Boolean);
+    const items = hits.slice(0, VIP_SEARCH_LIMIT).map((h) => vipSearchItem(h.rec, sid)).filter(Boolean);
     return { ok: true, q: query, total: hits.length, items, partial, failed, truncated: hits.length > VIP_SEARCH_LIMIT };
   }
 
@@ -965,7 +989,7 @@
     vipItemCache.clear();
     vipJsonCache.clear();
     vipBucketPromises.clear();
-    vipMetaPromise = null;
+    vipMetaPromises.clear();
   }
 
   /* 「匹配其它线路」多源索引（data/match/mXXX.json，构建期由 detail 桶生成）：
@@ -1023,7 +1047,7 @@
     localHome, localTopcat, localCounts, localCatalogSearch, localPosters, matchIndex,
     list,
     vipMeta, vipList, vipDetail, vipSearch, vipClearCache,
-    getCached: (source, id) => source === 'vip' ? (vipItemCache.get('vip:' + id) || null) : (itemCache.get(source + ':' + id) || null),
+    getCached: (source, id) => isVipSource(source) ? (vipItemCache.get(source + ':' + id) || null) : (itemCache.get(source + ':' + id) || null),
     allCached: () => [...itemCache.values()],
     status,
   };
