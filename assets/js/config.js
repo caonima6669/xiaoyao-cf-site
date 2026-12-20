@@ -95,6 +95,12 @@
       format: 'xml', detail: 'ac=detail&ids=', timeout: 18000,
       color: '#34d399', note: '新增 · 直连 m3u8',
     },
+    {
+      id: 'jl', name: '巨量线路', short: '巨量', en: 'JULIANG',
+      api: 'https://api.juliang.live/api/provide/vod/',
+      format: 'json', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#fb923c', note: '新增 · 片库超大',
+    },
   ];
 
   const SOURCE_MAP = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
@@ -170,6 +176,47 @@
   ];
   const CAT_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.key, c]));
 
+  // 巨量线路(jl) 分类类型ID（API ac=list）：电影 1/101-122/190-199，剧集 2/201-299，动漫 3/301-399/701，综艺 4/401-499，短剧 5/501-599，体育 6/601-605
+  const JL_IDS = {
+    all: [],
+    movie: {
+      ids: [1, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 190, 191, 192, 199, 306],
+      subs: {
+        action: [101, 111], comedy: [102], romance: [103], scifi: [104, 110], horror: [105],
+        drama: [106, 107, 108, 109, 113, 114, 117, 118, 119, 120], war: [112],
+        docfilm: [115], animation: [116, 306], ethic: [190, 191],
+      },
+    },
+    tv: {
+      ids: [2, 201, 202, 203, 204, 205, 206, 207, 299],
+      subs: { mainland: [201], hktw: [202, 203], jpk: [204, 205], western: [206], thai: [207], overseas: [] },
+    },
+    variety: {
+      ids: [4, 401, 402, 403, 404, 405, 406, 407, 499],
+      subs: { mainland: [401], hktw: [402, 403], jpk: [404, 405], western: [406] },
+    },
+    anime: {
+      ids: [3, 301, 302, 303, 304, 305, 307, 399, 701],
+      subs: { domestic: [301], jpk: [302, 304], western: [303], hktw: [], overseas: [], ai: [701] },
+    },
+    short: { ids: [5, 501, 502, 503, 504, 505, 506, 590, 599], subs: {} },
+    sports: {
+      ids: [6, 601, 602, 603, 604, 605],
+      subs: { football: [601], basketball: [602], tennis: [605], snooker: [603] },
+    },
+    doc: { ids: [208], subs: {} },
+  };
+  CATEGORIES.forEach((c) => {
+    const conf = JL_IDS[c.key];
+    if (!conf) return;
+    c.ids = c.ids || {};
+    c.ids.jl = Array.isArray(conf) ? conf : conf.ids;
+    (c.subs || []).forEach((sub) => {
+      sub.ids = sub.ids || {};
+      sub.ids.jl = (conf.subs && conf.subs[sub.key]) || [];
+    });
+  });
+
   // SUBO (sub) type ids.
   const SUB_IDS = {
     all: { ids: [], subs: {} },
@@ -212,7 +259,7 @@
   // 全站不再屏蔽任何分类/关键词（伦理、福利、解说、预告均正常入库）
   const BLOCK_WORDS = /$^/;
   const BLOCK_IDS = {
-    lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], sub: [], jy: [], bf: [], kc: [], mg: [], zy: [],
+    lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], sub: [], jy: [], bf: [], kc: [], mg: [], zy: [], jl: [],
   };
 
 

@@ -54,6 +54,7 @@ SOURCES = {
     "kc": {"url": "https://caiji.kuaichezy.top/api.php/provide/vod/from/kcm3u8/at/xml/", "kind": "xml", "pagesize": 100, "workers": 5},
     "mg": {"url": "https://caiji.mgzyapi.com/api.php/provide/vod/from/m3u8/at/xml/", "kind": "xml", "pagesize": 100, "workers": 10},
     "zy": {"url": "https://360zyzz.com/api.php/seaxml/vod/at/xml", "kind": "xml", "pagesize": 100, "workers": 10},
+    "jl": {"url": "https://api.juliang.live/api/provide/vod/", "kind": "json", "pagesize": 100, "workers": 12},
 }
 
 _tls = threading.local()

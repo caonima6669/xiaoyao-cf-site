@@ -51,6 +51,7 @@ BF = "https://apibfzy.com/api.php/provide/vod/at/xml/"
 KC = "https://caiji.kuaichezy.top/api.php/provide/vod/from/kcm3u8/at/xml/"
 MG = "https://caiji.mgzyapi.com/api.php/provide/vod/from/m3u8/at/xml/"
 ZY = "https://360zyzz.com/api.php/seaxml/vod/at/xml"
+JL = "https://api.juliang.live/api/provide/vod/"
 
 # 全站不屏蔽任何内容
 BLOCK_WORDS = re.compile(r"(?!x)x")
@@ -419,8 +420,8 @@ def update_home(source, fresh):
     return True
 
 
-CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc", "mg", "zy"]
-CATALOG_SOURCE_BIT = {"lz": 1, "ff": 2, "hy": 4, "ry": 8, "bd": 16, "hh": 32, "jy": 64, "yy": 128, "sub": 256, "bf": 512, "kc": 1024, "mg": 2048, "zy": 4096}
+CATALOG_SOURCE_ORDER = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc", "mg", "zy", "jl"]
+CATALOG_SOURCE_BIT = {"lz": 1, "ff": 2, "hy": 4, "ry": 8, "bd": 16, "hh": 32, "jy": 64, "yy": 128, "sub": 256, "bf": 512, "kc": 1024, "mg": 2048, "zy": 4096, "jl": 8192}
 CATALOG_TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
 
 
@@ -632,9 +633,9 @@ def update_catalog(fresh_by_source):
 def main():
     overall = False
     fresh_by_source = {}
-    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml", "bf": "xml", "kc": "xml", "mg": "xml", "zy": "xml"}.items():
+    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml", "bf": "xml", "kc": "xml", "mg": "xml", "zy": "xml", "jl": "json"}.items():
         try:
-            fresh, total = (fetch_json_today({"lz": LZ, "ff": FF}[source], source)
+            fresh, total = (fetch_json_today({"lz": LZ, "ff": FF, "jl": JL}[source], source)
                         if kind == "json" else fetch_xml_today({"yy": YY, "hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB, "jy": JY, "bf": BF, "kc": KC, "mg": MG, "zy": ZY}[source], source))
             if not fresh:
                 print(f"{source}: no updates today ({TODAY}), nothing to do", file=sys.stderr)
