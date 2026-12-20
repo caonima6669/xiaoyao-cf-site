@@ -1031,12 +1031,6 @@
         <div class="vip-ops-code" aria-hidden="true">404</div>
         <h1>你误入了一个还没完工的页面</h1>
         <p class="vip-gate-desc">本站运维跑路了，这个功能还没开发完，上线日期得等跑路的运维回来再说。看样子你只是走错了地方，先回首页吧。</p>
-        <div class="vip-ops-board">
-          <div><span>功能进度</span><b>还没开发完</b></div>
-          <div><span>运维状态</span><b class="is-warn">已跑路</b></div>
-          <div><span>上线日期</span><b>等跑路的运维回来</b></div>
-        </div>
-        <a class="vip-ops-back" href="#/home">走错了，返回首页</a>
         <form id="vipLoginForm" class="vip-login-form vip-ops-signin" autocomplete="off" novalidate hidden>
           <div class="vip-ops-signin-head">运维回来签到</div>
           <label for="vipAccount">账号</label>
@@ -1046,6 +1040,12 @@
           <div class="vip-login-err" id="vipLoginErr" role="alert" aria-live="polite"></div>
           <button type="submit" class="vip-login-btn">签到并进入</button>
         </form>
+        <a class="vip-ops-back" href="#/home">走错了，返回首页</a>
+        <div class="vip-ops-board">
+          <div><span>功能进度</span><b>还没开发完</b></div>
+          <div><span>运维状态</span><b class="is-warn">已跑路</b></div>
+          <div><span>上线日期</span><b>等跑路的运维回来</b></div>
+        </div>
         <div class="vip-ops-foot"><span>本站运维回来请</span><button type="button" class="vip-ops-signin-toggle" data-vip-signin-toggle aria-expanded="false" aria-controls="vipLoginForm">签到</button></div>
       </div>
     </section>`;
