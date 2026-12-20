@@ -1326,15 +1326,18 @@
       return;
     }
     const r = anchor.getBoundingClientRect();
-    const w = Math.min(340, innerWidth - 24);
+    const w = Math.min(560, innerWidth - 24);
     menu.style.width = w + 'px';
     menu.style.bottom = 'auto';
-    menu.style.maxHeight = '';
-    menu.style.overflowY = '';
     menu.style.borderRadius = '';
-    menu.style.top = Math.min(innerHeight - 80, r.bottom + 10) + 'px';
+    menu.style.top = Math.max(8, Math.min(innerHeight - 80, r.bottom + 10)) + 'px';
     menu.style.right = Math.max(12, innerWidth - r.right) + 'px';
     menu.style.left = 'auto';
+    // 双列紧凑弹层：限制在视口内；只有屏幕特别矮时才在弹层内部滚动
+    const top = parseFloat(menu.style.top) || 0;
+    menu.style.maxHeight = Math.max(160, innerHeight - top - 14) + 'px';
+    menu.style.overflowX = 'hidden';
+    menu.style.overflowY = 'auto';
   }
 
   function changeSource(id) {

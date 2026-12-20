@@ -1216,3 +1216,18 @@ body.is-live-playing{overflow:hidden}
   .s-local-head{flex-direction:column;gap:2px}
   .search-online-head{gap:6px}
 }
+
+
+/* ================= PC 线路菜单：双列紧凑弹层（不改手机端） ================= */
+@media (min-width:901px){
+  #sourceMenu .pop-menu-in{padding:8px 10px 10px}
+  #sourceMenu .pop-menu-head{padding:4px 6px 8px}
+  #sourceMenu #sourceMenuList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 6px}
+  #sourceMenu .src-option{min-height:0;padding:6px 8px;gap:7px;border-radius:7px}
+  #sourceMenu .src-option .dot{width:6px;height:6px}
+  #sourceMenu .src-info{gap:0}
+  #sourceMenu .src-info b{font-size:12.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #sourceMenu .src-info small{font-size:10.5px;line-height:1.35}
+  #sourceMenu .src-lat{font-size:10.5px;line-height:1.35;white-space:nowrap;flex:none}
+  #sourceMenu .src-check{width:13px;height:13px;flex:none;margin-left:0}
+}
