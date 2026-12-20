@@ -12,7 +12,7 @@
 # 阶段（按依赖顺序）：
 #   catalog  从本地全量分片重建 data/catalog（无屏蔽、全 11 源）→ 搜索索引 → 匹配索引
 #   detail   全 11 源详情桶（build_detail_new_sources.py，全量直建）
-#   list     片库分页仓池 xiaoyao-list2~20（update_list_sources.py 选仓/迁移，95% 自动滚下一仓）
+#   list     片库分页仓池 xiaoyao-list2~50（update_list_sources.py 选仓/迁移，95% 自动滚下一仓）
 #   topcat   分类首屏 + counts.json（split_top_categories.py --counts）
 #   all      以上全部
 #
@@ -24,18 +24,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# 片库分页仓池：旧仓 /home/user/xiaoyao-list 已冻结；更新走 xiaoyao-list2~20，
+# 片库分页仓池：旧仓 /home/user/xiaoyao-list 已冻结；更新走 xiaoyao-list2~50，
 # 单仓到 95%（19000 文件）自动把源滚到下一仓（scripts/update_list_sources.py 负责选仓）。
 # 默认只纳入本机已存在的仓，避免把已部署但未同步到本机的旧仓误当空仓覆盖。
 if [[ -z "${LIST_POOL:-}" ]]; then
   LIST_POOL=""
-  for _i in $(seq 2 20); do
+  for _i in $(seq 2 50); do
     if [[ -d "/home/user/xiaoyao-list${_i}" ]]; then
       LIST_POOL="${LIST_POOL:+$LIST_POOL }/home/user/xiaoyao-list${_i}"
     fi
   done
   if [[ -z "$LIST_POOL" ]]; then
-    echo "!! 未找到本地片库仓（/home/user/xiaoyao-list2~20），请先同步或设置 LIST_POOL" >&2
+    echo "!! 未找到本地片库仓（/home/user/xiaoyao-list2~50），请先同步或设置 LIST_POOL" >&2
     exit 1
   fi
 fi

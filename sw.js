@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const SW_V = '20261220t';
+const SW_V = '20261220u';
 const CACHE = 'xy-static-' + SW_V;
 const CROSS_HOSTS = {
   'xiaoyao-detail.pages.dev': 1,
@@ -38,6 +38,36 @@ const CROSS_HOSTS = {
   'xiaoyao-list18.pages.dev': 1,
   'xiaoyao-list19.pages.dev': 1,
   'xiaoyao-list20.pages.dev': 1,
+  'xiaoyao-list21.pages.dev': 1,
+  'xiaoyao-list22.pages.dev': 1,
+  'xiaoyao-list23.pages.dev': 1,
+  'xiaoyao-list24.pages.dev': 1,
+  'xiaoyao-list25.pages.dev': 1,
+  'xiaoyao-list26.pages.dev': 1,
+  'xiaoyao-list27.pages.dev': 1,
+  'xiaoyao-list28.pages.dev': 1,
+  'xiaoyao-list29.pages.dev': 1,
+  'xiaoyao-list30.pages.dev': 1,
+  'xiaoyao-list31.pages.dev': 1,
+  'xiaoyao-list32.pages.dev': 1,
+  'xiaoyao-list33.pages.dev': 1,
+  'xiaoyao-list34.pages.dev': 1,
+  'xiaoyao-list35.pages.dev': 1,
+  'xiaoyao-list36.pages.dev': 1,
+  'xiaoyao-list37.pages.dev': 1,
+  'xiaoyao-list38.pages.dev': 1,
+  'xiaoyao-list39.pages.dev': 1,
+  'xiaoyao-list40.pages.dev': 1,
+  'xiaoyao-list41.pages.dev': 1,
+  'xiaoyao-list42.pages.dev': 1,
+  'xiaoyao-list43.pages.dev': 1,
+  'xiaoyao-list44.pages.dev': 1,
+  'xiaoyao-list45.pages.dev': 1,
+  'xiaoyao-list46.pages.dev': 1,
+  'xiaoyao-list47.pages.dev': 1,
+  'xiaoyao-list48.pages.dev': 1,
+  'xiaoyao-list49.pages.dev': 1,
+  'xiaoyao-list50.pages.dev': 1,
 };
 /* 永不缓存：SW 脚本自身、版本文件 */
 const SKIP_PATHS = { '/sw.js': 1, '/version.txt': 1 };
