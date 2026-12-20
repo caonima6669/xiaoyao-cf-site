@@ -377,8 +377,10 @@
     const first = secs[0];
     const rest = secs.slice(1);
     const mixed = secs.map((s) => s.list[0]).filter(Boolean);
-    secs.forEach((s) => { if (mixed.length < 6 && s.list[1]) mixed.push(s.list[1]); });
-    const limit = (skin === '49' || skin === '50') ? 5 : 6;
+    for (let i = 1; mixed.length < 6 && secs.some((s) => s.list[i]); i++) {
+      secs.forEach((s) => { if (mixed.length < 6 && s.list[i]) mixed.push(s.list[i]); });
+    }
+    const limit = 6;
     if (skin === '43') {
       return `<div class="xyhome xyh43">${hero}<div class="shelf"><div class="shelf-in">
         ${nxHead(skin, first)}<div class="row">${nxRow(skin, first.list, 6)}</div>
@@ -387,14 +389,14 @@
     }
     if (skin === '50') {
       return `<div class="xyhome xyh50">${hero}<div class="shelf"><div class="shelf-in">
-        ${nxHead(skin, first)}<div class="row">${nxRow(skin, first.list, 5)}</div>
-        ${rest.map((s) => `<div class="nx-block">${nxHead(skin, s)}<div class="row">${nxRow(skin, s.list, 5)}</div></div>`).join('')}
+        ${nxHead(skin, first)}<div class="row">${nxRow(skin, first.list, 6)}</div>
+        ${rest.map((s) => `<div class="nx-block">${nxHead(skin, s)}<div class="row">${nxRow(skin, s.list, 6)}</div></div>`).join('')}
       </div></div></div>`;
     }
     if (skin === '49') {
       return `<div class="xyhome xyh49">${hero}
-        <div class="section">${nxHead(skin, first)}<div class="row">${nxRow(skin, first.list, 5)}</div></div>
-        ${rest.map((s) => `<div class="section nx-block">${nxHead(skin, s)}<div class="row">${nxRow(skin, s.list, 5)}</div></div>`).join('')}
+        <div class="section">${nxHead(skin, first)}<div class="row">${nxRow(skin, first.list, 6)}</div></div>
+        ${rest.map((s) => `<div class="section nx-block">${nxHead(skin, s)}<div class="row">${nxRow(skin, s.list, 6)}</div></div>`).join('')}
       </div>`;
     }
     if (skin === '51') {
