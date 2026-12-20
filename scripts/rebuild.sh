@@ -30,12 +30,13 @@ cd "$ROOT"
 if [[ -z "${LIST_POOL:-}" ]]; then
   LIST_POOL=""
   for _i in $(seq 2 50); do
+    [[ "$_i" == "7" ]] && continue
     if [[ -d "/home/user/xiaoyao-list${_i}" ]]; then
       LIST_POOL="${LIST_POOL:+$LIST_POOL }/home/user/xiaoyao-list${_i}"
     fi
   done
   if [[ -z "$LIST_POOL" ]]; then
-    echo "!! 未找到本地片库仓（/home/user/xiaoyao-list2~50），请先同步或设置 LIST_POOL" >&2
+    echo "!! 未找到本地片库仓（/home/user/xiaoyao-list2~50，跳过 list7），请先同步或设置 LIST_POOL" >&2
     exit 1
   fi
 fi

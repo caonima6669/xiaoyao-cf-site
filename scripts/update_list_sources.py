@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild the given sources of the list repos and place them into the repo pool.
 
-片库仓池（默认 xiaoyao-list2 ~ xiaoyao-list50）：
+片库仓池（默认 xiaoyao-list2 ~ xiaoyao-list50，跳过 list7）：
   - 每个仓是独立 Cloudflare Pages 项目（20,000 文件上限）。
   - 95% 阈值（19,000 文件）：某仓更新某源后会超过阈值，就把该源整源迁到池里
     下一个还有余量的仓（老仓里删掉该源、meta 同步移除），不会硬塞爆仓。
@@ -26,7 +26,7 @@ ROOT_DIR = os.path.dirname(ROOT)
 FILE_LIMIT = 20000
 ROLL_LIMIT = 19000  # 95%：超过就把源迁到下一仓
 CST = timezone(timedelta(hours=8))
-DEFAULT_POOL = [f"/home/user/xiaoyao-list{i}" for i in range(2, 51)]
+DEFAULT_POOL = [f"/home/user/xiaoyao-list{i}" for i in range(2, 51) if i != 7]
 
 
 def count_files(d):
@@ -191,7 +191,7 @@ def main():
         # 只把本机已存在的仓纳入默认池，避免把已部署但未同步到本机的旧仓误当空仓覆盖。
         pool = [p for p in DEFAULT_POOL if os.path.isdir(p)]
         if not pool:
-            raise SystemExit("未找到本地片库仓（/home/user/xiaoyao-list2~50）；请用 --pool 指定至少一个仓")
+            raise SystemExit("未找到本地片库仓（/home/user/xiaoyao-list2~50，跳过 list7）；请用 --pool 指定至少一个仓")
     for repo in pool:
         ensure_repo(repo)
 
