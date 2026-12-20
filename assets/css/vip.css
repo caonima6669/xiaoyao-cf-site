@@ -229,3 +229,63 @@ body.is-vip .subbar-links{display:none!important}
   .vip-search-head h2{font-size:18px}
   .vip-page .s-row{padding:8px 8px!important}
 }
+
+/* =========================================================
+   VIP 全屏体验：进入 VIP 后整页黑金底，手机端去掉所有外留白
+   ========================================================= */
+html:has(body.is-vip),
+html:has(body.is-vip) body,
+html body.is-vip{background:#080a0f!important;background-image:none!important}
+body.is-vip .app-shell{background:#080a0f!important}
+body.is-vip .topbar{
+  background:#0d0f14!important;border-bottom:1px solid rgba(227,192,124,.18)!important;
+  box-shadow:none!important;
+}
+body.is-vip .brand-word{color:#f3e7cc!important}
+body.is-vip .brand-en{color:#8c7b5c!important}
+body.is-vip .searchbar{
+  background:rgba(255,255,255,.06)!important;border-color:rgba(227,192,124,.22)!important;
+}
+body.is-vip .searchbar:focus-within{
+  background:rgba(255,255,255,.09)!important;border-color:rgba(227,192,124,.58)!important;
+  box-shadow:0 0 0 3px rgba(227,192,124,.1)!important;
+}
+body.is-vip .searchbar input{color:#fff!important}
+body.is-vip .searchbar input::placeholder{color:#918874!important}
+body.is-vip .searchbar .sb-ico{color:#c8a96b!important}
+body.is-vip .searchbar kbd{display:none!important}
+body.is-vip .icon-btn{color:#d8c5a0!important}
+body.is-vip .icon-btn:hover{color:#fff!important;background:rgba(227,192,124,.12)!important}
+body.is-vip .subbar{
+  background:#0d0f14!important;border-bottom-color:rgba(227,192,124,.14)!important;
+}
+body.is-vip .subbar .crumb{color:#8f8269!important}
+body.is-vip .subbar .crumb span:first-child{color:#e3c07c!important}
+body.is-vip .subbar .crumb i{color:#5d5443!important}
+
+@media (max-width:900px){
+  body.is-vip #view:has(> .vip-page),
+  body.is-vip #view:has(> .vip-gate){
+    max-width:none!important;width:100%!important;margin:0!important;padding:0!important;
+  }
+  body.is-vip .vip-page{
+    width:100%!important;max-width:none!important;margin:0!important;
+    min-height:calc(100vh - 58px);
+    min-height:calc(100dvh - 58px);
+    border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible;
+    padding:18px max(14px,env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))!important;
+  }
+  body.is-vip .vip-page::before{left:0;right:0;background:linear-gradient(90deg,rgba(243,216,158,.3),rgba(243,216,158,.7),rgba(243,216,158,.3))}
+  body.is-vip .vip-chips{
+    margin:10px calc(0px - max(14px,env(safe-area-inset-left))) 18px calc(0px - max(14px,env(safe-area-inset-right)))!important;
+    padding:2px max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left))!important;
+  }
+  body.is-vip .vip-gate{
+    width:100%!important;max-width:none!important;margin:0!important;
+    min-height:calc(100vh - 58px);
+    min-height:calc(100dvh - 58px);
+    padding:26px max(18px,env(safe-area-inset-right)) calc(38px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))!important;
+  }
+  body.is-vip .vip-gate-card{width:100%;max-width:420px}
+  body.is-vip .app-foot{display:none!important}
+}
