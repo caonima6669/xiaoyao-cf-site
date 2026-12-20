@@ -30,6 +30,7 @@
     vip: null,
     vipSearch: null,
     vipWatch: null,
+    vipLazy: null,
     vipSearchSeq: 0,
   };
 
@@ -120,6 +121,140 @@
   function stopVipWatch() {
     if (state.vipWatch) { state.vipWatch.disconnect(); state.vipWatch = null; }
   }
+
+  /* VIP 片库/搜索的海报：先只渲染占位，进入视口附近再按小并发逐张加载。
+     片库一次有 200 张卡，全部同时请求会触发部分图源 503，点进详情只加载一张反而正常。 */
+  function stopVipLazy() {
+    const loader = state.vipLazy;
+    if (!loader) return;
+    loader.dead = true;
+    try { loader.observer && loader.observer.disconnect(); } catch (_) {}
+    loader.hot.length = 0;
+    loader.queue.length = 0;
+    state.vipLazy = null;
+  }
+  function watchVipLazyImages(root) {
+    const loader = state.vipLazy;
+    if (!loader || !root) return;
+    const imgs = [...root.querySelectorAll('img[data-src]')].filter((img) => img.dataset.lazyWatched !== '1');
+    imgs.forEach((img) => {
+      img.dataset.lazyWatched = '1';
+      if (loader.observer) loader.observer.observe(img);
+      else loader.enqueue(img);
+    });
+  }
+  function setupVipLazy(root) {
+    if (!root) return;
+    stopVipLazy();
+    if (!root.querySelector('img[data-src]')) return;
+    const token = state.token;
+    const loader = {
+      dead: false,
+      observer: null,
+      hot: [],
+      queue: [],
+      active: 0,
+      enqueue: null,
+    };
+    const eligible = (img) => img && img.isConnected && img.dataset.src
+      && img.dataset.lazyActive !== '1' && img.dataset.lazyDone !== '1';
+    const pickNext = () => {
+      while (loader.hot.length) {
+        const img = loader.hot.shift();
+        if (eligible(img)) return img;
+      }
+      if (!loader.queue.length) return null;
+      const vh = window.innerHeight;
+      let best = -1;
+      let bestDist = Infinity;
+      for (let i = 0; i < loader.queue.length; i++) {
+        const img = loader.queue[i];
+        if (!eligible(img)) continue;
+        const r = img.getBoundingClientRect();
+        const dist = r.bottom < 0 ? -r.bottom : (r.top > vh ? r.top - vh : 0);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = i;
+          if (dist === 0) break;
+        }
+      }
+      if (best < 0) { loader.queue.length = 0; return null; }
+      return loader.queue.splice(best, 1)[0];
+    };
+    const proxyUrl = (url) => 'https://wsrv.nl/?url=' + encodeURIComponent(url) + '&w=420&output=webp';
+    const pump = () => {
+      if (loader.dead) return;
+      while (loader.active < 8) {
+        const img = pickNext();
+        if (!img) break;
+        const tries = Number(img.dataset.lazyTries || 0);
+        const url = tries >= 2 ? proxyUrl(img.dataset.src) : img.dataset.src;
+        img.dataset.lazyActive = '1';
+        loader.active += 1;
+        new Promise((resolve) => {
+          if (loader.dead || token !== state.token || !img.isConnected) { resolve(); return; }
+          let settled = false;
+          let timer = 0;
+          const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            img.onload = null;
+            img.onerror = null;
+            if (ok) {
+              img.dataset.lazyDone = '1';
+            } else if (tries < 4) {
+              img.dataset.lazyTries = String(tries + 1);
+              const delay = tries === 0 ? 600 : (tries === 1 ? 250 : 900);
+              setTimeout(() => {
+                if (loader.dead || token !== state.token || !img.isConnected) return;
+                loader.queue.push(img);
+                pump();
+              }, delay);
+            } else {
+              img.dataset.lazyDone = '1';
+              MJ.imgFail(img);
+            }
+            resolve();
+          };
+          timer = setTimeout(() => finish(false), 5000);
+          img.onload = () => finish(true);
+          img.onerror = () => finish(false);
+          img.removeAttribute('src');
+          img.src = url;
+        }).catch(() => {}).then(() => {
+          img.dataset.lazyActive = '0';
+          loader.active -= 1;
+          pump();
+        });
+      }
+    };
+    loader.enqueue = (img, hot) => {
+      if (!img || img.dataset.lazyDone === '1' || img.dataset.lazyActive === '1') return;
+      if (img.dataset.lazyQueued === '1') return;
+      img.dataset.lazyQueued = '1';
+      if (hot === undefined) {
+        const r = img.getBoundingClientRect();
+        hot = r.bottom > 0 && r.top < window.innerHeight;
+      }
+      if (hot) loader.hot.push(img);
+      else loader.queue.push(img);
+      pump();
+    };
+    if ('IntersectionObserver' in window) {
+      loader.observer = new IntersectionObserver((entries) => {
+        for (const en of entries) {
+          if (!en.isIntersecting) continue;
+          loader.observer.unobserve(en.target);
+          const r = en.target.getBoundingClientRect();
+          const hot = r.bottom > 0 && r.top < window.innerHeight;
+          loader.enqueue(en.target, hot);
+        }
+      }, { rootMargin: '500px 0px' });
+    }
+    state.vipLazy = loader;
+    watchVipLazyImages(root);
+  }
   function inVipLocation() {
     const raw = location.hash.replace(/^#/, '');
     if (raw === '/vip' || raw.indexOf('/vip/') === 0) return true;
@@ -203,6 +338,7 @@
   function posterCard(item, opts) {
     const o = opts || {};
     const pic = Api.imgUrl(item.pic);
+    const lazy = !!(o.lazy && pic);
     const sub = [item.year, item.typeName].filter(Boolean).join(' · ');
     const hist = o.progress != null ? o.progress : null;
     const watched = Store.history().find((h) => h.key === item.key);
@@ -210,7 +346,7 @@
       <a class="pcard-media" href="#/detail/${item.source}/${item.id}" aria-label="${esc(item.name)}">
         <div class="img-box">
           <span class="img-ph" aria-hidden="true"></span>
-          ${pic ? `<img src="${esc(pic)}" data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
+          ${pic ? `<img ${lazy ? `data-src="${esc(pic)}"` : `src="${esc(pic)}"`} data-orig="${esc(item.pic)}" alt="${esc(item.name)}" loading="${lazy ? 'lazy' : 'eager'}" decoding="async" referrerpolicy="no-referrer" ${lazy ? '' : 'onerror="MJ.imgFail(this)"'}>` : ''}
         </div>
         <span class="pcard-src" style="--c:${SOURCE_MAP[item.source] ? SOURCE_MAP[item.source].color : '#c8ff3e'}">${esc(SOURCE_MAP[item.source] ? SOURCE_MAP[item.source].short : item.sourceName)}</span>
         ${item.remarks ? `<span class="pcard-note">${esc(item.remarks)}</span>` : ''}
@@ -814,7 +950,8 @@
     </section>`;
   }
 
-  function localSearchRow(it) {
+  function localSearchRow(it, opts) {
+    const lazy = !!(opts && typeof opts === 'object' && opts.lazy);
     const src = SOURCE_MAP[it.source] || { id: it.source, short: it.source, color: '#999' };
     const cached = Api.getCached(it.source, it.id);
     const orig = cached && cached.pic ? cached.pic : (it.pic || '');
@@ -824,10 +961,11 @@
     if (it.typeName) meta.push(it.typeName);
     if (it.episodes) meta.push(it.episodes + '集');
     if (it.lines) meta.push(it.lines + '条线路');
+    const lazyImg = !!(lazy && pic);
     return `<a class="s-row" href="#/detail/${esc(it.source)}/${esc(it.id)}" data-item-key="${esc(it.source + ':' + it.id)}">
       <span class="img-box s-poster">
         <span class="img-ph" aria-hidden="true"></span>
-        ${pic ? `<img src="${esc(pic)}" data-orig="${esc(orig)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="MJ.imgFail(this)">` : ''}
+        ${pic ? `<img ${lazyImg ? `data-src="${esc(pic)}"` : `src="${esc(pic)}"`} data-orig="${esc(orig)}" alt="" loading="${lazyImg ? 'lazy' : 'eager'}" decoding="async" referrerpolicy="no-referrer" ${lazyImg ? '' : 'onerror="MJ.imgFail(this)"'}>` : ''}
       </span>
       <span class="s-row-dot" style="--c:${src.color}"></span>
       <span class="s-row-main"><b>${esc(it.name)}</b><small>${esc(meta.join(' · ') || '影片')}</small></span>
@@ -1200,6 +1338,7 @@ function vipHeroHtml(meta, opts) {
     const line = vipLineInfo(lineId);
     const lineName = line.name || '维密';
     stopVipWatch();
+    stopVipLazy();
     state.vip = null;
     state.vipSearch = null;
     view.innerHTML = vipPageSkeleton();
@@ -1240,9 +1379,10 @@ function vipHeroHtml(meta, opts) {
       </div>
       <div class="vip-chips" role="navigation" aria-label="VIP 分类">${chipHtml}</div>
       <div class="vip-grid-head"><h2>${esc(title)}</h2><span>共 ${esc(num(page.total))} 部</span></div>
-      <div class="poster-grid vip-grid" id="vipGrid">${page.items.map((it) => posterCard(it)).join('')}</div>
+      <div class="poster-grid vip-grid" id="vipGrid">${page.items.map((it) => posterCard(it, { lazy: true })).join('')}</div>
       <div class="vip-load" id="vipLoadMore">${page.pages > 1 ? '<button type="button" class="vip-more-btn" data-loadmore="vip">加载更多</button>' : `<span class="vip-end">已显示全部 ${esc(num(page.total))} 部</span>`}</div>
     </section>`;
+    setupVipLazy($('#vipGrid'));
     if (page.pages > 1) watchVipMore(t);
   }
 
@@ -1274,7 +1414,10 @@ function vipHeroHtml(meta, opts) {
       s.total = data.total;
       remember(data.items);
       const grid = $('#vipGrid');
-      if (grid) grid.insertAdjacentHTML('beforeend', data.items.map((it) => posterCard(it)).join(''));
+      if (grid) {
+        grid.insertAdjacentHTML('beforeend', data.items.map((it) => posterCard(it, { lazy: true })).join(''));
+        watchVipLazyImages(grid);
+      }
       s.loading = false;
       if (s.page >= s.pages) {
         stopVipWatch();
@@ -1298,6 +1441,7 @@ function vipHeroHtml(meta, opts) {
     const lineName = line.name || '维密';
     const allNames = VIP_LINES.map((x) => x.name || x.short || 'VIP').join('、');
     stopVipWatch();
+    stopVipLazy();
     state.vip = null;
     state.vipSearch = null;
     const query = String(q || '').trim();
@@ -1359,7 +1503,8 @@ function vipHeroHtml(meta, opts) {
         + (res.partial ? ' · 结果较多，已抽样扫描' : '')
         + (res.failed ? ` · ${res.failed} 条 VIP 线路未返回` : '');
     }
-    box.innerHTML = res.items.map(localSearchRow).join('');
+    box.innerHTML = res.items.map((it) => localSearchRow(it, { lazy: true })).join('');
+    setupVipLazy(box);
   }
 
   /* ---------------- detail ---------------- */
@@ -1831,6 +1976,7 @@ function vipHeroHtml(meta, opts) {
     clearHero();
     if (searchWatch) { searchWatch.disconnect(); searchWatch = null; }
     stopVipWatch();
+    stopVipLazy();
     const r = parseRoute();
     const t = ++state.token;
     const seg = r.parts[0] || 'home';
