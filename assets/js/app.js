@@ -1150,7 +1150,7 @@ function vipHeroHtml(meta, opts) {
         <div class="vip-hero-copy">
           <span class="vip-kicker">${esc(o.kicker || 'PRIVATE ARCHIVE')}</span>
           <h1>${esc(o.title || 'VIP 专属片库')}</h1>
-          <p>${esc(o.desc || '独立片库 · 原线路分类 · 与其它线路互不相通')}${total}</p>
+          <p>${esc(o.desc || '独立片库 · 原线路分类 · 搜索与播放自动匹配全部 VIP 线路')}${total}</p>
         </div>
       </div>
       <button class="vip-logout" type="button" data-vip-logout>退出 VIP</button>
@@ -1171,12 +1171,11 @@ function vipHeroHtml(meta, opts) {
 
   function vipSearchFormHtml(q, lineId) {
     const line = vipLineInfo(lineId);
-    const lineName = line.name || '维密';
-    const ph = `只在${lineName}中搜索片名`;
+    const ph = '搜索全部 VIP 线路片名';
     return `<form class="vip-search-form" id="vipSearchForm" data-line="${esc(line.id)}" autocomplete="off">
       <svg aria-hidden="true"><use href="#i-search"/></svg>
       <input id="vipSearchInput" type="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}" value="${esc(q || '')}">
-      <button type="submit">搜索 ${esc(line.short || lineName)}</button>
+      <button type="submit">搜索全 VIP</button>
     </form>`;
   }
 
@@ -1229,7 +1228,7 @@ function vipHeroHtml(meta, opts) {
       ...cats.map((c) => `<a class="vip-chip${String(c.id) === tid ? ' is-on' : ''}" href="${base}/c/${esc(c.id)}">${esc(c.name)}<small>${esc(num(c.count))}</small></a>`),
     ].join('');
     const heroTitle = `${lineName} · VIP 片库`;
-    const heroDesc = `独立片库 · ${lineName}原始分类 · 与其他 VIP 线路互不相通`;
+    const heroDesc = `独立片库 · ${lineName}原始分类 · 搜索与播放自动匹配全部 VIP 线路`;
     view.innerHTML = `<section class="vip-page" data-vip-line="${esc(lineId)}">
       ${vipHeroHtml(meta, { title: heroTitle, desc: heroDesc })}
       ${vipLineSwitcherHtml(lineId)}
@@ -1297,23 +1296,24 @@ function vipHeroHtml(meta, opts) {
     lineId = isVipSource(lineId) ? String(lineId) : 'vip';
     const line = vipLineInfo(lineId);
     const lineName = line.name || '维密';
+    const allNames = VIP_LINES.map((x) => x.name || x.short || 'VIP').join('、');
     stopVipWatch();
     state.vip = null;
     state.vipSearch = null;
     const query = String(q || '').trim();
-    updateCrumb(query ? lineName + ' 搜索' : lineName, 'PRIVATE SEARCH');
+    updateCrumb(query ? '全 VIP 搜索' : 'VIP 片库', 'PRIVATE SEARCH');
     const recent = vipRecent(lineId);
-    const recentHtml = (list) => list.length ? `<div class="vip-recent"><span>${esc(lineName)}最近搜索</span>${list.map((x) => `<a href="${esc(vipSearchHash(lineId, x))}">${esc(x)}</a>`).join('')}</div>` : '';
-    const searchDesc = `只在${lineName}内搜索，不搜索其他 VIP 线路或普通线路`;
+    const recentHtml = (list) => list.length ? `<div class="vip-recent"><span>最近搜索</span>${list.map((x) => `<a href="${esc(vipSearchHash(lineId, x))}">${esc(x)}</a>`).join('')}</div>` : '';
+    const searchDesc = `同时搜索全部 VIP 线路（${allNames}），只搜 VIP 专属片库，不混入普通线路`;
     if (!query) {
       view.innerHTML = `<section class="vip-page vip-search-page">
-        ${vipHeroHtml(null, { kicker: 'VIP ONLY SEARCH', title: 'VIP 独立搜索', desc: searchDesc })}
+        ${vipHeroHtml(null, { kicker: 'VIP ALL-LINES SEARCH', title: 'VIP 全库搜索', desc: searchDesc })}
         ${vipLineSwitcherHtml(lineId)}
         ${vipSearchFormHtml('', lineId)}
         <div class="vip-search-empty">
           <div class="vip-search-mark"><svg><use href="#i-search"/></svg></div>
-          <h2>搜索 ${esc(lineName)} 片库</h2>
-          <p>输入片名搜索，结果只来自 ${esc(lineName)}，不会混入其他线路。</p>
+          <h2>搜索全部 VIP 线路片库</h2>
+          <p>输入片名，结果来自 ${esc(allNames)} 全部 VIP 线路；点进详情会自动匹配同片的其它 VIP 线路。</p>
           ${recentHtml(recent)}
         </div>
       </section>`;
@@ -1321,19 +1321,19 @@ function vipHeroHtml(meta, opts) {
     }
     const recentBefore = recent.filter((x) => x !== query);
     view.innerHTML = `<section class="vip-page vip-search-page" data-vip-line="${esc(lineId)}">
-      ${vipHeroHtml(null, { kicker: 'VIP ONLY SEARCH', title: 'VIP 独立搜索', desc: searchDesc })}
+      ${vipHeroHtml(null, { kicker: 'VIP ALL-LINES SEARCH', title: 'VIP 全库搜索', desc: searchDesc })}
       ${vipLineSwitcherHtml(lineId)}
       ${vipSearchFormHtml(query, lineId)}
-      <div class="vip-search-head"><h2>“${esc(query)}”的 ${esc(lineName)} 搜索结果</h2><span id="vipSearchStatus" class="vip-search-status">正在搜索 ${esc(lineName)} 片库…</span></div>
+      <div class="vip-search-head"><h2>“${esc(query)}”的全 VIP 搜索结果</h2><span id="vipSearchStatus" class="vip-search-status">正在扫描全部 VIP 线路…</span></div>
       ${recentHtml(recentBefore)}
       <div id="vipSearchResults" class="s-local-list vip-search-results"></div>
     </section>`;
     let res;
     try {
-      res = await Api.vipSearch(lineId, query, (prog) => {
+      res = await Api.vipSearchAll(query, (prog) => {
         if (t !== state.token) return;
         const st = $('#vipSearchStatus');
-        if (st) st.textContent = `正在扫描 ${lineName} 片库 ${prog.done}/${prog.chunks} · 已命中 ${num(prog.total)} 部`;
+        if (st) st.textContent = `正在扫描 ${VIP_LINES.length} 条 VIP 线路 ${prog.done}/${prog.chunks} · 已命中 ${num(prog.total)} 部`;
       });
     } catch (e) {
       if (t !== state.token) return;
@@ -1350,13 +1350,14 @@ function vipHeroHtml(meta, opts) {
     if (!box) return;
     if (!res.items.length) {
       if (st) st.textContent = '没有找到匹配的 VIP 影片';
-      box.innerHTML = `<div class="vip-no-result"><p>${esc(lineName)}片库中没有找到“${esc(query)}”。</p><span>换个片名或减少关键词再试</span></div>`;
+      box.innerHTML = `<div class="vip-no-result"><p>全部 VIP 线路片库中没有找到“${esc(query)}”。</p><span>换个片名或减少关键词再试</span></div>`;
       return;
     }
     if (st) {
-      st.textContent = `共 ${num(res.total)} 部`
-        + (res.truncated ? ` · 显示前 ${res.items.length} 部` : '')
-        + (res.failed ? ` · ${res.failed} 个分片未返回` : '');
+      st.textContent = `共 ${num(res.total)} 部 · 合并去重 ${num(res.truncated ? res.merged : res.items.length)} 部`
+        + (res.truncated ? ` · 显示前 ${num(res.items.length)} 部` : '')
+        + (res.partial ? ' · 结果较多，已抽样扫描' : '')
+        + (res.failed ? ` · ${res.failed} 条 VIP 线路未返回` : '');
     }
     box.innerHTML = res.items.map(localSearchRow).join('');
   }
@@ -1394,17 +1395,27 @@ function vipHeroHtml(meta, opts) {
       groups: (item.groups || []).map((g) => ({ ...g, source: item.source, sourceName: item.sourceName })),
       active: 0,
       range: 0,
+      enrichPromise: null,
     };
     renderDetailView(item);
-    if (!isVipSource(item.source)) autoEnrich(t);
+    autoEnrich(t);
   }
 
-  // 自动匹配其它线路（多线路选集）
+  // 自动匹配其它线路（多线路选集）：普通线路走公共匹配索引，VIP 只在 VIP 线路之间匹配
   function autoEnrich(t) {
     const d = state.detail;
     if (!d || d.autoEnriched) return;
     d.autoEnriched = true;
-    setTimeout(() => enrichDetail(t, true), 80);
+    if (isVipSource(d.item.source)) {
+      // VIP 详情立即开始跨 VIP 线路匹配，起播时可以等它拿到完整片源
+      d.enrichPromise = enrichDetail(t, true);
+      return;
+    }
+    setTimeout(() => {
+      const cur = state.detail;
+      if (!cur || cur !== d) return;
+      d.enrichPromise = enrichDetail(t, true);
+    }, 80);
   }
 
   function shortDate(s) {
@@ -1459,7 +1470,7 @@ function vipHeroHtml(meta, opts) {
             ${(updated || lineChips) ? `<div class="detail-subline">${updated ? `<span class="detail-updated">更新于 ${esc(updated)}</span>` : ''}<span class="detail-lines" id="detailLines">${lineChips}</span></div>` : ''}
             <div class="detail-actions">
               <button class="btn btn-primary detail-play-main" type="button" data-play-key="${item.key}" ${d.groups.length ? '' : 'disabled'}><svg><use href="#i-play"/></svg><span>${hist ? '继续观看' : '立即播放'}</span></button>
-              ${d.groups.length && !isVip ? `<button class="detail-alt-btn" type="button" data-enrich><svg><use href="#i-spark"/></svg><span>匹配其它线路</span></button>` : ''}
+              ${d.groups.length ? `<button class="detail-alt-btn" type="button" data-enrich><svg><use href="#i-spark"/></svg><span>匹配其它线路</span></button>` : ''}
             </div>
             ${hasDesc ? `<div class="detail-desc-wrap">
               <p class="detail-desc" id="detailDesc">${esc(descRaw).replace(/\n/g, '<br>')}</p>
@@ -1480,7 +1491,7 @@ function vipHeroHtml(meta, opts) {
     const d = state.detail;
     if (!d) return '';
     if (!d.groups.length) {
-      if (isVipSource(d.item.source)) return `<div class="play-empty"><p>当前 VIP 影片暂无播放地址。</p></div>`;
+      if (isVipSource(d.item.source)) return `<div class="play-empty"><p>当前 VIP 线路暂无播放地址。</p><button class="btn btn-ghost" type="button" data-enrich><svg><use href="#i-refresh"/></svg><span>匹配其它 VIP 线路</span></button></div>`;
       return `<div class="play-empty"><p>当前线路暂无播放地址。</p><button class="btn btn-ghost" type="button" data-enrich><svg><use href="#i-refresh"/></svg><span>去其它线路找片</span></button></div>`;
     }
     const g = d.groups[d.active] || d.groups[0];
@@ -1508,7 +1519,7 @@ function vipHeroHtml(meta, opts) {
           return `<button type="button" class="ep-btn${active ? ' is-watched' : ''}" data-ep="${idx}" title="${esc(ep.name)}"${active ? ' aria-current="true"' : ''}><span>${esc(ep.name)}</span></button>`;
         }).join('')}
       </div>
-      <p class="play-note"><svg><use href="#i-info"/></svg> ${isVipSource(d.item.source) ? 'VIP 独立线路，只使用 VIP 专属片源，不与普通线路混用。' : '只直连上游片源，不支持直连的线路会自动跳到下一条；也可点「匹配其它线路」补充片源。'}</p>`;
+      <p class="play-note"><svg><use href="#i-info"/></svg> ${isVipSource(d.item.source) ? 'VIP 线路之间自动匹配片源，当前线路不可用时会切到其它已匹配的 VIP 线路；不会混入普通线路。' : '只直连上游片源，不支持直连的线路会自动跳到下一条；也可点「匹配其它线路」补充片源。'}</p>`;
   }
 
   function refreshDetailPlay() {
@@ -1518,7 +1529,7 @@ function vipHeroHtml(meta, opts) {
     const linesEl = $('#detailLines');
     if (linesEl) linesEl.innerHTML = detailLineChipsHtml();
     let altBtn = $('.detail-alt-btn[data-enrich]');
-    if (!altBtn && state.detail && state.detail.groups.length && !isVipSource(state.detail.item.source)) {
+    if (!altBtn && state.detail && state.detail.groups.length) {
       // 首屏没有可用线路时 Hero 区不会渲染匹配按钮，等自动匹配到线路后再补上
       const actions = $('.detail-actions');
       if (actions) {
@@ -1541,8 +1552,9 @@ function vipHeroHtml(meta, opts) {
 
   async function enrichDetail(t, silent) {
     const d = state.detail;
-    if (!d || d.enriching || isVipSource(d.item.source)) return;
+    if (!d || d.enriching) return;
     d.enriching = true;
+    const vipMode = isVipSource(d.item.source);
     const btn = $('[data-enrich]');
     if (btn && !silent) { btn.disabled = true; btn.querySelector('span').textContent = '正在匹配…'; }
     let added = 0;
@@ -1556,21 +1568,27 @@ function vipHeroHtml(meta, opts) {
         added += 1;
       });
     };
-    // 先用本会话本地已加载的条目直接匹配（零请求、立即出线路），其余线路再查多源匹配索引补齐
+    // 先用本会话本地已加载的条目直接匹配（零请求、立即出线路），其余线路再查对应线路索引补齐
+    // VIP 与普通线路严格隔离：VIP 只匹配 VIP 线路，普通线路只匹配普通线路
     const localMatched = new Set();
     Api.allCached().forEach((x) => {
       if (x.source === d.item.source || !x.groups || !x.groups.length) return;
+      if (isVipSource(x.source) !== vipMode) return;
       if (!sameTitle(x)) return;
       const meta = SOURCE_MAP[x.source] || { id: x.source, name: x.sourceName || x.source };
       addGroups(meta, x);
       localMatched.add(x.source);
     });
     if (added) refreshDetailPlay();
-    // 匹配索引是构建期从全量 detail 桶生成的，search:false 的线路（如优质）同样能匹配，不再排除
-    const targets = SOURCES.filter((src) => src.id !== d.item.source && !localMatched.has(src.id));
-    // 自动匹配（silent）与手动按钮走同一条多源匹配索引：进详情页就自动把其它线路补齐，不用再手点
     let mIdx = null;
-    try { mIdx = await Api.matchIndex(d.item.name); } catch (_) { mIdx = null; }
+    let targets;
+    if (vipMode) {
+      targets = VIP_LINES.filter((src) => String(src.id) !== String(d.item.source) && !localMatched.has(String(src.id)));
+    } else {
+      // 匹配索引是构建期从全量 detail 桶生成的，search:false 的线路（如优质）同样能匹配，不再排除
+      targets = SOURCES.filter((src) => src.id !== d.item.source && !localMatched.has(src.id));
+      try { mIdx = await Api.matchIndex(d.item.name); } catch (_) { mIdx = null; }
+    }
     const y4 = (v) => { const m = String(v || '').match(/\d{4}/); return m ? m[0] : ''; };
     const myYear = y4(d.item.year);
     const yearOk = (c) => { const cy = y4(c.year); return !myYear || !cy || cy === myYear; };
@@ -1582,11 +1600,18 @@ function vipHeroHtml(meta, opts) {
         if ((mIdx[src.id] || []).some(yearOk)) hasMatch = true;
       });
     }
+    if (vipMode) hasMatch = d.groups.length > 1;
     await Promise.allSettled(targets.map(async (src) => {
       try {
-        const cands = (mIdx && mIdx[src.id]) || [];
-        if (!cands.length) return;
-        const match = cands.find(yearOk);
+        let match = null;
+        if (vipMode) {
+          // VIP 只在同片名/同年份的其它 VIP 线路里精确匹配，不查公共匹配索引、不碰普通线路
+          match = await Api.vipFind(src.id, d.item);
+        } else {
+          const cands = (mIdx && mIdx[src.id]) || [];
+          if (!cands.length) return;
+          match = cands.find(yearOk);
+        }
         if (!match) return;
         const full = await Api.detail(src.id, match.id);
         addGroups(src, full);
@@ -1642,6 +1667,13 @@ function vipHeroHtml(meta, opts) {
   /* ---------------- player ---------------- */
   async function playItem(item, gi, ei, startTime) {
     if (!item) return;
+    // VIP 详情首屏的自动匹配还在跑时，稍等它拿到其它 VIP 线路再起播，这样线路失败能自动切换
+    if (state.detail && isVipSource(state.detail.item && state.detail.item.source) && item.key && state.detail.item && state.detail.item.key === item.key && state.detail.enrichPromise) {
+      try { await state.detail.enrichPromise; } catch (_) {}
+      if (state.detail && state.detail.item && state.detail.item.key === item.key && state.detail.groups && state.detail.groups.length) {
+        item = { ...item, groups: state.detail.groups };
+      }
+    }
     if (!item.groups || !item.groups.length) {
       toast('正在获取播放地址…');
       try {

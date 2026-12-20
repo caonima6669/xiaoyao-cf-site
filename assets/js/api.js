@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261220aj';
+  const DATA_V = '20261220ak';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -680,6 +680,8 @@
   function vipSourceName(lineId) { const s = SOURCE_MAP[lineId]; return (s && s.name) || '维密'; }
   const VIP_SEARCH_LIMIT = 120;
   const VIP_MAX_CHUNKS = 120;
+  const VIP_GLOBAL_MAX_CHUNKS = 20;
+  const VIP_GLOBAL_LIMIT = 240;
   const vipItemCache = new Map();
   const vipJsonCache = new Map();
   const vipBucketPromises = new Map();
@@ -885,7 +887,7 @@
     return [...new Set(out)];
   }
 
-  async function vipSearch(lineId, q, onProgress) {
+  async function vipSearch(lineId, q, onProgress, maxChunks) {
     const sid = String(lineId || 'vip');
     const base = vipBase(sid);
     const query = String(q || '').trim();
@@ -930,8 +932,9 @@
       if (!chunkMap.has(c)) chunkMap.set(c, []);
     }
     let chunkNos = [...chunkMap.keys()].sort((a, b) => a - b);
-    const partial = chunkNos.length > VIP_MAX_CHUNKS;
-    if (partial) chunkNos = vipSpread(chunkNos, VIP_MAX_CHUNKS).sort((a, b) => a - b);
+    const chunkCap = Math.max(1, Math.min(VIP_MAX_CHUNKS, Number(maxChunks) || VIP_MAX_CHUNKS));
+    const partial = chunkNos.length > chunkCap;
+    if (partial) chunkNos = vipSpread(chunkNos, chunkCap).sort((a, b) => a - b);
     const hits = [];
     let done = 0, failed = 0, lastReport = 0;
     const qKey = terms.join('');
@@ -989,6 +992,91 @@
     });
     const items = hits.slice(0, VIP_SEARCH_LIMIT).map((h) => vipSearchItem(h.rec, sid)).filter(Boolean);
     return { ok: true, q: query, total: hits.length, items, partial, failed, truncated: hits.length > VIP_SEARCH_LIMIT };
+  }
+
+  async function vipSearchAll(q, onProgress) {
+    const query = String(q || '').trim();
+    const empty = { ok: true, q: query, total: 0, items: [], partial: false, failed: 0, lines: VIP_LINES.length };
+    if (!query) return empty;
+    const progMap = new Map();
+    let lastReport = 0;
+    const report = () => {
+      if (!onProgress) return;
+      const now = Date.now();
+      if (now - lastReport < 200) return;
+      lastReport = now;
+      let done = 0, chunks = 0, total = 0;
+      progMap.forEach((p) => { done += Number(p.done) || 0; chunks += Number(p.chunks) || 0; total += Number(p.total) || 0; });
+      onProgress({ done, chunks, total });
+    };
+    const settled = await Promise.all(VIP_LINES.map(async (line) => {
+      const lid = String(line.id);
+      try {
+        const r = await vipSearch(lid, query, (p) => { progMap.set(lid, p); report(); }, VIP_GLOBAL_MAX_CHUNKS);
+        return { lid, r };
+      } catch (_) {
+        return { lid, r: null };
+      }
+    }));
+    const merged = new Map();
+    let total = 0, failed = 0, partial = false;
+    settled.forEach(({ lid, r }) => {
+      if (!r) { failed += 1; return; }
+      total += Number(r.total) || 0;
+      partial = partial || !!r.partial;
+      (r.items || []).forEach((it) => {
+        const key = titleKey(it.name) + '|' + String(it.year || '');
+        const cur = merged.get(key);
+        if (!cur) {
+          merged.set(key, { ...it, lineIds: [lid] });
+        } else if (cur.lineIds.indexOf(lid) < 0) {
+          cur.lineIds.push(lid);
+          cur.lines = cur.lineIds.length;
+        }
+      });
+    });
+    if (onProgress) {
+      let done = 0, chunks = 0;
+      progMap.forEach((p) => { done += Number(p.done) || 0; chunks += Number(p.chunks) || 0; });
+      onProgress({ done, chunks, total });
+    }
+    const allItems = [...merged.values()];
+    const truncated = allItems.length > VIP_GLOBAL_LIMIT;
+    const items = truncated ? allItems.slice(0, VIP_GLOBAL_LIMIT) : allItems;
+    return { ok: true, q: query, total, items, partial, failed, lines: VIP_LINES.length, truncated, merged: allItems.length };
+  }
+
+  /* 在指定 VIP 线路里按片名精确匹配（详情匹配其它 VIP 线路用，不碰普通线路） */
+  async function vipFind(lineId, item) {
+    const titleK = titleKey(item && item.name);
+    if (!titleK) return null;
+    const raw = String(item.name || '').toLowerCase().replace(/\s+/g, '');
+    const codes = (raw.match(/[a-z0-9]{3,}(?:-[a-z0-9]+)?/g) || []).sort((a, b) => b.length - a.length);
+    const queries = [];
+    const pushQ = (q) => {
+      q = String(q || '').slice(0, 24).trim();
+      if (q && !queries.includes(q)) queries.push(q);
+    };
+    if (codes[0]) pushQ(codes[0]);
+    if (raw) {
+      pushQ(raw.slice(0, 10));
+      if (raw.length > 10) pushQ(raw.slice(-10));
+      if (raw.length <= 24) pushQ(raw);
+      else pushQ(raw.slice(0, 24));
+    }
+    const y4 = (v) => { const m = String(v || '').match(/\d{4}/); return m ? m[0] : ''; };
+    const myYear = y4(item.year);
+    const yearOk = (v) => { const y = y4(v); return !myYear || !y || y === myYear; };
+    let fallbackHit = null;
+    for (const q of queries) {
+      let res;
+      try { res = await vipSearch(lineId, q); } catch (_) { continue; }
+      const hits = (res && res.items || []).filter((it) => titleKey(it.name) === titleK);
+      const exact = hits.find((it) => yearOk(it.year));
+      if (exact) return exact;
+      if (!fallbackHit && hits.length) fallbackHit = hits[0];
+    }
+    return fallbackHit;
   }
 
   function vipClearCache() {
@@ -1052,7 +1140,7 @@
     imgUrl, imgProxy, titleKey, detail,
     localHome, localTopcat, localCounts, localCatalogSearch, localPosters, matchIndex,
     list,
-    vipMeta, vipList, vipDetail, vipSearch, vipClearCache,
+    vipMeta, vipList, vipDetail, vipSearch, vipSearchAll, vipFind, vipClearCache,
     getCached: (source, id) => isVipSource(source) ? (vipItemCache.get(source + ':' + id) || null) : (itemCache.get(source + ':' + id) || null),
     allCached: () => [...itemCache.values()],
     status,
