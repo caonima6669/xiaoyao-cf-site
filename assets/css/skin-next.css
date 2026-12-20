@@ -1049,3 +1049,23 @@ html[data-skin="54"] .xyhome .hero h1[data-len="l"]{font-size:52px;}
   html[data-skin="49"] .xyhome .row .card:nth-child(n+6),
   html[data-skin="50"] .xyhome .row .card:nth-child(n+6){display:none!important;}
 }
+
+/* ============ 手机端首图修正：去掉主视觉与顶部导航之间的间隙，海报贴紧顶栏 ============ */
+@media (max-width:900px){
+  html[data-skin="43"] .xyhome .hero,
+  html[data-skin="48"] .xyhome .hero,
+  html[data-skin="49"] .xyhome .hero,
+  html[data-skin="50"] .xyhome .hero,
+  html[data-skin="51"] .xyhome .hero,
+  html[data-skin="54"] .xyhome .hero{margin-top:0!important;}
+  html[data-skin="49"] .xyhome .hero-wrap,
+  html[data-skin="51"] .xyhome .hero-wrap{margin-top:0!important;}
+}
+@media (max-width:600px){
+  html[data-skin="43"] .xyhome .hero.nx-rand .nx-poster,
+  html[data-skin="48"] .xyhome .hero.nx-rand .nx-poster,
+  html[data-skin="49"] .xyhome .hero.nx-rand .nx-poster,
+  html[data-skin="50"] .xyhome .hero.nx-rand .nx-poster,
+  html[data-skin="54"] .xyhome .hero.nx-rand .nx-poster{top:0!important;}
+  html[data-skin="51"] .xyhome .hero.nx-rand .hero-art .nx-poster{top:0!important;transform:translateX(-50%)!important;}
+}
