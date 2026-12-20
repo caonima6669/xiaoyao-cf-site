@@ -241,7 +241,18 @@
     format: 'xml',
     origin: 'https://xiaoyao-vip10.pages.dev',
   };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8, VIP_SOURCE_9, VIP_SOURCE_10];
+  const VIP_SOURCE_11 = {
+    id: 'vip11',
+    name: '极品',
+    short: '极品',
+    en: 'JIPIN',
+    color: '#14b8a6',
+    api: 'https://jipinvip1.com/api.php/provide/vod/at/xml',
+    note: 'VIP 专属 · 极品片库',
+    format: 'xml',
+    origin: 'https://xiaoyao-vip11.pages.dev',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8, VIP_SOURCE_9, VIP_SOURCE_10, VIP_SOURCE_11];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,
