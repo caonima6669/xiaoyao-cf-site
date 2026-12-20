@@ -263,7 +263,18 @@
     format: 'xml',
     origin: 'https://xiaoyao-vip12.pages.dev',
   };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8, VIP_SOURCE_9, VIP_SOURCE_10, VIP_SOURCE_11, VIP_SOURCE_12];
+  const VIP_SOURCE_13 = {
+    id: 'vip13',
+    name: '黄色仓库',
+    short: '黄色仓库',
+    en: 'HSCK',
+    color: '#eab308',
+    api: 'https://hsckzy888.com/api.php/provide/vod/from/hsckm3u8/at/xmlsea/',
+    note: 'VIP 专属 · 黄色仓库片库',
+    format: 'json',
+    origin: 'https://xiaoyao-vip13.pages.dev',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8, VIP_SOURCE_9, VIP_SOURCE_10, VIP_SOURCE_11, VIP_SOURCE_12, VIP_SOURCE_13];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,
