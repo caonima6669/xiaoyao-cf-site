@@ -174,6 +174,7 @@ def main():
         detail_buckets[bucket_no(vid)].append(row)
     for i, rows in enumerate(detail_buckets):
         write_json(os.path.join(PREFIX_DIR, "detail", f"d{i:03d}.json"), {"i": rows})
+    del detail_buckets
 
     # search index: per-doc metadata chunks (100 docs each) + gram -> doc-index postings
     search_dir = os.path.join(PREFIX_DIR, "search")
@@ -206,8 +207,11 @@ def main():
         write_json(os.path.join(search_dir, f"c{chunk_no:03d}.json"), {"items": chunk_buf})
         chunk_no += 1
     gbuckets = [dict() for _ in range(SEARCH_BUCKETS)]
+    gram_count = len(grams)
     for g, idxs in grams.items():
         gbuckets[gram_bucket(g)][g] = idxs
+    grams.clear()
+    del grams
     for i, mapping in enumerate(gbuckets):
         write_json(os.path.join(search_dir, f"g{i:02d}.json"), mapping)
     search_meta = {
@@ -230,7 +234,7 @@ def main():
     write_json(os.path.join(PREFIX_DIR, "meta.json"), vip_meta)
     size_mb = sum(os.path.getsize(os.path.join(dp, fn)) for dp, _, fns in os.walk(PREFIX_DIR) for fn in fns) / 1024 / 1024
     print(f"[vip-build:{LINE_ID}] raw={raw_total} playable={total} pages={all_pages} categories={len(categories)} "
-          f"chunks={chunk_no} grams={len(grams)} files_size={size_mb:.1f}MB time={time.time()-started:.1f}s", flush=True)
+          f"chunks={chunk_no} grams={gram_count} files_size={size_mb:.1f}MB time={time.time()-started:.1f}s", flush=True)
     print(f"[vip-build:{LINE_ID}] categories: " + ", ".join(f"{c['id']}:{c['name']}={c['count']}" for c in categories), flush=True)
 
 

@@ -138,7 +138,17 @@
     note: 'VIP 专属 · 星夜片库',
     format: 'xml',
   };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2];
+  const VIP_SOURCE_3 = {
+    id: 'vip3',
+    name: '奶香线路',
+    short: '奶香',
+    en: 'NAIXIANG',
+    color: '#ff8a65',
+    api: 'https://naixxzy.com/api.php/provide/vod/at/xml/',
+    note: 'VIP 专属 · 奶香片库',
+    format: 'xml',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,
