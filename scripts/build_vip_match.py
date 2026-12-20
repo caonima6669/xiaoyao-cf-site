@@ -23,17 +23,7 @@ LINE_ROOTS = [
     ("vip3", "/home/user/xiaoyao-vip/vip3"),
     ("vip4", "/home/user/xiaoyao-vip/vip4"),
     ("vip5", "/home/user/xiaoyao-vip/vip5"),
-    ("vip6", "/home/user/xiaoyao-vip6/vip6"),
-    ("vip7", "/home/user/xiaoyao-vip7/vip7"),
-    ("vip8", "/home/user/xiaoyao-vip8/vip8"),
-    ("vip9", "/home/user/xiaoyao-vip9/vip9"),
     ("vip10", "/home/user/xiaoyao-vip10/vip10"),
-    ("vip11", "/home/user/xiaoyao-vip11/vip11"),
-    ("vip12", "/home/user/xiaoyao-vip12/vip12"),
-    ("vip13", "/home/user/xiaoyao-vip13/vip13"),
-    ("vip14", "/home/user/xiaoyao-vip14/vip14"),
-    ("vip15", "/home/user/xiaoyao-vip15/vip15"),
-    ("vip16", "/home/user/xiaoyao-vip16/vip16"),
 ]
 _env_roots = (os.environ.get("VIP_MATCH_ROOTS") or "").strip()
 if _env_roots:

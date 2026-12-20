@@ -186,50 +186,6 @@
     note: 'VIP 专属 · 奥斯卡片库',
     format: 'json',
   };
-  const VIP_SOURCE_6 = {
-    id: 'vip6',
-    name: '杏吧',
-    short: '杏吧',
-    en: 'XINGBA',
-    color: '#f472b6',
-    api: 'http://sex8zy.com/api.php/provide/vod/',
-    note: 'VIP 专属 · 杏吧片库',
-    format: 'json',
-    origin: 'https://xiaoyao-vip6.pages.dev',
-  };
-  const VIP_SOURCE_7 = {
-    id: 'vip7',
-    name: '黑料',
-    short: '黑料',
-    en: 'HEILIAO',
-    color: '#a3e635',
-    api: 'https://www.heiliaozyapi.com/api.php/provide/vod/',
-    note: 'VIP 专属 · 黑料片库',
-    format: 'json',
-    origin: 'https://xiaoyao-vip7.pages.dev',
-  };
-  const VIP_SOURCE_8 = {
-    id: 'vip8',
-    name: '嘿嘿',
-    short: '嘿嘿',
-    en: 'HEIHEI',
-    color: '#f97316',
-    api: 'https://api.heiapi.cc/api.php/provide/vod/?ac=list',
-    note: 'VIP 专属 · 嘿嘿片库',
-    format: 'json',
-    origin: 'https://xiaoyao-vip8.pages.dev',
-  };
-  const VIP_SOURCE_9 = {
-    id: 'vip9',
-    name: '精品98',
-    short: '精品98',
-    en: 'JP98',
-    color: '#ec4899',
-    api: 'https://jp98.vip/api.php/provide/vod/at/xml',
-    note: 'VIP 专属 · 精品98片库',
-    format: 'xml',
-    origin: 'https://xiaoyao-vip9.pages.dev',
-  };
   const VIP_SOURCE_10 = {
     id: 'vip10',
     name: '红楼',
@@ -241,73 +197,7 @@
     format: 'xml',
     origin: 'https://xiaoyao-vip10.pages.dev',
   };
-  const VIP_SOURCE_11 = {
-    id: 'vip11',
-    name: '极品',
-    short: '极品',
-    en: 'JIPIN',
-    color: '#14b8a6',
-    api: 'https://jipinvip1.com/api.php/provide/vod/at/xml',
-    note: 'VIP 专属 · 极品片库',
-    format: 'xml',
-    origin: 'https://xiaoyao-vip11.pages.dev',
-  };
-  const VIP_SOURCE_12 = {
-    id: 'vip12',
-    name: '番茄',
-    short: '番茄',
-    en: 'FANQIE',
-    color: '#ef4444',
-    api: 'https://fqzy.me/api.php/provide/vod/at/xml',
-    note: 'VIP 专属 · 番茄片库',
-    format: 'xml',
-    origin: 'https://xiaoyao-vip12.pages.dev',
-  };
-  const VIP_SOURCE_13 = {
-    id: 'vip13',
-    name: '黄色仓库',
-    short: '黄色仓库',
-    en: 'HSCK',
-    color: '#eab308',
-    api: 'https://hsckzy888.com/api.php/provide/vod/from/hsckm3u8/at/xmlsea/',
-    note: 'VIP 专属 · 黄色仓库片库',
-    format: 'json',
-    origin: 'https://xiaoyao-vip13.pages.dev',
-  };
-  const VIP_SOURCE_14 = {
-    id: 'vip14',
-    name: '小鸡',
-    short: '小鸡',
-    en: 'XIAOJI',
-    color: '#0ea5e9',
-    api: 'https://api.xjzyapi.com/provide/vod',
-    note: 'VIP 专属 · 小鸡片库',
-    format: 'json',
-    origin: 'https://xiaoyao-vip14.pages.dev',
-  };
-  const VIP_SOURCE_15 = {
-    id: 'vip15',
-    name: '老色p',
-    short: '老色p',
-    en: 'LAOSEP',
-    color: '#d946ef',
-    api: 'https://apilsbzy1.com/api.php/provide/vod/at/xml',
-    note: 'VIP 专属 · 老色p片库',
-    format: 'xml',
-    origin: 'https://xiaoyao-vip15.pages.dev',
-  };
-  const VIP_SOURCE_16 = {
-    id: 'vip16',
-    name: '155',
-    short: '155',
-    en: 'API155',
-    color: '#f43f5e',
-    api: 'https://155api.com/api.php/provide/vod/at/xml',
-    note: 'VIP 专属 · 155片库',
-    format: 'xml',
-    origin: 'https://xiaoyao-vip16.pages.dev',
-  };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6, VIP_SOURCE_7, VIP_SOURCE_8, VIP_SOURCE_9, VIP_SOURCE_10, VIP_SOURCE_11, VIP_SOURCE_12, VIP_SOURCE_13, VIP_SOURCE_14, VIP_SOURCE_15, VIP_SOURCE_16];
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_10];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,
