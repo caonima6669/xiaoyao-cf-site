@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const SW_V = '20261220bb';
+const SW_V = '20261220bc';
 const CACHE = 'xy-static-' + SW_V;
 const CROSS_HOSTS = {
   'xiaoyao-detail.pages.dev': 1,
