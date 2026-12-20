@@ -120,12 +120,12 @@
   /* VIP 独立线路：不放进 SOURCES（不出现在线路菜单/公共片库/公共搜索），只注册到 SOURCE_MAP 供 VIP 专属页面和详情使用 */
   const VIP_SOURCE = {
     id: 'vip',
-    name: 'VIP线路',
-    short: 'VIP',
-    en: 'VIP',
+    name: '维密',
+    short: '维密',
+    en: 'WEIMI',
     color: '#c9a25e',
     api: 'https://api.weimizy.com/api.php/provide/vod/at/xml/',
-    note: 'VIP 专属 · 独立片库',
+    note: 'VIP 专属 · 维密片库',
     format: 'xml',
   };
   const VIP_SOURCE_2 = {

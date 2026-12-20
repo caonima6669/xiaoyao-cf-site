@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261220ad';
+  const DATA_V = '20261220ae';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -668,7 +668,7 @@
      分片池或 Service Worker 缓存白名单。所有请求都等登录门禁通过后才会发生。 */
   const VIP = MJ.VIP || {};
   const VIP_ORIGIN = VIP.origin || 'https://xiaoyao-vip.pages.dev';
-  const VIP_LINES = Array.isArray(VIP.lines) && VIP.lines.length ? VIP.lines : [VIP.source || { id: 'vip', name: 'VIP线路' }];
+  const VIP_LINES = Array.isArray(VIP.lines) && VIP.lines.length ? VIP.lines : [VIP.source || { id: 'vip', name: '维密' }];
   const VIP_LINE_MAP = new Map(VIP_LINES.filter((x) => x && x.id).map((x) => [String(x.id), x]));
   function isVipSource(sourceId) { return VIP_LINE_MAP.has(String(sourceId || '')); }
   function vipLine(lineId) {
@@ -677,7 +677,7 @@
     return line;
   }
   function vipBase(lineId) { return '/' + encodeURIComponent(vipLine(lineId).dataKey || lineId); }
-  function vipSourceName(lineId) { const s = SOURCE_MAP[lineId]; return (s && s.name) || 'VIP线路'; }
+  function vipSourceName(lineId) { const s = SOURCE_MAP[lineId]; return (s && s.name) || '维密'; }
   const VIP_SEARCH_LIMIT = 120;
   const VIP_MAX_CHUNKS = 120;
   const vipItemCache = new Map();

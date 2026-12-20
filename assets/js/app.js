@@ -39,7 +39,7 @@
   const VIP_RECENT_KEY = VIP_CFG.recentKey || 'xy.vip.searches.v1';
   const VIP_LINES = Array.isArray(VIP_CFG.lines) && VIP_CFG.lines.length
     ? VIP_CFG.lines
-    : [VIP_CFG.source || { id: 'vip', name: 'VIP线路', short: 'VIP', en: 'VIP' }];
+    : [VIP_CFG.source || { id: 'vip', name: '维密', short: '维密', en: 'WEIMI' }];
   const VIP_LINE_IDS = VIP_LINES.map((x) => String(x.id));
   function isVipSource(id) { return VIP_LINE_IDS.indexOf(String(id || '')) >= 0; }
   function vipLineInfo(lineId) {
@@ -1171,11 +1171,12 @@ function vipHeroHtml(meta, opts) {
 
   function vipSearchFormHtml(q, lineId) {
     const line = vipLineInfo(lineId);
-    const ph = line.id === 'vip' ? '只在 VIP 片库中搜索片名' : `只在${line.name || '当前线路'}中搜索片名`;
+    const lineName = line.name || '维密';
+    const ph = `只在${lineName}中搜索片名`;
     return `<form class="vip-search-form" id="vipSearchForm" data-line="${esc(line.id)}" autocomplete="off">
       <svg aria-hidden="true"><use href="#i-search"/></svg>
       <input id="vipSearchInput" type="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}" value="${esc(q || '')}">
-      <button type="submit">搜索 VIP</button>
+      <button type="submit">搜索 ${esc(line.short || lineName)}</button>
     </form>`;
   }
 
@@ -1198,8 +1199,7 @@ function vipHeroHtml(meta, opts) {
     lineId = isVipSource(lineId) ? String(lineId) : 'vip';
     tid = tid && tid !== 'all' ? String(tid) : 'all';
     const line = vipLineInfo(lineId);
-    const firstLine = lineId === 'vip';
-    const lineName = line.name || 'VIP线路';
+    const lineName = line.name || '维密';
     stopVipWatch();
     state.vip = null;
     state.vipSearch = null;
@@ -1219,8 +1219,8 @@ function vipHeroHtml(meta, opts) {
       view.innerHTML = vipErrorView('找不到这个 VIP 分类', '返回 VIP 片库重新选择分类。');
       return;
     }
-    const title = active ? active.name : (firstLine ? '全部 VIP 影片' : `全部${lineName}影片`);
-    updateCrumb(active ? (firstLine ? 'VIP' : lineName) + ' · ' + active.name : (firstLine ? 'VIP' : 'VIP · ' + lineName), 'PRIVATE ARCHIVE');
+    const title = active ? active.name : `全部${lineName}影片`;
+    updateCrumb(active ? lineName + ' · ' + active.name : lineName, 'PRIVATE ARCHIVE');
     remember(page.items);
     state.vip = { lineId, cat: tid, page: page.page, pages: page.pages, total: page.total, loading: false, meta, cats };
     const base = vipRouteBase(lineId);
@@ -1228,15 +1228,15 @@ function vipHeroHtml(meta, opts) {
       `<a class="vip-chip${tid === 'all' ? ' is-on' : ''}" href="${base}">全部<small>${esc(num(meta.total))}</small></a>`,
       ...cats.map((c) => `<a class="vip-chip${String(c.id) === tid ? ' is-on' : ''}" href="${base}/c/${esc(c.id)}">${esc(c.name)}<small>${esc(num(c.count))}</small></a>`),
     ].join('');
-    const heroTitle = firstLine ? 'VIP 专属片库' : `${lineName} · VIP 片库`;
-    const heroDesc = firstLine ? '独立片库 · 原线路分类 · 与其它线路互不相通' : `独立片库 · ${lineName}原始分类 · 与其他 VIP 线路互不相通`;
+    const heroTitle = `${lineName} · VIP 片库`;
+    const heroDesc = `独立片库 · ${lineName}原始分类 · 与其他 VIP 线路互不相通`;
     view.innerHTML = `<section class="vip-page" data-vip-line="${esc(lineId)}">
       ${vipHeroHtml(meta, { title: heroTitle, desc: heroDesc })}
       ${vipLineSwitcherHtml(lineId)}
       ${vipSearchFormHtml('', lineId)}
       <div class="vip-block-head">
         <span class="vip-block-kicker">${esc((line.en || 'VIP') + ' CATEGORIES')}</span>
-        <h2>${esc(firstLine ? 'VIP 独立分类' : lineName + ' 独立分类')}</h2>
+        <h2>${esc(lineName + ' 独立分类')}</h2>
         <p>分类完全按照${esc(lineName)}原始分类</p>
       </div>
       <div class="vip-chips" role="navigation" aria-label="VIP 分类">${chipHtml}</div>
@@ -1296,16 +1296,15 @@ function vipHeroHtml(meta, opts) {
     if (!vipAuthed()) { renderVipGate(t); return; }
     lineId = isVipSource(lineId) ? String(lineId) : 'vip';
     const line = vipLineInfo(lineId);
-    const firstLine = lineId === 'vip';
-    const lineName = line.name || 'VIP线路';
+    const lineName = line.name || '维密';
     stopVipWatch();
     state.vip = null;
     state.vipSearch = null;
     const query = String(q || '').trim();
-    updateCrumb(query ? 'VIP 搜索' : 'VIP', 'PRIVATE SEARCH');
+    updateCrumb(query ? lineName + ' 搜索' : lineName, 'PRIVATE SEARCH');
     const recent = vipRecent(lineId);
     const recentHtml = (list) => list.length ? `<div class="vip-recent"><span>${esc(lineName)}最近搜索</span>${list.map((x) => `<a href="${esc(vipSearchHash(lineId, x))}">${esc(x)}</a>`).join('')}</div>` : '';
-    const searchDesc = firstLine ? '只在 VIP 片库内搜索，不搜索普通线路' : `只在${lineName}内搜索，不搜索其他 VIP 线路或普通线路`;
+    const searchDesc = `只在${lineName}内搜索，不搜索其他 VIP 线路或普通线路`;
     if (!query) {
       view.innerHTML = `<section class="vip-page vip-search-page">
         ${vipHeroHtml(null, { kicker: 'VIP ONLY SEARCH', title: 'VIP 独立搜索', desc: searchDesc })}
@@ -1325,7 +1324,7 @@ function vipHeroHtml(meta, opts) {
       ${vipHeroHtml(null, { kicker: 'VIP ONLY SEARCH', title: 'VIP 独立搜索', desc: searchDesc })}
       ${vipLineSwitcherHtml(lineId)}
       ${vipSearchFormHtml(query, lineId)}
-      <div class="vip-search-head"><h2>“${esc(query)}”的${firstLine ? ' VIP ' : ' ' + esc(lineName) + ' '}搜索结果</h2><span id="vipSearchStatus" class="vip-search-status">正在搜索 VIP 片库…</span></div>
+      <div class="vip-search-head"><h2>“${esc(query)}”的 ${esc(lineName)} 搜索结果</h2><span id="vipSearchStatus" class="vip-search-status">正在搜索 ${esc(lineName)} 片库…</span></div>
       ${recentHtml(recentBefore)}
       <div id="vipSearchResults" class="s-local-list vip-search-results"></div>
     </section>`;
@@ -1445,7 +1444,7 @@ function vipHeroHtml(meta, opts) {
       <div class="detail-bg" style="${pic ? `background-image:url(&quot;${esc(cssUrl(pic))}&quot;)` : ''}"></div>
       <div class="detail-veil"></div>
       <div class="detail-wrap">
-        <div class="detail-topbar"><a class="detail-back" href="${isVip ? vipRouteBase(item.source) : '#/home'}"><svg><use href="#i-arrow-left"/></svg><span>${isVip ? '返回 VIP' : '返回'}</span></a></div>
+        <div class="detail-topbar"><a class="detail-back" href="${isVip ? vipRouteBase(item.source) : '#/home'}"><svg><use href="#i-arrow-left"/></svg><span>${isVip ? '返回 ' + esc(vipLineInfo(item.source).name || 'VIP') : '返回'}</span></a></div>
         <div class="detail-grid">
           <div class="detail-poster">${imgBox(item, true)}<span class="detail-poster-note">${esc(item.remarks || 'XIAOYAO ARCHIVE')}</span></div>
           <div class="detail-main">
@@ -1814,10 +1813,10 @@ function vipHeroHtml(meta, opts) {
       const vr = parseVipRoute(r.parts, r.q);
       const line = vipLineInfo(vr.lineId);
       if (vr.kind === 'search') {
-        updateCrumb('VIP 搜索', 'PRIVATE SEARCH');
+        updateCrumb((line.name || '维密') + ' 搜索', 'PRIVATE SEARCH');
         renderVipSearch(t, vr.lineId, vr.q);
       } else {
-        updateCrumb(vr.lineId === 'vip' ? 'VIP' : 'VIP · ' + (line.short || line.name || ''), 'PRIVATE ARCHIVE');
+        updateCrumb(line.name || '维密', 'PRIVATE ARCHIVE');
         renderVipBrowse(t, vr.lineId, vr.tid);
       }
     }
