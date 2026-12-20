@@ -219,9 +219,8 @@ body.is-vip .subbar-links{display:none!important}
   .vip-search-form{padding:4px 4px 4px 11px;margin-bottom:18px}
   .vip-search-form input{font-size:14px}
   .vip-search-form button{padding:9px 12px;font-size:12px}
-  .vip-chips{flex-wrap:nowrap;overflow-x:auto;margin:10px -12px 18px;padding:2px 12px 6px;scrollbar-width:none}
-  .vip-chips::-webkit-scrollbar{display:none;width:0;height:0}
-  .vip-chip{flex:0 0 auto}
+  .vip-chips{flex-wrap:wrap;overflow:visible;margin:10px 0 18px;padding:0;gap:7px 8px}
+  .vip-chip{flex:0 0 auto;max-width:100%}
   .vip-grid-head h2{font-size:18px}
   .vip-gate{padding:16px 4px 30px;min-height:58vh}
   .vip-gate-card{padding:26px 20px 22px;border-radius:20px}
@@ -277,8 +276,8 @@ body.is-vip .subbar .crumb i{color:#5d5443!important}
   }
   body.is-vip .vip-page::before{left:0;right:0;background:linear-gradient(90deg,rgba(243,216,158,.3),rgba(243,216,158,.7),rgba(243,216,158,.3))}
   body.is-vip .vip-chips{
-    margin:10px calc(0px - max(14px,env(safe-area-inset-left))) 18px calc(0px - max(14px,env(safe-area-inset-right)))!important;
-    padding:2px max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left))!important;
+    flex-wrap:wrap!important;overflow:visible!important;
+    margin:12px 0 20px!important;padding:0!important;gap:7px 8px!important;
   }
   body.is-vip .vip-gate{
     width:100%!important;max-width:none!important;margin:0!important;
