@@ -180,7 +180,18 @@
     note: 'VIP 专属 · 奥斯卡片库',
     format: 'json',
   };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5];
+  const VIP_SOURCE_6 = {
+    id: 'vip6',
+    name: '杏吧',
+    short: '杏吧',
+    en: 'XINGBA',
+    color: '#f472b6',
+    api: 'http://sex8zy.com/api.php/provide/vod/',
+    note: 'VIP 专属 · 杏吧片库',
+    format: 'json',
+    origin: 'https://xiaoyao-vip6.pages.dev',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5, VIP_SOURCE_6];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,

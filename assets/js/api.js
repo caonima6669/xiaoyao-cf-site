@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261220ai';
+  const DATA_V = '20261220aj';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -685,8 +685,14 @@
   const vipBucketPromises = new Map();
   const vipMetaPromises = new Map();
 
-  function vipFetchJson(path, timeout) {
-    const url = dv(VIP_ORIGIN + path);
+  function vipLineOrigin(lineId) {
+    if (!lineId) return VIP_ORIGIN;
+    const line = VIP_LINE_MAP.get(String(lineId));
+    return (line && line.origin) || VIP_ORIGIN;
+  }
+
+  function vipFetchJson(path, timeout, lineId) {
+    const url = dv(vipLineOrigin(lineId) + path);
     if (vipJsonCache.has(url)) return vipJsonCache.get(url);
     const p = (async () => {
       let lastErr;
@@ -721,7 +727,7 @@
     const line = vipLine(id);
     let p = vipMetaPromises.get(id);
     if (!p) {
-      p = vipFetchJson(vipBase(id) + '/meta.json', 15000).catch((e) => {
+      p = vipFetchJson(vipBase(id) + '/meta.json', 15000, id).catch((e) => {
         if (vipMetaPromises.get(id) === p) vipMetaPromises.delete(id);
         throw e;
       });
@@ -799,7 +805,7 @@
     const base = vipBase(sid);
     const cat = tid && tid !== 'all' ? String(tid) : 'all';
     const no = String(Math.max(1, Number(page) || 1)).padStart(3, '0');
-    const doc = await vipFetchJson(base + '/list/' + encodeURIComponent(cat) + '/p' + no + '.json', 15000);
+    const doc = await vipFetchJson(base + '/list/' + encodeURIComponent(cat) + '/p' + no + '.json', 15000, sid);
     return {
       page: Number(doc.page) || 1,
       pages: Number(doc.pages) || 1,
@@ -814,7 +820,7 @@
     const cacheKey = sid + ':' + no;
     let p = vipBucketPromises.get(cacheKey);
     if (!p) {
-      p = vipFetchJson(base + '/detail/d' + String(no).padStart(3, '0') + '.json', 15000)
+      p = vipFetchJson(base + '/detail/d' + String(no).padStart(3, '0') + '.json', 15000, sid)
         .then((doc) => {
           const m = new Map();
           (doc.i || []).forEach((row) => { if (Array.isArray(row) && row.length > 1) m.set(String(row[0]), row); });
@@ -887,13 +893,13 @@
     if (!query) return empty;
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return empty;
-    const meta = await vipFetchJson(base + '/search/meta.json', 12000);
+    const meta = await vipFetchJson(base + '/search/meta.json', 12000, sid);
     const chunkSize = Number(meta && meta.chunkSize) || 100;
     const bucketCache = new Map();
     async function getBucket(b) {
       const key = 'g' + String(b).padStart(2, '0');
       if (bucketCache.has(key)) return bucketCache.get(key);
-      const data = await vipFetchJson(base + '/search/' + key + '.json', 15000);
+      const data = await vipFetchJson(base + '/search/' + key + '.json', 15000, sid);
       bucketCache.set(key, data);
       return data;
     }
@@ -959,7 +965,7 @@
       while (queue.length) {
         const n = queue.shift();
         try {
-          const doc = await vipFetchJson(base + '/search/c' + String(n).padStart(3, '0') + '.json', 15000);
+          const doc = await vipFetchJson(base + '/search/c' + String(n).padStart(3, '0') + '.json', 15000, sid);
           scanDoc(doc, n);
         } catch (e) {
           failed++;
