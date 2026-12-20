@@ -58,6 +58,7 @@ SOURCES = {
     "mj": {"url": "https://mujiziyuan00.com/api.php/provide/vod/", "kind": "xml", "pagesize": 100, "workers": 6,
            "params": {"at": "xml"}},
     "yh": {"url": "https://api.apiyhzy.com/api.php/provide/vod/", "kind": "json", "pagesize": 100, "workers": 16},
+    "wj": {"url": "https://api.wujinapi.me/api.php/provide/vod/from/wjm3u8/at/xmlsea/", "kind": "xml", "pagesize": 100, "workers": 12},
 }
 
 _tls = threading.local()
