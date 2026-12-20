@@ -429,6 +429,15 @@
 
   /* ---------------- home ---------------- */
   function homeSkeleton() {
+    const skin = document.documentElement.getAttribute('data-skin') || '';
+    if (skin === '35') {
+      return `<div class="home-rows">
+        <section class="home-row">
+          <div class="sec-head"><div><span class="sk sk-kicker"></span><span class="sk sk-line" style="width:120px"></span></div></div>
+          <div class="poster-grid">${Array.from({ length: 12 }).map(() => `<div class="sk-card"><div class="sk sk-poster"></div><div class="sk sk-line"></div></div>`).join('')}</div>
+        </section>
+      </div>`;
+    }
     return `<section class="mq-sec">
         <div class="sec-head"><div><span class="sk sk-kicker"></span><span class="sk sk-line" style="width:160px"></span></div></div>
         <div class="sk sk-marquee"></div>
@@ -684,14 +693,22 @@
 
   function renderHomeView(sections) {
     const pool = sections.flatMap((x) => x.list);
-    const picks = pool.slice(0, 14);
-    const setHtml = picks.map(marqueeCard).join('');
     const skin = document.documentElement.getAttribute('data-skin') || '';
     if (NX_SKINS.indexOf(skin) >= 0) {
       view.innerHTML = nxHomeHtml(skin, sections);
       paintStatus();
       return;
     }
+    if (skin === '35') {
+      view.innerHTML = `
+        <div class="home-rows">
+          ${(sections || []).map((sec) => sec.list.length ? sectionRow(sec) : '').join('')}
+        </div>`;
+      paintStatus();
+      return;
+    }
+    const picks = pool.slice(0, 14);
+    const setHtml = picks.map(marqueeCard).join('');
 
     view.innerHTML = `
       <section class="mq-sec">
