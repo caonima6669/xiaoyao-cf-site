@@ -234,6 +234,7 @@ body.is-vip .subbar-links{display:none!important}
   .vip-logout{align-self:flex-start;padding:7px 12px}
   .vip-lines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 8px;margin:0 0 13px}
   .vip-line-tab{justify-content:center;padding:8px 10px;font-size:12px;gap:5px}
+  .vip-line-tab:last-child:nth-child(odd){grid-column:1 / -1}
   .vip-line-tab small{letter-spacing:.1em}
   .vip-search-form{padding:4px 4px 4px 11px;margin-bottom:18px}
   .vip-search-form input{font-size:14px}

@@ -158,7 +158,17 @@
     note: 'VIP 专属 · 玉兔片库',
     format: 'xml',
   };
-  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4];
+  const VIP_SOURCE_5 = {
+    id: 'vip5',
+    name: '奥斯卡',
+    short: '奥斯卡',
+    en: 'OSCAR',
+    color: '#e05a6b',
+    api: 'https://aosikazy.com/api.php/provide/vod/?ac=list',
+    note: 'VIP 专属 · 奥斯卡片库',
+    format: 'json',
+  };
+  const VIP_LINES = [VIP_SOURCE, VIP_SOURCE_2, VIP_SOURCE_3, VIP_SOURCE_4, VIP_SOURCE_5];
   VIP_LINES.forEach((s) => { SOURCE_MAP[s.id] = s; });
   const VIP = {
     source: VIP_SOURCE,
