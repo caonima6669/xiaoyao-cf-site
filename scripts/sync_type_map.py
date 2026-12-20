@@ -42,7 +42,6 @@ OVERRIDES = {
     ("jy", 47): ("short", ""),
     ("ry", 1): ("movie", ""),
     ("ry", 3): ("variety", ""),
-    ("ry", 35): ("movie", ""),
     ("ry", 45): ("movie", ""),
     ("ry", 40): ("sports", "snooker"),
     ("sub", 28): ("movie", ""),
@@ -53,11 +52,9 @@ OVERRIDES = {
     ("lz", 2): ("tv", ""),
     ("lz", 3): ("variety", ""),
     ("lz", 4): ("anime", ""),
-    ("lz", 35): ("movie", ""),
     ("lz", 45): ("movie", ""),
     ("ff", 35): ("movie", ""),
     ("ff", 45): ("movie", ""),
-    ("bf", 51): ("movie", ""),
     ("bf", 52): ("movie", ""),
 }
 
@@ -82,6 +79,8 @@ def main():
                 continue
             if tid == 0:
                 # 0 = 上游未分类占位：不入类型表（不参与分类 id 过滤），由 type_rules 兜底归 movie
+                continue
+            if type_rules.is_commentary(src, tid, tname):
                 continue
             if (src, tid) in OVERRIDES:
                 cat, sub = OVERRIDES[(src, tid)]

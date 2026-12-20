@@ -15,9 +15,12 @@ Usage: python3 scripts/build_detail_new_sources.py [--srcs bf,kc] [--out /home/u
 import argparse
 import json
 import os
+import sys
 from datetime import datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import type_rules  # noqa: E402
 DATA = os.path.join(ROOT, "data")
 BUCKETS = 512
 CST = timezone(timedelta(hours=8))
@@ -48,6 +51,8 @@ def build_src(src, out_dir):
             items = (json.load(f) or {}).get("items") or []
         for x in items:
             if not isinstance(x, dict):
+                continue
+            if type_rules.is_commentary(src, x.get("type_id"), x.get("type_name"), x.get("vod_name")):
                 continue
             vid = str(x.get("vod_id") or "")
             url = x.get("vod_play_url") or ""

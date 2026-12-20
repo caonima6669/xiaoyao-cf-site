@@ -119,7 +119,10 @@ def main():
                 except (TypeError, ValueError):
                     tid = 0
                 tname = str(x.get("type_name") or "").strip()
-                cat, sub, mapped = type_rules.classify(src, tid, tname)
+                cat, sub, mapped = type_rules.classify(src, tid, tname, x.get("vod_name"))
+                if not cat:
+                    skipped += 1
+                    continue
                 if not mapped:
                     unknown_types[(src, tid, tname)] = unknown_types.get((src, tid, tname), 0) + 1
                 if cat not in cat_meta:

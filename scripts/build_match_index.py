@@ -17,9 +17,12 @@ import argparse
 import json
 import os
 import re
+import sys
 from datetime import datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import type_rules  # noqa: E402
 DEFAULT_DETAIL = "/home/user/xiaoyao-detail"
 BUCKETS = 128
 SOURCES = ["lz", "ff", "hy", "ry", "bd", "hh", "jy", "yy", "sub", "bf", "kc", "mg", "zy", "jl", "mj", "yh", "wj", "uk", "gs"]
@@ -77,6 +80,8 @@ def main():
                 if not isinstance(r, list) or len(r) < 4:
                     continue
                 vid = r[0]
+                if type_rules.is_commentary(src, 0, r[4] if len(r) > 4 else "", r[1] if len(r) > 1 else ""):
+                    continue
                 nm = str(r[1] or "")
                 k = title_key(nm)
                 if not k:

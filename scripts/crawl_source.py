@@ -158,7 +158,7 @@ def parse_response(src, body):
         arr = d.get("list") or []
         pc = int(d.get("pagecount") or 1)
         ps = int(d.get("limit") or len(arr) or 0)
-        items = [x for v in arr if (x := norm_json(v))]
+        items = [x for v in arr if (x := norm_json(v)) and not type_rules.is_commentary(src, x.get("type_id"), x.get("type_name"), x.get("vod_name"))]
         return pc, ps, items
     text = body.decode("utf-8", "replace")
     # 上游描述里偶尔混入 XML 1.0 非法控制字符 / 未转义 &，清洗后再解析
@@ -169,7 +169,7 @@ def parse_response(src, body):
     pc = int((lst.get("pagecount") if lst is not None else 1) or 1)
     ps = int((lst.get("pagesize") if lst is not None else 0) or 0)
     nodes = root.findall(".//video")
-    items = [x for n in nodes if (x := norm_xml(n))]
+    items = [x for n in nodes if (x := norm_xml(n)) and not type_rules.is_commentary(src, x.get("type_id"), x.get("type_name"), x.get("vod_name"))]
     return pc, ps, items
 
 
@@ -338,6 +338,8 @@ def build(src):
         with open(os.path.join(raw_dir, fn), encoding="utf-8") as f:
             batch = json.load(f)
         for it in batch:
+            if type_rules.is_commentary(src, it.get("type_id"), it.get("type_name"), it.get("vod_name")):
+                continue
             vid = it.get("vod_id")
             key = str(vid)
             if key in seen:
@@ -400,7 +402,7 @@ def build(src):
         arr = [it for _, _, it in sorted(h, key=lambda x: (x[0], x[1]), reverse=True)]
         groups[str(tid)] = arr
         tname = arr[0].get("type_name") if arr else ""
-        cat, _sub, _mapped = type_rules.classify(src, tid, tname)
+        cat, _sub, _mapped = type_rules.classify(src, tid, tname, arr[0].get("vod_name") if arr else "")
         if cat in cat_top:
             cat_top[cat].extend(arr)
     for c in cat_top:

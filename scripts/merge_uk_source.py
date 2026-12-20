@@ -124,7 +124,7 @@ def main():
                 tid = int(it.get("type_id") or 0)
             except (TypeError, ValueError):
                 tid = 0
-            cat, sub, _mapped = type_rules.classify(SRC, tid, it.get("type_name"))
+            cat, sub, _mapped = type_rules.classify(SRC, tid, it.get("type_name"), it.get("vod_name"))
             if cat not in docs:
                 continue
             year = str(it.get("vod_year") or "").strip()[:10]

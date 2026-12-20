@@ -14,6 +14,8 @@ import sys
 from collections import OrderedDict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import type_rules  # noqa: E402
 DATA = os.path.join(ROOT, "data")
 OUT = os.path.join(DATA, "topcat")
 # Dedicated shard repo (large bodies live here, not in the main repo).
@@ -58,6 +60,8 @@ def iter_items(source):
         with open(shard_path(page["file"], source), encoding="utf-8") as f:
             doc = json.load(f)
         for item in doc.get("items", []):
+            if isinstance(item, dict) and type_rules.is_commentary(source, item.get("type_id"), item.get("type_name"), item.get("vod_name")):
+                continue
             yield item
 
 
@@ -128,6 +132,8 @@ def collect(groups, ids):
     ids = set(ids)
     for group in groups.values():
         for item in group:
+            if type_rules.is_commentary("", 0, item.get("type_name"), item.get("vod_name")):
+                continue
             if str(item.get("type_id")) not in ids and str(item.get("type_id_1")) not in ids:
                 continue
             vid = item.get("vod_id")
@@ -180,6 +186,8 @@ def main():
                 seen = set()
                 for group in groups.values():
                     for item in group:
+                        if type_rules.is_commentary("", 0, item.get("type_name"), item.get("vod_name")):
+                            continue
                         vid = item.get("vod_id")
                         if vid not in seen:
                             seen.add(vid)

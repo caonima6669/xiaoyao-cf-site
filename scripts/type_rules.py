@@ -12,6 +12,20 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 「电影解说 / 影视解说」类型 ID：全站统一屏蔽（入口、采集、目录/片库/详情/匹配全部剔除）
+COMMENTARY_IDS = {
+    "lz": {35},
+    "ry": {35},
+    "bf": {51},
+    "jl": {121},
+    "wj": {40},
+}
+COMMENTARY_RE = re.compile(r"解说|解說")
+# 解说类视频标题（源站常把电影解说混进 4K电影/动漫/剧集/体育 等分类）
+COMMENTARY_TITLE_RE = re.compile(
+    r"电影解说|影视解说|(?:全集|全季|精彩|剧情|深度|完整版|速看)解说|"
+    r"[\[\(【（](?!(?:官方|现场|中文|英文|原声|国语|粤语|赛事|足球|篮球|体育|大阳))[^\[\]\(\)【】（）0-9]{1,8}解说[\]\)】）]"
+)
 TYPE_MAP_PATH = os.path.join(ROOT, "scripts", "catalog_type_map.json")
 
 # Explicit user/business overrides not present in the old table.
@@ -26,6 +40,19 @@ try:
     _MAP = _DOC.get("map") or {}
 except Exception:
     _MAP = {}
+
+
+def is_commentary(src, tid=0, type_name="", name=""):
+    """Return True for 电影解说/影视解说 categories, rows and commentary-titled videos."""
+    if COMMENTARY_RE.search(str(type_name or "")):
+        return True
+    if COMMENTARY_TITLE_RE.search(str(name or "")):
+        return True
+    try:
+        tid = int(tid or 0)
+    except (TypeError, ValueError):
+        tid = 0
+    return tid in (COMMENTARY_IDS.get(str(src or "")) or set())
 
 
 def lookup(src, tid):
@@ -43,13 +70,15 @@ def classify_name(type_name):
     n = re.sub(r"\s+", "", str(type_name or ""))
     if not n:
         return ("movie", "")
+    if COMMENTARY_RE.search(n):
+        return ("", "")
     if re.search(r"AI漫剧|AI动漫|AI短剧", n, re.I):
         return ("anime", "ai")
     if re.search(r"伦理|倫理|福利|情色|成人|三级|三級|理论片|理論片|两性", n):
         return ("movie", "ethic")
     if re.search(r"擦边剧|擦邊劇|擦边短剧|擦邊短劇|短剧|短劇|爽剧|爽劇|爽文|漫剧|女频|女頻|反转|反轉|重生|穿越|现代都市|腦洞|脑洞|女恋|闪婚|古装仙侠|年代", n):
         return ("short", "")
-    if re.search(r"预告|預告|解说|解說", n):
+    if re.search(r"预告|預告", n):
         return ("movie", "")
     if re.search(r"动漫电影|動漫電影|动画电影|動畫電影|动漫電影|动画片电影", n):
         return ("movie", "animation")
@@ -77,8 +106,10 @@ def classify_name(type_name):
     return ("movie", "")
 
 
-def classify(src, tid, type_name):
-    """Return (cat, sub, mapped_from_table: bool)."""
+def classify(src, tid, type_name, name=""):
+    """Return (cat, sub, mapped_from_table: bool).  Empty cat means blocked/skip."""
+    if is_commentary(src, tid, type_name, name):
+        return ("", "", False)
     v = lookup(src, tid)
     if v:
         return (v.get("cat") or "movie", v.get("sub") or "", True)

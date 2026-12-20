@@ -115,7 +115,7 @@ def to_record(x, src, tmap):
     except (TypeError, ValueError):
         tid = 0
     type_name = clean(x.get("type_name"), 60)
-    cat, sub, _mapped = type_rules.classify(src, tid, type_name)
+    cat, sub, _mapped = type_rules.classify(src, tid, type_name, name)
     if not cat:
         return None
     pic = str(x.get("vod_pic") or "").strip()

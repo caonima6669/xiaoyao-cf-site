@@ -4,9 +4,9 @@
 (function () {
   'use strict';
 
-  const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, classifyType } = MJ;
+  const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, COMMENTARY_IDS, COMMENTARY_RE, COMMENTARY_TITLE_RE, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261220bc';
+  const DATA_V = '20261220bd';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -86,6 +86,10 @@
   }
 
   function blocked(sourceId, typeId, typeName, name) {
+    const cids = COMMENTARY_IDS[sourceId] || [];
+    if (cids.includes(Number(typeId))) return true;
+    if (COMMENTARY_RE.test(String(typeName || ''))) return true;
+    if (COMMENTARY_TITLE_RE.test(String(name || ''))) return true;
     const ids = BLOCK_IDS[sourceId] || [];
     if (ids.includes(Number(typeId))) return true;
     return BLOCK_WORDS.test(String(typeName || '') + ' ' + String(name || ''));

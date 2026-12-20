@@ -229,7 +229,9 @@ def category(item):
         tid = int(item.get("type_id") or 0)
     except (TypeError, ValueError):
         tid = 0
-    cat, _sub, _mapped = type_rules.classify(src, tid, item.get("type_name"))
+    if type_rules.is_commentary(src, tid, item.get("type_name"), item.get("vod_name")):
+        return ""
+    cat, _sub, _mapped = type_rules.classify(src, tid, item.get("type_name"), item.get("vod_name"))
     if cat:
         return cat
     c = classify(item.get("type_name"))
@@ -255,6 +257,8 @@ def item_from_json(v, source):
     except (TypeError, ValueError):
         tid, tid1 = 0, 0
     type_name = s(v.get("type_name"), 60)
+    if type_rules.is_commentary(source, tid, type_name, name):
+        return None
     pic = s(v.get("vod_pic"), 500)
     if pic.startswith("//"):
         pic = "https:" + pic
@@ -439,9 +443,11 @@ def catalog_title_key(name):
     return t.lower()
 
 
-def catalog_classify(src, tid, tname):
+def catalog_classify(src, tid, tname, name=""):
     t = tname or ""
-    cat, _sub, _mapped = type_rules.classify(src, tid, t)
+    if type_rules.is_commentary(src, tid, t, name):
+        return ""
+    cat, _sub, _mapped = type_rules.classify(src, tid, t, name)
     if cat:
         return cat
     if re.search(r"足球|篮球|网球|斯诺克|台球|体育", t):
@@ -518,7 +524,7 @@ def update_catalog(fresh_by_source):
                 cat = mapping.get("cat") or ""
                 subkey = mapping.get("sub") or ""
             else:
-                cat, subkey, _mapped = type_rules.classify(source, int(tid or 0), it.get("type_name"))
+                cat, subkey, _mapped = type_rules.classify(source, int(tid or 0), it.get("type_name"), it.get("vod_name"))
             if not cat:
                 continue
             if cat not in docs:
