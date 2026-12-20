@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FORCE_FLAG="${VIP_FORCE_REFRESH:-1}"
 OUT_DIR="${VIP_OUT_DIR:-/home/user/xiaoyao-vip6}"
-CACHE_DIR="${VIP6_CACHE_DIR:-/home/user/xiaoyao-vip5-cache}"
+CACHE_DIR="${VIP6_CACHE_DIR:-/home/user/xiaoyao-vip6-cache}"
 export VIP6_CACHE_DIR="$CACHE_DIR"
 if [[ -n "${VIP6_FETCH_PROXY:-}" ]]; then export VIP6_FETCH_PROXY; fi
 if [[ "$FORCE_FLAG" == "1" ]]; then
