@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Build the standalone VIP static data package (isolated from public catalog).
+
+Input:  /home/user/xiaoyao-vip-cache/raw/*.json (+ categories.json/meta.json)
+Output: /home/user/xiaoyao-vip/
+  _headers
+  vip/meta.json
+  vip/list/all/pNNN.json
+  vip/list/<tid>/pNNN.json
+  vip/detail/d000.json ... d511.json
+  vip/search/meta.json, cNNN.json, gNN.json
+"""
+import json
+import os
+import re
+import shutil
+import time
+from datetime import datetime, timedelta, timezone
+
+CACHE_DIR = os.environ.get("VIP_CACHE_DIR") or "/home/user/xiaoyao-vip-cache"
+RAW_DIR = os.path.join(CACHE_DIR, "raw")
+CAT_PATH = os.path.join(CACHE_DIR, "categories.json")
+OUT_DIR = os.environ.get("VIP_OUT_DIR") or "/home/user/xiaoyao-vip"
+PAGE_SIZE = 200
+DETAIL_BUCKETS = 512
+SEARCH_BUCKETS = 64
+SEARCH_CHUNK_SIZE = 100
+CST = timezone(timedelta(hours=8))
+
+
+def bucket_no(s):
+    h = 2166136261
+    for ch in str(s):
+        h ^= ord(ch)
+        h = (h * 16777619) & 0xFFFFFFFF
+    return h % DETAIL_BUCKETS
+
+
+def gram_bucket(gram):
+    h = 2166136261
+    for ch in gram:
+        h ^= ord(ch)
+        h = (h * 16777619) & 0xFFFFFFFF
+    return h % SEARCH_BUCKETS
+
+
+def compact_text(s):
+    return re.sub(r"\s+", "", (s or "").lower())
+
+
+def write_json(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
+def id_sort_value(v):
+    try:
+        return int(v)
+    except Exception:
+        return 0
+
+
+def score_val(s):
+    try:
+        x = float(s)
+        return round(x, 1) if x > 0 else ""
+    except Exception:
+        return ""
+
+
+def has_playable(it):
+    url = (it.get("vod_play_url") or "").strip()
+    return bool(url and ("http" in url or "m3u8" in url or ".mp4" in url))
+
+
+def main():
+    started = time.time()
+    cats_path = CAT_PATH if os.path.exists(CAT_PATH) else os.path.join(CACHE_DIR, "meta.json")
+    src_cats = []
+    if os.path.exists(CAT_PATH):
+        try:
+            src_cats = json.load(open(CAT_PATH, encoding="utf-8"))
+        except Exception:
+            src_cats = []
+    seen = {}
+    raw_files = sorted(f for f in os.listdir(RAW_DIR) if re.match(r"^\d{4}\.json$", f))
+    for fn in raw_files:
+        try:
+            arr = json.load(open(os.path.join(RAW_DIR, fn), encoding="utf-8"))
+        except Exception as e:
+            print(f"[vip-build] skip bad raw {fn}: {e}", flush=True)
+            continue
+        for it in arr:
+            vid = it.get("vod_id")
+            if vid is None or not it.get("vod_name"):
+                continue
+            if vid not in seen:
+                seen[vid] = it
+    raw_total = len(seen)
+    items = [it for it in seen.values() if has_playable(it)]
+    # sort newest first, then id desc
+    items.sort(key=lambda x: (str(x.get("vod_time") or ""), id_sort_value(x.get("vod_id"))), reverse=True)
+    total = len(items)
+
+    # Source categories in source order; append any unseen category ids from items.
+    cat_names = {int(c["id"]): c["name"] for c in src_cats if isinstance(c, dict) and c.get("id") is not None}
+    for it in items:
+        tid = int(it.get("type_id") or 0)
+        if tid > 0 and tid not in cat_names:
+            cat_names[tid] = it.get("type_name") or str(tid)
+    by_cat = {}
+    for it in items:
+        tid = int(it.get("type_id") or 0)
+        by_cat[tid] = by_cat.get(tid, 0) + 1
+    categories = []
+    for c in src_cats:
+        try:
+            tid = int(c.get("id"))
+        except Exception:
+            continue
+        if by_cat.get(tid, 0) > 0:
+            categories.append({"id": tid, "name": c.get("name") or str(tid), "count": by_cat[tid]})
+    listed_ids = {c["id"] for c in categories}
+    for tid, cnt in sorted(by_cat.items(), key=lambda kv: -kv[1]):
+        if tid > 0 and tid not in listed_ids and cnt > 0:
+            categories.append({"id": tid, "name": cat_names.get(tid, str(tid)), "count": cnt})
+
+    if os.path.isdir(OUT_DIR):
+        shutil.rmtree(OUT_DIR)
+    os.makedirs(OUT_DIR, exist_ok=True)
+    with open(os.path.join(OUT_DIR, "_headers"), "w") as f:
+        f.write("/vip/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=300, s-maxage=86400\n")
+
+    def to_list_row(it):
+        tid = int(it.get("type_id") or 0)
+        tname = it.get("type_name") or cat_names.get(tid, "")
+        return [
+            it.get("vod_id"), it.get("vod_name"), it.get("vod_pic") or "",
+            it.get("vod_year") or "", it.get("vod_area") or "", it.get("vod_remarks") or "",
+            tname, score_val(it.get("vod_douban_score")), tid, it.get("vod_time") or "",
+        ]
+
+    def write_list(cid, arr):
+        pages = max(1, (len(arr) + PAGE_SIZE - 1) // PAGE_SIZE)
+        for p in range(pages):
+            chunk = arr[p * PAGE_SIZE:(p + 1) * PAGE_SIZE]
+            out = {"v": 1, "page": p + 1, "pages": pages, "total": len(arr), "items": [to_list_row(x) for x in chunk]}
+            write_json(os.path.join(OUT_DIR, "vip", "list", str(cid), f"p{p + 1:03d}.json"), out)
+        return pages
+
+    all_pages = write_list("all", items)
+    for c in categories:
+        write_list(str(c["id"]), [x for x in items if int(x.get("type_id") or 0) == c["id"]])
+
+    # detail buckets
+    detail_buckets = [[] for _ in range(DETAIL_BUCKETS)]
+    for it in items:
+        vid = it.get("vod_id")
+        tid = int(it.get("type_id") or 0)
+        tname = it.get("type_name") or cat_names.get(tid, "")
+        row = [
+            vid, it.get("vod_name"), it.get("vod_pic") or "", it.get("vod_year") or "",
+            tname, it.get("vod_remarks") or "", it.get("vod_play_from") or "videojs",
+            it.get("vod_play_url") or "", tid,
+        ]
+        detail_buckets[bucket_no(vid)].append(row)
+    for i, rows in enumerate(detail_buckets):
+        write_json(os.path.join(OUT_DIR, "vip", "detail", f"d{i:03d}.json"), {"i": rows})
+
+    # search index: per-doc metadata chunks (100 docs each) + gram -> doc-index postings
+    search_dir = os.path.join(OUT_DIR, "vip", "search")
+    os.makedirs(search_dir, exist_ok=True)
+    grams = {}
+    chunk_buf = []
+    chunk_no = 0
+    for doc_idx, it in enumerate(items):
+        vid = it.get("vod_id")
+        name = it.get("vod_name") or ""
+        year = it.get("vod_year") or ""
+        tid = int(it.get("type_id") or 0)
+        tname = it.get("type_name") or cat_names.get(tid, "")
+        rec = [
+            vid, name, it.get("vod_pic") or "", year, tname,
+            it.get("vod_remarks") or "", tid, it.get("vod_time") or "",
+        ]
+        chunk_buf.append(rec)
+        compact = compact_text(name + " " + year + " " + tname)
+        gs = set(compact)
+        for i in range(len(compact) - 1):
+            gs.add(compact[i:i + 2])
+        for g in gs:
+            grams.setdefault(g, []).append(doc_idx)
+        if len(chunk_buf) >= SEARCH_CHUNK_SIZE:
+            write_json(os.path.join(search_dir, f"c{chunk_no:03d}.json"), {"items": chunk_buf})
+            chunk_no += 1
+            chunk_buf = []
+    if chunk_buf:
+        write_json(os.path.join(search_dir, f"c{chunk_no:03d}.json"), {"items": chunk_buf})
+        chunk_no += 1
+    gbuckets = [dict() for _ in range(SEARCH_BUCKETS)]
+    for g, idxs in grams.items():
+        gbuckets[gram_bucket(g)][g] = idxs
+    for i, mapping in enumerate(gbuckets):
+        write_json(os.path.join(search_dir, f"g{i:02d}.json"), mapping)
+    search_meta = {
+        "v": 2, "chunks": chunk_no, "chunkSize": SEARCH_CHUNK_SIZE,
+        "buckets": SEARCH_BUCKETS, "total": total, "mode": "posting",
+    }
+    write_json(os.path.join(search_dir, "meta.json"), search_meta)
+
+    stamp = datetime.now(CST).strftime("%Y-%m-%dT%H:%M:%S+08:00")
+    vip_meta = {
+        "v": 1,
+        "updated": stamp,
+        "total": total,
+        "rawTotal": raw_total,
+        "pageSize": PAGE_SIZE,
+        "allPages": all_pages,
+        "categories": categories,
+        "search": {"chunks": chunk_no, "chunkSize": SEARCH_CHUNK_SIZE, "buckets": SEARCH_BUCKETS},
+    }
+    write_json(os.path.join(OUT_DIR, "vip", "meta.json"), vip_meta)
+    size_mb = sum(os.path.getsize(os.path.join(dp, fn)) for dp, _, fns in os.walk(OUT_DIR) for fn in fns) / 1024 / 1024
+    print(f"[vip-build] raw={raw_total} playable={total} pages={all_pages} categories={len(categories)} "
+          f"chunks={chunk_no} grams={len(grams)} files_size={size_mb:.1f}MB time={time.time()-started:.1f}s", flush=True)
+    print("[vip-build] categories: " + ", ".join(f"{c['id']}:{c['name']}={c['count']}" for c in categories), flush=True)
+
+
+if __name__ == "__main__":
+    main()

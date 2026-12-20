@@ -117,6 +117,28 @@
 
   const SOURCE_MAP = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
 
+  /* VIP 独立线路：不放进 SOURCES（不出现在线路菜单/公共片库/公共搜索），只注册到 SOURCE_MAP 供 VIP 专属页面和详情使用 */
+  const VIP_SOURCE = {
+    id: 'vip',
+    name: 'VIP线路',
+    short: 'VIP',
+    en: 'VIP',
+    color: '#c9a25e',
+    api: 'https://api.weimizy.com/api.php/provide/vod/at/xml/',
+    note: 'VIP 专属 · 独立片库',
+    format: 'xml',
+  };
+  SOURCE_MAP.vip = VIP_SOURCE;
+  const VIP = {
+    source: VIP_SOURCE,
+    origin: 'https://xiaoyao-vip-2ud.pages.dev',
+    authKey: 'xy.vip.session.v1',
+    recentKey: 'xy.vip.searches.v1',
+    accountB64: 'MTIzNDU2',
+    passwordB64: 'MTIzNDU2',
+    sessionDays: 7,
+  };
+
   const CATEGORIES = [
     { key: 'all', name: '全部', en: 'ALL', ids: { lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], jy: [], bf: [], kc: [], mg: [], zy: []}, subs: [] },
     {
@@ -378,7 +400,7 @@
 
   window.MJ = window.MJ || {};
   Object.assign(window.MJ, {
-    SITE, SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, DATA_BASE, YEARS, AREAS,
+    SITE, SOURCES, SOURCE_MAP, VIP_SOURCE, VIP, CATEGORIES, CAT_MAP, DATA_BASE, YEARS, AREAS,
     BLOCK_WORDS, BLOCK_IDS, KEYS, classifyType,
   });
 })();

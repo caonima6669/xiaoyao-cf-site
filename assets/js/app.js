@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, Store, Api } = MJ;
+  const { SOURCES, SOURCE_MAP, CATEGORIES, CAT_MAP, Store, Api, VIP } = MJ;
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
   const view = $('#view');
@@ -27,7 +27,58 @@
     detail: null,
     sourceMenuOpen: false,
     accountOpen: false,
+    vip: null,
+    vipSearch: null,
+    vipWatch: null,
+    vipSearchSeq: 0,
   };
+
+  /* ---------------- VIP 独立门禁（纯前端隐藏入口，不进入公共线路菜单） ---------------- */
+  const VIP_CFG = VIP || {};
+  const VIP_AUTH_KEY = VIP_CFG.authKey || 'xy.vip.session.v1';
+  const VIP_RECENT_KEY = VIP_CFG.recentKey || 'xy.vip.searches.v1';
+  function vipB64(s) { try { return atob(String(s || '')); } catch (_) { return ''; } }
+  function vipAuthed() {
+    try {
+      const raw = localStorage.getItem(VIP_AUTH_KEY);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      if (!d || d.ok !== true || !(Number(d.exp) > Date.now())) {
+        try { localStorage.removeItem(VIP_AUTH_KEY); } catch (_) {}
+        return false;
+      }
+      return true;
+    } catch (_) { return false; }
+  }
+  function vipSaveSession() {
+    const days = Number(VIP_CFG.sessionDays) > 0 ? Number(VIP_CFG.sessionDays) : 7;
+    try { localStorage.setItem(VIP_AUTH_KEY, JSON.stringify({ ok: true, exp: Date.now() + days * 86400000 })); } catch (_) {}
+  }
+  function vipForgetSession() {
+    try { localStorage.removeItem(VIP_AUTH_KEY); } catch (_) {}
+  }
+  function vipRecent() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(VIP_RECENT_KEY) || '[]');
+      return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string' && x.trim()).slice(0, 8) : [];
+    } catch (_) { return []; }
+  }
+  function vipAddRecent(q) {
+    const term = String(q || '').trim();
+    if (!term) return;
+    try {
+      const list = vipRecent().filter((x) => x !== term);
+      list.unshift(term);
+      localStorage.setItem(VIP_RECENT_KEY, JSON.stringify(list.slice(0, 8)));
+    } catch (_) {}
+  }
+  function stopVipWatch() {
+    if (state.vipWatch) { state.vipWatch.disconnect(); state.vipWatch = null; }
+  }
+  function inVipLocation() {
+    const raw = location.hash.replace(/^#/, '');
+    return raw === '/vip' || raw.indexOf('/vip/') === 0 || raw.indexOf('/detail/vip/') === 0;
+  }
 
   /* ---------------- helpers ---------------- */
   function closeRocketDock() {
@@ -949,6 +1000,266 @@
     }
   }
 
+  /* ---------------- VIP gate / independent library / search ---------------- */
+  function renderVipGate(t) {
+    state.vip = null;
+    state.vipSearch = null;
+    state.detail = null;
+    stopVipWatch();
+    view.innerHTML = `<section class="vip-gate">
+      <div class="vip-gate-card">
+        <div class="vip-gate-emblem"><span>VIP</span></div>
+        <span class="vip-gate-kicker">PRIVATE ACCESS</span>
+        <h1>VIP 专属片库</h1>
+        <p class="vip-gate-desc">请输入 VIP 账号与密码后进入。验证通过前不会加载任何 VIP 内容。</p>
+        <form id="vipLoginForm" class="vip-login-form" autocomplete="off" novalidate>
+          <label for="vipAccount">账号</label>
+          <input id="vipAccount" name="account" type="text" inputmode="numeric" autocomplete="off" placeholder="请输入账号" maxlength="64">
+          <label for="vipPassword">密码</label>
+          <input id="vipPassword" name="password" type="password" autocomplete="off" placeholder="请输入密码" maxlength="64">
+          <div class="vip-login-err" id="vipLoginErr" role="alert" aria-live="polite"></div>
+          <button type="submit" class="vip-login-btn">进入 VIP</button>
+        </form>
+        <p class="vip-gate-foot">VIP 为独立片库，与普通线路、公共片库和公共搜索互不相通</p>
+      </div>
+    </section>`;
+  }
+
+  function vipHandleLogin(form) {
+    const uEl = form.querySelector('#vipAccount');
+    const pEl = form.querySelector('#vipPassword');
+    const err = form.querySelector('#vipLoginErr');
+    const u = uEl ? uEl.value.trim() : '';
+    const p = pEl ? pEl.value : '';
+    if (err) { err.textContent = ''; err.classList.remove('vip-shake'); }
+    if (!u || !p) {
+      if (err) err.textContent = '请输入账号和密码';
+      return;
+    }
+    const eu = vipB64(VIP_CFG.accountB64);
+    const ep = vipB64(VIP_CFG.passwordB64);
+    if (u !== eu || p !== ep) {
+      if (err) {
+        err.textContent = '账号或密码错误';
+        err.classList.remove('vip-shake');
+        void err.offsetWidth;
+        err.classList.add('vip-shake');
+      }
+      if (pEl) pEl.value = '';
+      return;
+    }
+    vipSaveSession();
+    router();
+  }
+
+  function vipLogout() {
+    const wasVip = location.hash.startsWith('#/vip') || location.hash.startsWith('#/detail/vip/');
+    vipForgetSession();
+    Api.vipClearCache();
+    state.vip = null;
+    state.vipSearch = null;
+    state.detail = null;
+    stopVipWatch();
+    [...state.itemMap.keys()].forEach((k) => { if (k.indexOf('vip:') === 0) state.itemMap.delete(k); });
+    if (wasVip) router();
+    toast('已退出 VIP');
+  }
+
+  function vipPageSkeleton() {
+    return `<section class="vip-page vip-skeleton">
+      <div class="sk sk-line" style="width:220px;height:20px"></div>
+      <div class="sk sk-line" style="width:160px;height:14px"></div>
+      <div class="vip-chips">${Array.from({ length: 8 }).map(() => `<span class="sk vip-chip-sk"></span>`).join('')}</div>
+      <div class="poster-grid">${Array.from({ length: 12 }).map(() => `<div class="sk-card"><div class="sk sk-poster"></div><div class="sk sk-line"></div></div>`).join('')}</div>
+    </section>`;
+  }
+
+  function vipErrorView(title, msg) {
+    return `<section class="vip-page vip-error"><div class="vip-search-empty">
+      <div class="vip-search-mark">!</div>
+      <h2>${esc(title)}</h2><p>${esc(msg)}</p>
+      <button class="vip-login-btn" type="button" data-retry>重新加载</button>
+    </div></section>`;
+  }
+
+  function vipHeroHtml(meta, opts) {
+    const o = opts || {};
+    const total = meta && meta.total != null ? ` · 共 ${num(meta.total)} 部` : '';
+    return `<div class="vip-hero">
+      <div class="vip-hero-main">
+        <span class="vip-emblem">VIP</span>
+        <div class="vip-hero-copy">
+          <span class="vip-kicker">${esc(o.kicker || 'PRIVATE ARCHIVE')}</span>
+          <h1>${esc(o.title || 'VIP 专属片库')}</h1>
+          <p>${esc(o.desc || '独立片库 · 原线路分类 · 与其它线路互不相通')}${total}</p>
+        </div>
+      </div>
+      <button class="vip-logout" type="button" data-vip-logout>退出 VIP</button>
+    </div>`;
+  }
+
+  function vipSearchFormHtml(q) {
+    return `<form class="vip-search-form" id="vipSearchForm" autocomplete="off">
+      <svg aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="vipSearchInput" type="search" placeholder="只在 VIP 片库中搜索片名" aria-label="搜索 VIP 片库" value="${esc(q || '')}">
+      <button type="submit">搜索 VIP</button>
+    </form>`;
+  }
+
+  async function renderVipBrowse(t, tid) {
+    if (!vipAuthed()) { renderVipGate(t); return; }
+    tid = tid && tid !== 'all' ? String(tid) : 'all';
+    stopVipWatch();
+    state.vip = null;
+    state.vipSearch = null;
+    view.innerHTML = vipPageSkeleton();
+    let meta, page;
+    try {
+      [meta, page] = await Promise.all([Api.vipMeta(), Api.vipList(tid, 1)]);
+    } catch (e) {
+      if (t !== state.token) return;
+      view.innerHTML = vipErrorView('VIP 片库暂时加载失败', '检查网络后再试一次。');
+      return;
+    }
+    if (t !== state.token) return;
+    const cats = Array.isArray(meta.categories) ? meta.categories : [];
+    const active = cats.find((c) => String(c.id) === tid) || null;
+    if (tid !== 'all' && !active) {
+      view.innerHTML = vipErrorView('找不到这个 VIP 分类', '返回 VIP 片库重新选择分类。');
+      return;
+    }
+    const title = active ? active.name : '全部 VIP 影片';
+    updateCrumb(active ? 'VIP · ' + active.name : 'VIP', 'PRIVATE ARCHIVE');
+    remember(page.items);
+    state.vip = { cat: tid, page: page.page, pages: page.pages, total: page.total, loading: false, meta, cats };
+    const chipHtml = [
+      `<a class="vip-chip${tid === 'all' ? ' is-on' : ''}" href="#/vip">全部<small>${esc(num(meta.total))}</small></a>`,
+      ...cats.map((c) => `<a class="vip-chip${String(c.id) === tid ? ' is-on' : ''}" href="#/vip/c/${esc(c.id)}">${esc(c.name)}<small>${esc(num(c.count))}</small></a>`),
+    ].join('');
+    view.innerHTML = `<section class="vip-page">
+      ${vipHeroHtml(meta, {})}
+      ${vipSearchFormHtml('')}
+      <div class="vip-block-head">
+        <span class="vip-block-kicker">SOURCE CATEGORIES</span>
+        <h2>VIP 独立分类</h2>
+        <p>分类完全按照 VIP 线路原始分类</p>
+      </div>
+      <div class="vip-chips" role="navigation" aria-label="VIP 分类">${chipHtml}</div>
+      <div class="vip-grid-head"><h2>${esc(title)}</h2><span>共 ${esc(num(page.total))} 部</span></div>
+      <div class="poster-grid vip-grid" id="vipGrid">${page.items.map((it) => posterCard(it)).join('')}</div>
+      <div class="vip-load" id="vipLoadMore">${page.pages > 1 ? '<button type="button" class="vip-more-btn" data-loadmore="vip">加载更多</button>' : `<span class="vip-end">已显示全部 ${esc(num(page.total))} 部</span>`}</div>
+    </section>`;
+    if (page.pages > 1) watchVipMore(t);
+  }
+
+  function watchVipMore(t) {
+    const el = $('#vipLoadMore');
+    if (!el || !('IntersectionObserver' in window)) return;
+    stopVipWatch();
+    const ob = new IntersectionObserver((entries) => {
+      for (const en of entries) {
+        if (en.isIntersecting) loadMoreVip(t);
+      }
+    }, { rootMargin: '500px 0px' });
+    ob.observe(el);
+    state.vipWatch = ob;
+  }
+
+  async function loadMoreVip(t) {
+    const s = state.vip;
+    if (!s || s.loading || s.page >= s.pages) { if (s && s.page >= s.pages) stopVipWatch(); return; }
+    s.loading = true;
+    const btn = $('[data-loadmore="vip"]');
+    if (btn) { btn.disabled = true; btn.textContent = '正在加载…'; }
+    const next = s.page + 1;
+    try {
+      const data = await Api.vipList(s.cat, next);
+      if (t !== state.token || state.vip !== s) return;
+      s.page = data.page;
+      s.pages = data.pages;
+      s.total = data.total;
+      remember(data.items);
+      const grid = $('#vipGrid');
+      if (grid) grid.insertAdjacentHTML('beforeend', data.items.map((it) => posterCard(it)).join(''));
+      s.loading = false;
+      if (s.page >= s.pages) {
+        stopVipWatch();
+        const wrap = $('#vipLoadMore');
+        if (wrap) wrap.innerHTML = `<span class="vip-end">已显示全部 ${esc(num(s.total))} 部</span>`;
+      } else if (btn) {
+        btn.disabled = false;
+        btn.textContent = '加载更多';
+      }
+    } catch (e) {
+      if (t !== state.token || state.vip !== s) return;
+      s.loading = false;
+      if (btn) { btn.disabled = false; btn.textContent = '加载失败，点击重试'; }
+    }
+  }
+
+  async function renderVipSearch(t, q) {
+    if (!vipAuthed()) { renderVipGate(t); return; }
+    stopVipWatch();
+    state.vip = null;
+    state.vipSearch = null;
+    const query = String(q || '').trim();
+    updateCrumb(query ? 'VIP 搜索' : 'VIP', 'PRIVATE SEARCH');
+    const recent = vipRecent();
+    const recentHtml = (list) => list.length ? `<div class="vip-recent"><span>VIP 最近搜索</span>${list.map((x) => `<a href="#/vip/search?q=${encodeURIComponent(x)}">${esc(x)}</a>`).join('')}</div>` : '';
+    if (!query) {
+      view.innerHTML = `<section class="vip-page vip-search-page">
+        ${vipHeroHtml(null, { kicker: 'VIP ONLY SEARCH', title: 'VIP 独立搜索', desc: '只在 VIP 片库内搜索，不搜索普通线路' })}
+        ${vipSearchFormHtml('')}
+        <div class="vip-search-empty">
+          <div class="vip-search-mark"><svg><use href="#i-search"/></svg></div>
+          <h2>搜索 VIP 片库</h2>
+          <p>输入片名搜索，结果只来自 VIP 独立线路，不会混入公共片库。</p>
+          ${recentHtml(recent)}
+        </div>
+      </section>`;
+      return;
+    }
+    const recentBefore = recent.filter((x) => x !== query);
+    view.innerHTML = `<section class="vip-page vip-search-page">
+      ${vipHeroHtml(null, { kicker: 'VIP ONLY SEARCH', title: 'VIP 独立搜索', desc: '只在 VIP 片库内搜索，不搜索普通线路' })}
+      ${vipSearchFormHtml(query)}
+      <div class="vip-search-head"><h2>“${esc(query)}”的 VIP 搜索结果</h2><span id="vipSearchStatus" class="vip-search-status">正在搜索 VIP 片库…</span></div>
+      ${recentHtml(recentBefore)}
+      <div id="vipSearchResults" class="s-local-list vip-search-results"></div>
+    </section>`;
+    let res;
+    try {
+      res = await Api.vipSearch(query, (prog) => {
+        if (t !== state.token) return;
+        const st = $('#vipSearchStatus');
+        if (st) st.textContent = `正在扫描 VIP 片库 ${prog.done}/${prog.chunks} · 已命中 ${num(prog.total)} 部`;
+      });
+    } catch (e) {
+      if (t !== state.token) return;
+      const st = $('#vipSearchStatus');
+      if (st) st.innerHTML = 'VIP 搜索暂时不可用，<button type="button" class="vip-inline-retry" data-retry>重试</button>';
+      return;
+    }
+    if (t !== state.token) return;
+    vipAddRecent(query);
+    state.vipSearch = { q: query, ...res };
+    remember(res.items);
+    const box = $('#vipSearchResults');
+    const st = $('#vipSearchStatus');
+    if (!box) return;
+    if (!res.items.length) {
+      if (st) st.textContent = '没有找到匹配的 VIP 影片';
+      box.innerHTML = `<div class="vip-no-result"><p>VIP 片库中没有找到“${esc(query)}”。</p><span>换个片名或减少关键词再试</span></div>`;
+      return;
+    }
+    if (st) {
+      st.textContent = `共 ${num(res.total)} 部`
+        + (res.truncated ? ` · 显示前 ${res.items.length} 部` : '')
+        + (res.failed ? ` · ${res.failed} 个分片未返回` : '');
+    }
+    box.innerHTML = res.items.map(localSearchRow).join('');
+  }
+
   /* ---------------- detail ---------------- */
   function detailSkeleton() {
     return `<section class="detail"><div class="detail-wrap">
@@ -958,6 +1269,7 @@
 
   async function renderDetail(t, sourceId, id) {
     if (!SOURCE_MAP[sourceId]) { view.innerHTML = errorView('找不到这部片', '链接可能已经失效。', 'home'); return; }
+    if (sourceId === 'vip' && !vipAuthed()) { renderVipGate(t); return; }
     let item = Api.getCached(sourceId, id);
     if (!item || !item.groups || !item.groups.length) {
       view.innerHTML = detailSkeleton();
@@ -983,7 +1295,7 @@
       range: 0,
     };
     renderDetailView(item);
-    autoEnrich(t);
+    if (item.source !== 'vip') autoEnrich(t);
   }
 
   // 自动匹配其它线路（多线路选集）
@@ -1018,6 +1330,7 @@
 
   function renderDetailView(item) {
     const d = state.detail;
+    const isVip = item.source === 'vip';
     const pic = Api.imgUrl(item.pic);
     const meta = [item.year, item.area, item.lang, item.typeName].filter(Boolean);
     const hist = Store.history().find((h) => h.key === item.key);
@@ -1030,11 +1343,11 @@
       <div class="detail-bg" style="${pic ? `background-image:url(&quot;${esc(cssUrl(pic))}&quot;)` : ''}"></div>
       <div class="detail-veil"></div>
       <div class="detail-wrap">
-        <div class="detail-topbar"><a class="detail-back" href="#/home"><svg><use href="#i-arrow-left"/></svg><span>返回</span></a></div>
+        <div class="detail-topbar"><a class="detail-back" href="${isVip ? '#/vip' : '#/home'}"><svg><use href="#i-arrow-left"/></svg><span>${isVip ? '返回 VIP' : '返回'}</span></a></div>
         <div class="detail-grid">
           <div class="detail-poster">${imgBox(item, true)}<span class="detail-poster-note">${esc(item.remarks || 'XIAOYAO ARCHIVE')}</span></div>
           <div class="detail-main">
-            <div class="detail-kicker"><span>XIAOYAO ARCHIVE</span><span>${esc(item.typeName || '影片')}</span></div>
+            <div class="detail-kicker"><span>${isVip ? 'VIP ARCHIVE' : 'XIAOYAO ARCHIVE'}</span><span>${esc(item.typeName || '影片')}</span></div>
             <h1>${esc(item.name)}</h1>
             ${item.sub ? `<p class="detail-sub">${esc(item.sub)}</p>` : ''}
             <div class="detail-meta">
@@ -1045,7 +1358,7 @@
             ${(updated || lineChips) ? `<div class="detail-subline">${updated ? `<span class="detail-updated">更新于 ${esc(updated)}</span>` : ''}<span class="detail-lines" id="detailLines">${lineChips}</span></div>` : ''}
             <div class="detail-actions">
               <button class="btn btn-primary detail-play-main" type="button" data-play-key="${item.key}" ${d.groups.length ? '' : 'disabled'}><svg><use href="#i-play"/></svg><span>${hist ? '继续观看' : '立即播放'}</span></button>
-              ${d.groups.length ? `<button class="detail-alt-btn" type="button" data-enrich><svg><use href="#i-spark"/></svg><span>匹配其它线路</span></button>` : ''}
+              ${d.groups.length && !isVip ? `<button class="detail-alt-btn" type="button" data-enrich><svg><use href="#i-spark"/></svg><span>匹配其它线路</span></button>` : ''}
             </div>
             ${hasDesc ? `<div class="detail-desc-wrap">
               <p class="detail-desc" id="detailDesc">${esc(descRaw).replace(/\n/g, '<br>')}</p>
@@ -1066,6 +1379,7 @@
     const d = state.detail;
     if (!d) return '';
     if (!d.groups.length) {
+      if (d.item.source === 'vip') return `<div class="play-empty"><p>当前 VIP 影片暂无播放地址。</p></div>`;
       return `<div class="play-empty"><p>当前线路暂无播放地址。</p><button class="btn btn-ghost" type="button" data-enrich><svg><use href="#i-refresh"/></svg><span>去其它线路找片</span></button></div>`;
     }
     const g = d.groups[d.active] || d.groups[0];
@@ -1093,7 +1407,7 @@
           return `<button type="button" class="ep-btn${active ? ' is-watched' : ''}" data-ep="${idx}" title="${esc(ep.name)}"${active ? ' aria-current="true"' : ''}><span>${esc(ep.name)}</span></button>`;
         }).join('')}
       </div>
-      <p class="play-note"><svg><use href="#i-info"/></svg> 只直连上游片源，不支持直连的线路会自动跳到下一条；也可点「匹配其它线路」补充片源。</p>`;
+      <p class="play-note"><svg><use href="#i-info"/></svg> ${d.item.source === 'vip' ? 'VIP 独立线路，只使用 VIP 专属片源，不与普通线路混用。' : '只直连上游片源，不支持直连的线路会自动跳到下一条；也可点「匹配其它线路」补充片源。'}</p>`;
   }
 
   function refreshDetailPlay() {
@@ -1103,7 +1417,7 @@
     const linesEl = $('#detailLines');
     if (linesEl) linesEl.innerHTML = detailLineChipsHtml();
     let altBtn = $('.detail-alt-btn[data-enrich]');
-    if (!altBtn && state.detail && state.detail.groups.length) {
+    if (!altBtn && state.detail && state.detail.groups.length && state.detail.item.source !== 'vip') {
       // 首屏没有可用线路时 Hero 区不会渲染匹配按钮，等自动匹配到线路后再补上
       const actions = $('.detail-actions');
       if (actions) {
@@ -1126,7 +1440,7 @@
 
   async function enrichDetail(t, silent) {
     const d = state.detail;
-    if (!d || d.enriching) return;
+    if (!d || d.enriching || d.item.source === 'vip') return;
     d.enriching = true;
     const btn = $('[data-enrich]');
     if (btn && !silent) { btn.disabled = true; btn.querySelector('span').textContent = '正在匹配…'; }
@@ -1194,7 +1508,8 @@
 
   /* ---------------- history ---------------- */
   function renderHistory(t) {
-    const list = Store.history();
+    let list = Store.history();
+    if (!vipAuthed()) list = list.filter((h) => h && h.source !== 'vip' && String(h.key || '').indexOf('vip:') !== 0 && !(h.snapshot && h.snapshot.source === 'vip'));
     if (!list.length) {
       view.innerHTML = emptyPage('HISTORY', '还没有观看记录', '看过的影片会自动出现在这里，并记住播放进度。', '#/home', '回首页看看');
       return;
@@ -1341,7 +1656,7 @@
   }
 
   function changeSource(id) {
-    if (!SOURCE_MAP[id]) return;
+    if (!SOURCES.some((s) => s.id === id)) return;
     state.source = id;
     Store.setSource(id);
     toggleSourceMenu(false);
@@ -1367,10 +1682,18 @@
     closeRocketDock();
     clearHero();
     if (searchWatch) { searchWatch.disconnect(); searchWatch = null; }
+    stopVipWatch();
     const r = parseRoute();
     const t = ++state.token;
     const seg = r.parts[0] || 'home';
     state.route = seg;
+    const isVipMode = seg === 'vip' || (seg === 'detail' && r.parts[1] === 'vip');
+    document.body.classList.toggle('is-vip', isVipMode);
+    const gsi = $('#globalSearchInput');
+    if (gsi) {
+      gsi.placeholder = isVipMode ? '搜索 VIP 片库' : '搜索片名 / 演员 / 导演';
+      gsi.setAttribute('aria-label', isVipMode ? '搜索 VIP 片库' : '搜索影片');
+    }
     updateNav(seg, r.parts[1] || 'all');
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (state.syncToTop) state.syncToTop();
@@ -1384,7 +1707,17 @@
       renderSearch(t, q);
     }
     else if (seg === 'history') { updateCrumb('记录', 'HISTORY'); renderHistory(t); }
-    else if (seg === 'detail') { updateCrumb('影片', 'DETAIL'); renderDetail(t, r.parts[1], r.parts[2]); }
+    else if (seg === 'vip') {
+      const q = (r.q.get('q') || '').trim();
+      if (r.parts[1] === 'search') { updateCrumb('VIP 搜索', 'PRIVATE SEARCH'); renderVipSearch(t, q); }
+      else if (r.parts[1] === 'c' && r.parts[2]) { updateCrumb('VIP', 'PRIVATE ARCHIVE'); renderVipBrowse(t, r.parts[2]); }
+      else { updateCrumb('VIP', 'PRIVATE ARCHIVE'); renderVipBrowse(t, 'all'); }
+    }
+    else if (seg === 'detail') {
+      if (r.parts[1] === 'vip') updateCrumb('VIP 影片', 'PRIVATE ARCHIVE');
+      else updateCrumb('影片', 'DETAIL');
+      renderDetail(t, r.parts[1], r.parts[2]);
+    }
     else { location.hash = '#/home'; }
     paintStatus();
   }
@@ -1463,8 +1796,9 @@
     $('#globalSearch').addEventListener('submit', (e) => {
       e.preventDefault();
       const q = $('#globalSearchInput').value.trim();
-      if (q) location.hash = '#/search?q=' + encodeURIComponent(q);
-      else location.hash = '#/search';
+      const vipCtx = inVipLocation();
+      if (q) location.hash = (vipCtx ? '#/vip/search?q=' : '#/search?q=') + encodeURIComponent(q);
+      else location.hash = vipCtx ? '#/vip/search' : '#/search';
     });
     $('#globalSearchInput').addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.target.value = ''; e.target.blur(); }
@@ -1496,6 +1830,12 @@
     });
 
     document.addEventListener('click', (e) => {
+      const vlo = e.target.closest('[data-vip-logout]');
+      if (vlo) {
+        e.preventDefault();
+        vipLogout();
+        return;
+      }
       const hdelEarly = e.target.closest('[data-history-del]');
       if (hdelEarly) {
         e.preventDefault(); e.stopPropagation();
@@ -1527,6 +1867,7 @@
         const key = resume.dataset.resume;
         const entry = Store.history().find((h) => h.key === key);
         const item = entry && entry.snapshot ? entry.snapshot : findItem(key);
+        if (item && item.source === 'vip' && !vipAuthed()) { location.hash = '#/vip'; return; }
         if (item) playItem(item, Number(resume.dataset.g) || 0, Number(resume.dataset.e) || 0, Number(resume.dataset.time) || 0);
         return;
       }
@@ -1542,6 +1883,7 @@
       if (more) {
         if (more.dataset.loadmore === 'browse') loadMoreBrowse(state.token);
         else if (more.dataset.loadmore === 'search') loadMoreSearch(state.token);
+        else if (more.dataset.loadmore === 'vip') loadMoreVip(state.token);
         return;
       }
       const copy = e.target.closest('[data-copy]');
@@ -1610,6 +1952,20 @@
 
     // page search form (delegated submit)
     document.addEventListener('submit', (e) => {
+      if (e.target.id === 'vipLoginForm') {
+        e.preventDefault();
+        vipHandleLogin(e.target);
+        return;
+      }
+      if (e.target.id === 'vipSearchForm') {
+        e.preventDefault();
+        const input = $('#vipSearchInput');
+        const q = input ? input.value.trim() : '';
+        const onVipSearch = location.hash.indexOf('#/vip/search') === 0;
+        if (q) location.hash = '#/vip/search?q=' + encodeURIComponent(q);
+        else location.hash = onVipSearch ? '#/vip/search' : '#/vip';
+        return;
+      }
       if (e.target.id === 'pageSearchForm') {
         e.preventDefault();
         const input = $('#pageSearchInput');
@@ -1629,6 +1985,8 @@
   }
 
   function logout() {
+    vipForgetSession();
+    Api.vipClearCache();
     MJAuth.logout().finally(() => { location.replace('/'); });
   }
 

@@ -18,12 +18,15 @@
     try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (_) { return false; }
   }
 
+  function isPublicSource(id) {
+    return MJ.SOURCES.some((s) => s.id === id);
+  }
   function getSource() {
     const v = localStorage.getItem(K.source);
-    return MJ.SOURCE_MAP[v] ? v : 'lz';
+    return isPublicSource(v) ? v : 'lz';
   }
   function setSource(id) {
-    if (MJ.SOURCE_MAP[id]) { try { localStorage.setItem(K.source, id); } catch (_) {} }
+    if (isPublicSource(id)) { try { localStorage.setItem(K.source, id); } catch (_) {} }
   }
 
   function history() {
