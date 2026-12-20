@@ -57,6 +57,7 @@ SOURCES = {
     "jl": {"url": "https://api.juliang.live/api/provide/vod/", "kind": "json", "pagesize": 100, "workers": 12},
     "mj": {"url": "https://mujiziyuan00.com/api.php/provide/vod/", "kind": "xml", "pagesize": 100, "workers": 6,
            "params": {"at": "xml"}},
+    "yh": {"url": "https://api.apiyhzy.com/api.php/provide/vod/", "kind": "json", "pagesize": 100, "workers": 16},
 }
 
 _tls = threading.local()

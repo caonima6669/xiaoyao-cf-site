@@ -107,6 +107,12 @@
       format: 'xml', detail: 'ac=detail&at=xml&ids=', timeout: 18000,
       color: '#f9a8d4', note: '新增 · 经典片库',
     },
+    {
+      id: 'yh', name: '樱花线路', short: '樱花', en: 'SAKURA',
+      api: 'https://api.apiyhzy.com/api.php/provide/vod/',
+      format: 'json', detail: 'ac=detail&ids=', timeout: 18000,
+      color: '#fb7fb3', note: '新增 · 更新快',
+    },
   ];
 
   const SOURCE_MAP = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
@@ -260,6 +266,43 @@
     });
   });
 
+  // 樱花线路(yh) 分类类型ID（API ac=list）：电影 1/6-12/20/22/34，剧集 2/13-16/23-25，综艺 3/26-29，动漫 4/30-33，纪录 21
+  const YH_IDS = {
+    all: [],
+    movie: {
+      ids: [1, 6, 7, 8, 9, 10, 11, 12, 20, 22, 34],
+      subs: {
+        action: [6], comedy: [7], romance: [8], scifi: [9], horror: [10], drama: [11, 20], war: [12],
+        docfilm: [], animation: [22], ethic: [34],
+      },
+    },
+    tv: {
+      ids: [2, 13, 14, 15, 16, 23, 24, 25],
+      subs: { mainland: [13], hktw: [14, 15], jpk: [16, 23], western: [24], thai: [], overseas: [25] },
+    },
+    variety: {
+      ids: [3, 26, 27, 28, 29],
+      subs: { mainland: [26], hktw: [28], jpk: [27], western: [29] },
+    },
+    anime: {
+      ids: [4, 30, 31, 32, 33],
+      subs: { domestic: [30], jpk: [31], western: [32], hktw: [], overseas: [33], ai: [] },
+    },
+    short: { ids: [], subs: {} },
+    sports: { ids: [], subs: {} },
+    doc: { ids: [21], subs: {} },
+  };
+  CATEGORIES.forEach((c) => {
+    const conf = YH_IDS[c.key];
+    if (!conf) return;
+    c.ids = c.ids || {};
+    c.ids.yh = Array.isArray(conf) ? conf : conf.ids;
+    (c.subs || []).forEach((sub) => {
+      sub.ids = sub.ids || {};
+      sub.ids.yh = (conf.subs && conf.subs[sub.key]) || [];
+    });
+  });
+
   // SUBO (sub) type ids.
   const SUB_IDS = {
     all: { ids: [], subs: {} },
@@ -302,7 +345,7 @@
   // 全站不再屏蔽任何分类/关键词（伦理、福利、解说、预告均正常入库）
   const BLOCK_WORDS = /$^/;
   const BLOCK_IDS = {
-    lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], sub: [], jy: [], bf: [], kc: [], mg: [], zy: [], jl: [], mj: [],
+    lz: [], ff: [], yy: [], hy: [], ry: [], bd: [], hh: [], sub: [], jy: [], bf: [], kc: [], mg: [], zy: [], jl: [], mj: [], yh: [],
   };
 
 
