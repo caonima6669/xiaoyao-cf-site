@@ -288,3 +288,77 @@ body.is-vip .subbar .crumb i{color:#5d5443!important}
   body.is-vip .vip-gate-card{width:100%;max-width:420px}
   body.is-vip .app-foot{display:none!important}
 }
+
+/* =========================================================
+   未登录伪装页：误入还没开发完的页面（运维已跑路）
+   ========================================================= */
+.vip-gate-card.vip-ops-card{
+  text-align:left;padding:24px 26px 22px;width:min(452px,100%);
+  border-color:rgba(227,192,124,.22);
+  background:
+    radial-gradient(380px 160px at 88% -12%,rgba(227,192,124,.12),transparent 70%),
+    linear-gradient(165deg,#14161d 0%,#0a0c10 100%);
+  box-shadow:0 30px 80px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);
+}
+.vip-gate-card.vip-ops-card::before{left:8%;right:8%;opacity:.7}
+.vip-ops-top{
+  display:flex;align-items:center;gap:8px;color:#928873;font-size:10px;font-weight:800;
+  letter-spacing:.16em;white-space:nowrap;
+}
+.vip-ops-top em{
+  margin-left:auto;font-style:normal;font-size:9px;color:#d6ae63;
+  border:1px solid rgba(214,174,99,.3);border-radius:4px;padding:2px 6px;letter-spacing:.12em;
+}
+.vip-ops-dot{width:6px;height:6px;border-radius:50%;background:#d6ae63;box-shadow:0 0 0 3px rgba(214,174,99,.1)}
+.vip-ops-code{
+  font:800 62px/1 Georgia,'Times New Roman',serif;letter-spacing:-.03em;
+  color:rgba(227,192,124,.16);margin:8px 0 2px;user-select:none;
+}
+.vip-ops-card h1{
+  margin:0 0 10px!important;color:#f5ecd9!important;
+  font:700 25px/1.32 Georgia,'Songti SC','Noto Serif SC',serif!important;letter-spacing:.01em;
+}
+.vip-ops-card .vip-gate-desc{margin:0 0 18px;max-width:none;color:#a39a88;font-size:13px;line-height:1.75}
+.vip-ops-board{
+  border:1px solid rgba(227,192,124,.16);border-radius:12px;
+  background:rgba(255,255,255,.028);padding:2px 13px;margin:0 0 18px;
+}
+.vip-ops-board>div{
+  display:flex;align-items:baseline;justify-content:space-between;gap:16px;
+  padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:12.5px;line-height:1.45;
+}
+.vip-ops-board>div:last-child{border-bottom:0}
+.vip-ops-board span{flex:0 0 auto;color:#847c6d}
+.vip-ops-board b{color:#e6d6b6;font-weight:600;text-align:right}
+.vip-ops-board b.is-warn{color:#e6b465}
+.vip-ops-back{
+  display:flex;align-items:center;justify-content:center;height:44px;border-radius:11px;
+  text-decoration:none!important;color:#1b1305!important;font-size:14px;font-weight:800;letter-spacing:.03em;
+  background:linear-gradient(135deg,#f4dda6 0%,#ca9644 100%);
+  box-shadow:0 8px 20px rgba(196,145,69,.18);
+}
+.vip-ops-back:hover{filter:brightness(1.05);color:#1b1305!important}
+.vip-ops-foot{
+  display:flex;align-items:center;justify-content:center;gap:5px;margin-top:14px;
+  color:#696256;font-size:11.5px;line-height:1.4;
+}
+.vip-ops-signin-toggle{
+  border:0;background:none;padding:0;margin:0;color:#93866d;font:inherit;
+  text-decoration:underline;text-underline-offset:2px;cursor:pointer;
+}
+.vip-ops-signin-toggle:hover{color:#d6b474}
+.vip-ops-signin{margin-top:16px;padding-top:14px;border-top:1px dashed rgba(227,192,124,.2)}
+.vip-ops-signin[hidden]{display:none!important}
+.vip-ops-signin-head{font-size:11px;font-weight:800;letter-spacing:.18em;color:#c8a76a;margin-bottom:2px;text-align:center}
+.vip-ops-signin label{margin:10px 0 5px;color:#bdae92;font-size:11.5px}
+.vip-ops-signin input{height:42px;background:rgba(255,255,255,.055)}
+.vip-ops-signin .vip-login-btn{height:44px;margin-top:6px;font-size:14px}
+.vip-ops-signin .vip-login-err{margin-top:8px}
+
+@media (max-width:900px){
+  .vip-gate-card.vip-ops-card{padding:22px 18px 20px;border-radius:20px}
+  .vip-ops-code{font-size:52px;margin-top:6px}
+  .vip-ops-card h1{font-size:22px}
+  .vip-ops-board>div{font-size:12px;gap:10px;padding:8px 0}
+  .vip-ops-foot{margin-top:12px}
+}
