@@ -6,7 +6,7 @@
 
   const { SOURCES, SOURCE_MAP, CATEGORIES, BLOCK_WORDS, BLOCK_IDS, COMMENTARY_IDS, COMMENTARY_RE, COMMENTARY_TITLE_RE, classifyType } = MJ;
   /* 静态数据版本：data/ 下的 JSON 有变化时随发版一起 bump，绕开边缘/浏览器旧缓存 */
-  const DATA_V = '20261220be';
+  const DATA_V = '20261220bf';
   const dv = (url) => url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
   const itemCache = new Map();
   const status = {};
@@ -1023,6 +1023,11 @@
     return { ok: true, q: query, total: hits.length, items, partial, failed, truncated: hits.length > VIP_SEARCH_LIMIT };
   }
 
+  // VIP 搜索结果合并用：NFKC 归一、去空白/符号/emoji，只按片名归并（年份字段各线路经常缺失或不一致）
+  function vipMergeTitleKey(title) {
+    return String(title || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  }
+
   async function vipSearchAll(q, onProgress) {
     const query = String(q || '').trim();
     const empty = { ok: true, q: query, total: 0, items: [], partial: false, failed: 0, lines: VIP_LINES.length };
@@ -1072,14 +1077,28 @@
       total += Number(r.total) || 0;
       partial = partial || !!r.partial;
       (r.items || []).forEach((it) => {
-        const key = titleKey(it.name) + '|' + String(it.year || '');
+        const mk = vipMergeTitleKey(it.name);
+        const key = mk || ('id:' + lid + ':' + String(it.id || ''));
+        const ref = {
+          lineId: String(lid),
+          id: String(it.id || ''),
+          name: it.name || '',
+          year: String(it.year || ''),
+          pic: it.pic || '',
+        };
         const cur = merged.get(key);
         if (!cur) {
-          merged.set(key, { ...it, lineIds: [lid] });
-        } else if (cur.lineIds.indexOf(lid) < 0) {
-          cur.lineIds.push(lid);
-          cur.lines = cur.lineIds.length;
+          merged.set(key, { ...it, lineIds: [String(lid)], lineSources: [ref] });
+          return;
         }
+        if (!cur.lineSources.some((x) => x.lineId === ref.lineId && x.id === ref.id)) cur.lineSources.push(ref);
+        if (cur.lineIds.indexOf(String(lid)) < 0) cur.lineIds.push(String(lid));
+        // 用同片其它线路补齐首条缺失的年份/海报/类型，避免合并后展示残缺
+        if (!cur.pic && it.pic) cur.pic = it.pic;
+        if (!cur.year && it.year) cur.year = String(it.year);
+        if (!cur.typeName && it.typeName) cur.typeName = it.typeName;
+        if (!cur.remarks && it.remarks) cur.remarks = it.remarks;
+        if (!cur.updatedAt && it.updatedAt) cur.updatedAt = it.updatedAt;
       });
     });
     if (onProgress) {
@@ -1088,6 +1107,18 @@
       onProgress({ done, chunks, total });
     }
     const allItems = [...merged.values()];
+    // 搜索合并出来的片源信息写回条目缓存，详情页点开后可直接按合并片源加载，不再只靠标题索引/年份匹配
+    allItems.forEach((it) => {
+      if (it.lineIds && it.lineIds.length > 1) it.lines = it.lineIds.length;
+      else delete it.lines;
+      const cached = vipItemCache.get(it.key);
+      if (cached) {
+        cached.lineIds = it.lineIds;
+        cached.lineSources = it.lineSources;
+        if (it.lines) cached.lines = it.lines;
+        else delete cached.lines;
+      }
+    });
     const truncated = allItems.length > VIP_GLOBAL_LIMIT;
     const items = truncated ? allItems.slice(0, VIP_GLOBAL_LIMIT) : allItems;
     return { ok: true, q: query, total, items, partial, failed, lines: VIP_LINES.length, truncated, merged: allItems.length };

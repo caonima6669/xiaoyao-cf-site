@@ -1731,12 +1731,32 @@ function vipHeroHtml(meta, opts) {
     // 已经通过本地缓存/上一轮自动匹配加进来的线路也算“存在其它线路”，手动按钮再点时提示已全部匹配而不是“没找到”
     let hasMatch = d.groups.length > 1;
     if (vipMode) {
-      // VIP 只查 VIP-only 轻量匹配索引（一次小请求），再按命中的线路取详情，不扫全文索引、不碰普通匹配索引
+      // 搜索结果里已经合并好的同片 VIP 片源优先直接使用，避免年份缺失/不一致或标题带符号时匹配索引漏掉
+      const mergedSources = Array.isArray(d.item.lineSources) ? d.item.lineSources : [];
+      const seenTargets = new Set();
+      const addVipTarget = (lineId, id) => {
+        const lid = String(lineId || '');
+        const sid = String(id || '');
+        if (!lid || !sid || !SOURCE_MAP[lid]) return;
+        if (lid === String(d.item.source) && sid === String(d.item.id)) return;
+        const k = lid + ':' + sid;
+        if (seenTargets.has(k)) return;
+        seenTargets.add(k);
+        vipTargets.push({ lineId: lid, id: sid });
+      };
+      mergedSources.forEach((x) => addVipTarget(x.lineId, x.id));
+      // 没在本次搜索里出现的线路，再走 VIP-only 轻量匹配索引补齐（一次小请求，不碰普通线路）
+      const coveredLines = new Set([String(d.item.source)]);
+      vipTargets.forEach((x) => coveredLines.add(String(x.lineId)));
       try {
         const matches = await Api.vipMatches(d.item.source, d.item);
-        vipTargets = (matches || []).filter((m) => !localMatched.has(String(m.lineId)));
-        if (vipTargets.length) hasMatch = true;
-      } catch (_) { vipTargets = []; }
+        (matches || []).forEach((m) => {
+          if (coveredLines.has(String(m.lineId))) return;
+          addVipTarget(m.lineId, m.id);
+          coveredLines.add(String(m.lineId));
+        });
+      } catch (_) {}
+      if (vipTargets.length) hasMatch = true;
     } else {
       // 匹配索引是构建期从全量 detail 桶生成的，search:false 的线路（如优质）同样能匹配，不再排除
       targets = SOURCES.filter((src) => src.id !== d.item.source && !localMatched.has(src.id));
