@@ -21,6 +21,18 @@
 - 来源：Google Fonts / Fontsource
 - 许可：SIL Open Font License 1.1
 
+## Noto Serif CJK SC
+
+- 文件：`assets/gate/fonts/gate-serif-black.woff2`、`assets/gate/fonts/gate-serif-regular.woff2`（按门禁页用字子集化）
+- 来源：Noto Serif CJK SC
+- 许可：SIL Open Font License 1.1
+- 用途：门禁页本地标题与按钮字体，运行时不请求外部字体
+
+## 门禁页背景素材
+
+- 文件：`assets/gate/themes/t1-pc.webp` ~ `t5-pc.webp`、`t1-m.webp` ~ `t5-m.webp`
+- 说明：为 AI 生成的虚构场景与成年人物视觉素材，仅作门禁页每日主题背景使用。
+
 ## 图片素材
 
 - `assets/img/portrait.webp`、`work-mono.webp`、`work-aura.webp`、`work-field.webp` 为 AI 生成的虚构设计师作品集占位素材，不指向真实人物或真实项目。
