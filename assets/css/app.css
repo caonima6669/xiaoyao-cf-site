@@ -653,8 +653,9 @@ body:has(.filter-bar) .subbar-links{display:none}
   position:absolute;left:0;right:0;top:0;z-index:12;display:flex;align-items:center;gap:16px;padding:16px 24px 34px;
   background:linear-gradient(to bottom,rgba(0,0,0,.8),transparent);transition:opacity .32s;
 }
-.pl-back{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.72);font-size:12px}
-.pl-back svg{width:18px;height:18px}
+.pl-root .pl-back{display:flex;align-items:center;gap:6px;width:auto;height:34px;padding:0 8px;white-space:nowrap;flex:none;color:rgba(255,255,255,.72);font-size:12px}
+.pl-back span{white-space:nowrap;line-height:1}
+.pl-back svg{width:18px;height:18px;flex:none}
 .pl-back:hover{color:var(--accent)}
 .pl-heading{min-width:0;flex:1;text-align:center}
 .pl-heading h2{margin:0;font-size:clamp(15px,1.6vw,19px);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
