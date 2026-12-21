@@ -107,7 +107,7 @@ html[data-skin="15"] .subbar-links a:hover,html[data-skin="15"] .subbar-links a.
 
 /* ================= 容器 ================= */
 html[data-skin="15"] #view{max-width:1428px!important;padding:18px 44px 56px!important}
-html[data-skin="15"] #view:has(> .mq-sec){max-width:1428px!important;padding:0 44px!important;margin:0 auto!important}
+html[data-skin="15"] #view:has(> .home-rows){max-width:1428px!important;width:100%!important;padding:18px 0 56px!important;margin:0 auto!important}
 html[data-skin="15"] #view:has(> .detail){padding:0!important;max-width:none!important}
 
 /* ================= 首页 · 推荐片单放映带 ================= */
@@ -165,6 +165,7 @@ html[data-skin="15"] .mq-name{
 /* ================= 首页 · 分类片单 ================= */
 html[data-skin="15"] .home-rows{max-width:1428px!important;width:100%!important;margin:0 auto!important;padding:0 44px!important;gap:0!important}
 html[data-skin="15"] .home-row{margin-top:42px}
+html[data-skin="15"] .home-rows>.home-row:first-child{margin-top:0}
 html[data-skin="15"] .home-row .sec-head{
   margin:0 0 18px!important;padding:0 0 13px!important;border-bottom:1px solid var(--sk-line)!important;align-items:flex-end!important;
 }
@@ -497,7 +498,7 @@ html[data-skin="15"] .search-status{color:rgba(240,235,225,.55)!important;font-f
   html[data-skin="15"] .subbar-links{gap:2px!important}
   html[data-skin="15"] .subbar-links a{font-size:11px!important;letter-spacing:1.4px!important}
   html[data-skin="15"] #view{padding:14px 16px 44px!important}
-  html[data-skin="15"] #view:has(> .mq-sec){padding:0 16px!important}
+  html[data-skin="15"] #view:has(> .home-rows){padding:14px 0 44px!important}
   html[data-skin="15"] .mq-sec{margin:14px 0 0!important;padding:18px 16px 18px!important}
   html[data-skin="15"] .mq-sec .sec-head{padding:0 0 12px!important;margin-bottom:12px!important}
   html[data-skin="15"] .sec-k{font-size:8px!important;letter-spacing:2.4px!important;margin-bottom:6px!important}
@@ -509,6 +510,7 @@ html[data-skin="15"] .search-status{color:rgba(240,235,225,.55)!important;font-f
   html[data-skin="15"] .mq-badge{left:6px!important;top:6px!important;height:18px;line-height:16px!important;font-size:7px!important;padding:0 4px!important}
   html[data-skin="15"] .home-rows{padding:0 16px!important}
   html[data-skin="15"] .home-row{margin-top:28px}
+  html[data-skin="15"] .home-rows>.home-row:first-child{margin-top:0}
   html[data-skin="15"] .home-row .sec-head{margin:0 0 12px!important;padding:0 0 10px!important}
   html[data-skin="15"] .home-row .sec-head h2{font-size:19px!important;letter-spacing:4px!important}
   html[data-skin="15"] .sec-cnt,html[data-skin="15"] .sec-count{font-size:10px!important}
