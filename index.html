@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-gate="t1">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#071426" id="themeColor">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>逍遥在线 · 会员门禁</title>
@@ -900,7 +900,21 @@ html[data-gate="t5"] .mute{color:#154b37;background:rgba(255,255,255,.58);border
 })();
 </script>
 <script>
-if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=202612231136').catch(function () {}); }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=202612231156').catch(function () {}); }); }
+</script>
+<script>
+(function(){
+  try{
+    if (window.visualViewport && window.visualViewport.scale < 0.95 && !sessionStorage.getItem('xyZoomReset')) {
+      sessionStorage.setItem('xyZoomReset', '1');
+      window.visualViewport.addEventListener('resize', function(){ if (window.visualViewport.scale < 0.95) location.reload(); }, {once:true});
+      location.reload(); return;
+    }
+  }catch(e){}
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('touchmove', function(e){ if (e.touches && e.touches.length > 1) e.preventDefault(); }, {passive:false});
+  try{ document.documentElement.style.webkitTextSizeAdjust = '100%'; }catch(e){}
+})();
 </script>
 </body>
 </html>
