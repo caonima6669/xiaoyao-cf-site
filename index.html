@@ -581,21 +581,21 @@ html[data-gate="t5"] .mute{color:#154b37;background:rgba(255,255,255,.58);border
   html[data-gate="t1"] .glass{
     background:
       radial-gradient(92% 56% at 20% 0%, rgba(158,236,255,.22) 0%, rgba(158,236,255,0) 64%),
-      linear-gradient(155deg, rgba(37,77,108,.30) 0%, rgba(19,48,79,.25) 50%, rgba(10,27,51,.34) 100%);
+      linear-gradient(155deg, rgba(37,77,108,.10) 0%, rgba(19,48,79,.06) 50%, rgba(10,27,51,.12) 100%);
     border-color:rgba(170,238,245,.62);
     border-radius:26px;
   }
   html[data-gate="t2"] .glass{
     background:
       radial-gradient(92% 56% at 50% 0%, rgba(255,213,156,.16) 0%, rgba(255,213,156,0) 64%),
-      linear-gradient(155deg, rgba(78,57,37,.32) 0%, rgba(43,32,22,.28) 44%, rgba(15,14,13,.42) 100%);
+      linear-gradient(155deg, rgba(78,57,37,.12) 0%, rgba(43,32,22,.09) 44%, rgba(15,14,13,.16) 100%);
     border-color:rgba(240,203,141,.62);
     border-radius:22px;
   }
   html[data-gate="t3"] .glass{
     background:
       radial-gradient(110% 76% at 82% 104%, rgba(117,12,14,.20) 0%, rgba(117,12,14,0) 62%),
-      linear-gradient(158deg, rgba(30,23,21,.32) 0%, rgba(12,10,10,.30) 52%, rgba(7,6,7,.42) 100%);
+      linear-gradient(158deg, rgba(30,23,21,.12) 0%, rgba(12,10,10,.10) 52%, rgba(7,6,7,.18) 100%);
     border-color:rgba(205,165,94,.60);
     border-radius:4px;padding:32px 20px 28px;
   }
@@ -606,21 +606,36 @@ html[data-gate="t5"] .mute{color:#154b37;background:rgba(255,255,255,.58);border
   html[data-gate="t4"] .glass{
     background:
       radial-gradient(95% 62% at 15% 0%, rgba(255,255,255,.30) 0%, rgba(255,255,255,0) 68%),
-      linear-gradient(140deg, rgba(255,255,255,.30) 0%, rgba(236,247,255,.25) 56%, rgba(214,234,255,.22) 100%);
+      linear-gradient(140deg, rgba(255,255,255,.16) 0%, rgba(236,247,255,.10) 56%, rgba(214,234,255,.06) 100%);
     border-color:rgba(23,93,208,.60);
     border-radius:28px;
   }
   html[data-gate="t5"] .glass{
     background:
       radial-gradient(95% 62% at 15% 0%, rgba(255,255,255,.28) 0%, rgba(255,255,255,0) 68%),
-      linear-gradient(140deg, rgba(253,255,254,.28) 0%, rgba(235,249,242,.24) 56%, rgba(214,238,227,.22) 100%);
+      linear-gradient(140deg, rgba(253,255,254,.14) 0%, rgba(235,249,242,.09) 56%, rgba(214,238,227,.06) 100%);
     border-color:rgba(222,243,233,.84);
     border-radius:28px;
   }
   html[data-gate] .glass{
-    -webkit-backdrop-filter:blur(14px) saturate(1.16);backdrop-filter:blur(14px) saturate(1.16);
-    box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.42);
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+    border-color:rgba(255,255,255,.46);
+    box-shadow:0 16px 36px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.50),inset 0 0 0 1px rgba(255,255,255,.14);
   }
+  html[data-gate] .glass::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    padding:16px;
+    -webkit-backdrop-filter:blur(22px) saturate(1.22);backdrop-filter:blur(22px) saturate(1.22);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;
+    background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,0) 40%,rgba(255,255,255,.06));
+  }
+  html[data-gate] .field{background:rgba(255,255,255,.10);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);}
+  html[data-gate="t1"] .field{background:rgba(6,24,41,.20);border-color:rgba(190,245,250,.58);}
+  html[data-gate="t2"] .field{background:rgba(19,16,13,.20);border-color:rgba(247,210,153,.58);}
+  html[data-gate="t3"] .field{background:rgba(10,8,8,.24);border-color:rgba(212,169,96,.55);}
+  html[data-gate="t4"] .field{background:rgba(255,255,255,.34);border-color:rgba(110,158,224,.60);}
+  html[data-gate="t5"] .field{background:rgba(255,255,252,.30);border-color:rgba(162,207,187,.70);}
 }
 
 /* 高度很矮的横屏手机：按桌面布局缩放 */
@@ -900,7 +915,7 @@ html[data-gate="t5"] .mute{color:#154b37;background:rgba(255,255,255,.58);border
 })();
 </script>
 <script>
-if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=202612231210').catch(function () {}); }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=202612231220').catch(function () {}); }); }
 </script>
 <script>
 (function(){
