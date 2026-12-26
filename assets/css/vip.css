@@ -404,3 +404,9 @@ body.is-vip .subbar .crumb i{color:#5d5443!important}
   .vip-ops-board>div{font-size:12px;gap:10px;padding:8px 0}
   .vip-ops-foot{margin-top:12px}
 }
+/* 修复：VIP 片库在 43/48/49/50/51/54 等新皮肤下片名被浅色主题规则压成深色（暗底黑字看不清），强制改回浅色 */
+html body.is-vip .vip-page .pcard-title{color:#f6efe0!important}
+html body.is-vip .vip-page .pcard-title:hover{color:#f0d49a!important}
+html body.is-vip .vip-page .pcard-sub{color:#b7ab95!important}
+html body.is-vip .vip-page .s-row-main b{color:#f5ecdc!important}
+html body.is-vip .vip-page .s-row-main small{color:#b7ab95!important}
