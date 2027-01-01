@@ -51,9 +51,9 @@ CACHE_ENV = {
     "vip4": "VIP4_CACHE_DIR", "vip5": "VIP5_CACHE_DIR", "vip10": "VIP10_CACHE_DIR",
 }
 # 每条线抓源最多给多少秒（到点就跳过该线，留着缓存下次接着抓）
-# vip4 页数多（2347 页），只要一直在下就给跑到 40 分钟；其余线路 3 分钟不办事直接跳过
+# 所有线路统一 3 分钟上限（含 vip4），不办事/抓不完直接跳过，下次有缓存再接着补
 LINE_TIMEOUT = {
-    "vip": 180, "vip2": 180, "vip3": 180, "vip4": 2400, "vip5": 180, "vip10": 180,
+    "vip": 180, "vip2": 180, "vip3": 180, "vip4": 180, "vip5": 180, "vip10": 180,
 }
 # 超过 3 分钟没有新页落盘（没动静/源站不让更）立刻掐掉跳过，不等长超时
 STALL_TIMEOUT = int(os.environ.get("VIP_STALL_TIMEOUT", "180"))
