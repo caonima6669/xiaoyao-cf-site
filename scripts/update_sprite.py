@@ -225,34 +225,56 @@ def _apply(cand, meta, entries, stats):
         return {}, stats
 
     # 3) 下载新海报（失败就不要了，前端自动回退原图直连）
-    with ThreadPoolExecutor(max_workers=12) as ex:
-        thumbs = list(ex.map(lambda x: load_thumb(x[1]), new))
-    ok = [(new[i][0], new[i][1], thumbs[i]) for i in range(len(new)) if thumbs[i] is not None]
-    stats["ok"] = len(ok)
-    stats["fail"] = len(new) - len(ok)
-    log(f"sprite: downloaded {len(ok)}/{len(new)}")
-    if not ok:
-        return {}, stats
-
-    # 4) 排槽 + 拼 sheet（每天从新 sheet 开始；旧 sheet 不动）
+    # 分批下载 + 满 100 格就立即拼成一张 sheet，只保留当前这一张的缩略图，避免几万张图一起占内存
     try:
         st = json.loads(open(STATE, encoding="utf-8").read())
     except Exception:  # noqa: BLE001
         st = {}
     next_sheet = int(st.get("next_sheet") or 25481)
-    sheets = {}
-    for i, (h, u, th) in enumerate(ok):
-        sheet = next_sheet + i // PER
-        sheets.setdefault(sheet, []).append((i % PER, th))
+    dl_workers = max(1, int(os.environ.get("SPRITE_DL_WORKERS", "16")))
+    dl_chunk = 600
+    total_new = len(new)
+    ok_slots = []          # (hash, slot)
     sheet_bytes = {}
-    for sheet, cells in sheets.items():
+    pending = []           # (hash, thumb)
+    sheet_no = next_sheet
+
+    def flush_sheet():
+        nonlocal sheet_no
+        if not pending:
+            return
         canvas = Image.new("RGB", (TW * 10, TH * 10), (24, 24, 24))
-        for k, im in cells:
-            canvas.paste(im, ((k % 10) * TW, (k // 10) * TH))
+        for k, (h, th) in enumerate(pending):
+            canvas.paste(th, ((k % 10) * TW, (k // 10) * TH))
+            ok_slots.append((h, sheet_no * PER + k))
         bio = io.BytesIO()
         canvas.save(bio, "WEBP", quality=78)
-        sheet_bytes["s%05d.webp" % sheet] = bio.getvalue()
+        sheet_bytes["s%05d.webp" % sheet_no] = bio.getvalue()
+        sheet_no += 1
+        pending.clear()
+
+    ok_n = 0
+    for start in range(0, total_new, dl_chunk):
+        batch = new[start:start + dl_chunk]
+        with ThreadPoolExecutor(max_workers=dl_workers) as ex:
+            thumbs = list(ex.map(lambda x: load_thumb(x[1]), batch))
+        for (h, _u), th in zip(batch, thumbs):
+            if th is None:
+                continue
+            ok_n += 1
+            pending.append((h, th))
+            if len(pending) >= PER:
+                flush_sheet()
+        del thumbs
+        if start and (start // dl_chunk) % 5 == 0:
+            log(f"sprite: download {min(start + dl_chunk, total_new)}/{total_new} ok={ok_n} sheets={len(sheet_bytes)}")
+    flush_sheet()
+    stats["ok"] = ok_n
+    stats["fail"] = total_new - ok_n
     stats["sheets"] = len(sheet_bytes)
+    log(f"sprite: downloaded {ok_n}/{total_new}")
+    if not ok_slots:
+        return {}, stats
 
     # 5) 选当前 covers 项目：老仓 manifest 行数到阈值(19,900)就冻结，新 sheet 改传预建的新 covers3
     split_st = split_state.load()
@@ -306,23 +328,21 @@ def _apply(cand, meta, entries, stats):
     # 6) 索引桶 + meta → 交给 update_site 并进 xiaoyao 的部署
     changed = {}
     touched = set()
-    for i, (h, u, th) in enumerate(ok):
-        sheet = next_sheet + i // PER
-        slot = sheet * PER + (i % PER)
+    for h, slot in ok_slots:
         bk = h >> 20
         pairs_by_bucket[bk].append((h, slot))
         touched.add(bk)
     for bk in touched:
         changed["data/sprite/b%03x.bin" % bk] = build_bin(pairs_by_bucket[bk])
-    meta["entries"] = entries + len(ok)
+    meta["entries"] = entries + len(ok_slots)
     meta["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S+08:00", time.localtime(time.time() + 8 * 3600))
     changed["data/sprite/meta.json"] = json.dumps(meta, separators=(",", ":")).encode("utf-8")
 
-    used_sheets = (len(ok) + PER - 1) // PER
+    used_sheets = (len(ok_slots) + PER - 1) // PER
     st = {"next_sheet": next_sheet + used_sheets, "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
     with open(STATE, "w", encoding="utf-8") as f:
         json.dump(st, f)
     stats["next_sheet"] = st["next_sheet"]
-    log(f"sprite: +{len(ok)} posters -> {used_sheets} sheets "
+    log(f"sprite: +{len(ok_slots)} posters -> {used_sheets} sheets "
         f"(s{next_sheet:05d}..s{next_sheet + used_sheets - 1:05d}), next_sheet={st['next_sheet']}")
     return changed, stats
