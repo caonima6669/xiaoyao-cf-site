@@ -17,6 +17,10 @@ import uuid
 import requests
 
 API = "https://api.cloudflare.com/client/v4"
+
+_UPLOAD_SESS = requests.Session()
+_UPLOAD_ADAPTER = requests.adapters.HTTPAdapter(pool_connections=64, pool_maxsize=64)
+_UPLOAD_SESS.mount("https://", _UPLOAD_ADAPTER)
 BRANCH = "main"
 
 _CT_FIX = {".mp3": "audio/mpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".json": "application/json",
@@ -122,9 +126,9 @@ class CF:
     def upload(self, jwt, rel, h, data):
         b64 = base64.b64encode(data).decode("ascii")
         payload = [{"key": h, "value": b64, "metadata": {"contentType": content_type(rel)}, "base64": True}]
-        r = requests.post(API + "/pages/assets/upload",
-                          headers={"Authorization": "Bearer " + jwt, "Content-Type": "application/json"},
-                          data=json.dumps(payload).encode("utf-8"), timeout=600)
+        r = _UPLOAD_SESS.post(API + "/pages/assets/upload",
+                              headers={"Authorization": "Bearer " + jwt, "Content-Type": "application/json"},
+                              data=json.dumps(payload).encode("utf-8"), timeout=600)
         if r.status_code != 200:
             raise RuntimeError(f"upload {rel} -> {r.status_code} {r.text[:300]}")
 

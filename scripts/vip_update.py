@@ -144,7 +144,8 @@ def deploy_project(cf, project, dist):
         special["_headers"] = open(hp, "rb").read()
     msg = time.strftime(f"A号 VIP {project} 自动更新 %Y-%m-%d %H:%M UTC", time.gmtime())
     deployed, _manifest, url = deploy_incremental(cf, project, manifest_path, changed, special_files=special,
-                                                   message=msg, upload_workers=12)
+                                                   message=msg,
+                                                   upload_workers=int(os.environ.get("VIP_UPLOAD_WORKERS", "12")))
     if deployed:
         log(f"{project}: deployed {url}")
     return deployed
@@ -187,7 +188,7 @@ def update_vip_sprite(lines=None):
     msg = time.strftime("A号 VIP 线路精灵图增量 %Y-%m-%d %H:%M UTC", time.gmtime())
     deployed, _man, url = deploy_incremental(cf, SITE_PROJECT, os.path.join(ROOT, "manifests", SITE_PROJECT + ".tsv.gz"),
                                               changed, special_files={"_headers": headers}, message=msg,
-                                              upload_workers=12)
+                                              upload_workers=int(os.environ.get("VIP_UPLOAD_WORKERS", "12")))
     log(f"vip sprite: {SITE_PROJECT} deployed={deployed} {url or ''}")
     return changed
 
