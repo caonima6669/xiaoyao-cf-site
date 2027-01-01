@@ -33,6 +33,9 @@ MAX_PAGES = max(1, int(os.environ.get("MAX_PAGES") or "50"))
 MAX_ITEMS = max(1, int(os.environ.get("MAX_ITEMS") or "1000"))
 CST = timezone(timedelta(hours=8))
 TODAY = datetime.now(CST).strftime("%Y-%m-%d")
+# 只抓“当天”会漏掉前一天 22 点后到零点更新的片：回看最近 LOOKBACK_DAYS 天（按 vod_id 去重原地更新，重复抓不会产生重复条目）
+LOOKBACK_DAYS = max(1, int(os.environ.get("LOOKBACK_DAYS") or "2"))
+RECENT_DATES = {(datetime.now(CST) - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(LOOKBACK_DAYS)}
 STAMP = datetime.now(CST).strftime("%Y%m%d")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
@@ -327,14 +330,14 @@ def fetch_json_today(api, source):
         total = int(doc.get("total") or total)
         batch = [it for v in (doc.get("list") or []) if (it := item_from_json(v, source))]
         dates = [item_date(it.get("vod_time")) for it in batch]
-        today_items = [it for it in batch if item_date(it.get("vod_time")) == TODAY]
+        today_items = [it for it in batch if item_date(it.get("vod_time")) in RECENT_DATES]
         print(f"{source} page {pg}: {len(batch)} items, {len(today_items)} today", file=sys.stderr)
         if not batch or not today_items:
             break
         fresh.extend(today_items)
         if len(fresh) >= MAX_ITEMS:
             break
-        if all(d != TODAY for d in dates):
+        if all(d not in RECENT_DATES for d in dates):
             break
     return fresh, total
 
@@ -357,14 +360,14 @@ def fetch_xml_today(api, source):
         nodes = root.findall(".//video")
         batch = [it for node in nodes if (it := yy_item(node, source))]
         dates = [item_date(it.get("vod_time")) for it in batch]
-        today_items = [it for it in batch if item_date(it.get("vod_time")) == TODAY]
+        today_items = [it for it in batch if item_date(it.get("vod_time")) in RECENT_DATES]
         print(f"{source} page {pg}: {len(batch)} items, {len(today_items)} today", file=sys.stderr)
         if not batch or not today_items:
             break
         fresh.extend(today_items)
         if len(fresh) >= MAX_ITEMS:
             break
-        if all(d != TODAY for d in dates):
+        if all(d not in RECENT_DATES for d in dates):
             break
     return fresh, total
 
@@ -384,10 +387,10 @@ def _yy_get_xml(api, params, tries=8):
 def fetch_yy_today(api, source):
     """yy（优质）的接口默认按 id 升序返回（第 1 页是 2022/2023 的老片），
     不能用「最新在前、遇到非今天就停」的翻页法。它支持 h=N（最近 N 小时有更新的），
-    用 h=24 拉最近一天有更新的条目，再按 TODAY 过滤。"""
+    用 h=N 拉最近 LOOKBACK_DAYS 天有更新的条目，再按 RECENT_DATES 过滤。"""
     fresh = []
     total = 0
-    base = {"ac": "videolist", "pagesize": 100, "h": 24}
+    base = {"ac": "videolist", "pagesize": 100, "h": 24 * LOOKBACK_DAYS}
     try:
         root = _yy_get_xml(api, dict(base, pg=1), tries=12)
     except Exception as e:  # noqa: BLE001
@@ -400,7 +403,7 @@ def fetch_yy_today(api, source):
     def collect(r, pg):
         nodes = r.findall(".//video")
         batch = [it for node in nodes if (it := yy_item(node, source))]
-        today_items = [it for it in batch if item_date(it.get("vod_time")) == TODAY]
+        today_items = [it for it in batch if item_date(it.get("vod_time")) in RECENT_DATES]
         print(f"{source} h24 page {pg}: {len(batch)} items, {len(today_items)} today", file=sys.stderr)
         fresh.extend(today_items)
 
