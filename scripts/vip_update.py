@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """A号 电影院 · VIP 线路独立更新（GitHub Actions 单独 workflow：vip-update.yml）
 
-跟主站「每日更新」（update.yml）完全分开的一套，只干 VIP 线路（vip/vip2/vip3/vip4/vip5）的更新；红楼 vip10 已停更（整站跑路，线上旧数据不动）：
+跟主站「每日更新」（update.yml）完全分开的一套，只干 VIP 线路（vip/vip2/vip3/vip4/vip5）的更新：
   1) 抓源：crawl_vip*.py → runner 临时缓存（不入库，actions/cache 续传）
   2) 构建：build_vip_data.py → 每条线的静态片库（list/detail/search/meta）
-  3) 部署：xiaoyao-vip（vip..vip5 一个项目）、xiaoyao-vip10、xiaoyao-vip-match（跨线匹配）
+  3) 部署：xiaoyao-vip（vip..vip5 一个项目）、xiaoyao-vip-match（跨线匹配）
      → Cloudflare Pages API 增量上传（check-missing → upload → upsert → deployment）
      → 仓库里只存 manifests/xiaoyao-vip*.tsv.gz 文本清单
   4) VIP 精灵图：VIP 线路全部封面 URL → 索引里没有的（新片）→ 下载 140×200 → 拼新 sheet
@@ -36,7 +36,6 @@ from cf_pages_api import CF, deploy_incremental, file_hash, load_manifest, log  
 WORK = os.environ.get("VIP_WORK") or os.path.join(ROOT, "_vipwork")
 PY = sys.executable
 
-# 红楼资源 vip10 整站已跑路（2027-01-01 起停更）：线上旧数据原样保留，不再抓源/构建/部署/补精灵图
 LINES = ["vip", "vip2", "vip3", "vip4", "vip5"]
 FULL_LINES = list(LINES)
 _env_lines = [x.strip() for x in (os.environ.get("VIP_LINES") or "").split(",") if x.strip()]
@@ -44,28 +43,28 @@ if _env_lines:  # 手动测试用：VIP_LINES=vip 只跑指定线路
     LINES = [l for l in LINES if l in _env_lines]
 CRAWLER = {
     "vip": "crawl_vip.py", "vip2": "crawl_vip2.py", "vip3": "crawl_vip3.py",
-    "vip4": "crawl_vip4.py", "vip5": "crawl_vip5.py", "vip10": "crawl_vip10.py",
+    "vip4": "crawl_vip4.py", "vip5": "crawl_vip5.py",
 }
 CACHE_ENV = {
     "vip": "VIP_CACHE_DIR", "vip2": "VIP2_CACHE_DIR", "vip3": "VIP3_CACHE_DIR",
-    "vip4": "VIP4_CACHE_DIR", "vip5": "VIP5_CACHE_DIR", "vip10": "VIP10_CACHE_DIR",
+    "vip4": "VIP4_CACHE_DIR", "vip5": "VIP5_CACHE_DIR",
 }
 # 每条线抓源最多给多少秒（到点就跳过该线，留着缓存下次接着抓）
 # 所有线路统一 3 分钟上限（含 vip4），不办事/抓不完直接跳过，下次有缓存再接着补
 LINE_TIMEOUT = {
-    "vip": 180, "vip2": 180, "vip3": 180, "vip4": 180, "vip5": 180, "vip10": 180,
+    "vip": 180, "vip2": 180, "vip3": 180, "vip4": 180, "vip5": 180,
 }
 # 超过 3 分钟没有新页落盘（没动静/源站不让更）立刻掐掉跳过，不等长超时
 STALL_TIMEOUT = int(os.environ.get("VIP_STALL_TIMEOUT", "180"))
 BUILD_TIMEOUT = 900
 # 每个项目：产物目录 + 源线路
-PROJECTS = [("xiaoyao-vip", ["vip", "vip2", "vip3", "vip4", "vip5"]), ("xiaoyao-vip10", ["vip10"])]
+PROJECTS = [("xiaoyao-vip", ["vip", "vip2", "vip3", "vip4", "vip5"])]
 MATCH_PROJECT = "xiaoyao-vip-match"
 SITE_PROJECT = "xiaoyao"
 
 
 def out_dir(line):
-    return os.path.join(WORK, "xiaoyao-vip10") if line == "vip10" else os.path.join(WORK, "xiaoyao-vip")
+    return os.path.join(WORK, "xiaoyao-vip")
 
 
 def cache_dir(line):
