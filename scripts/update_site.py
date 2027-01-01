@@ -101,6 +101,32 @@ def main():
         save_manifest(MANIFEST, manifest)
         log(f"removed {len(removed)} data files from manifest")
 
+    # 先更详情桶和片库分页，成功后才部署主站；避免主站先露出新片、点进去详情/片库还没就位
+    detail_ok = True
+    try:
+        import update_detail
+        update_detail.update(fresh_by_source)
+    except Exception as e:  # noqa: BLE001
+        detail_ok = False
+        log(f"!! detail update failed: {e}")
+
+    list_ok = True
+    if not detail_ok:
+        list_ok = False
+        log("!! detail failed, skip list/main deploy this run")
+    else:
+        try:
+            import update_list
+            deployed, lurl, ls = update_list.update(fresh_by_source)
+            log(f"list: +{ls['added']} rows / ~{ls['upd']} upd / {ls['files']} files; deployed={deployed} {lurl or ''}")
+        except Exception as e:  # noqa: BLE001
+            list_ok = False
+            log(f"!! list update failed: {e}")
+
+    if not (detail_ok and list_ok):
+        log("!! detail/list not complete, skip main site deploy (keep old home/catalog; next run backfills)")
+        return
+
     # 「匹配其它线路」索引：新片也要能对上（data/match/mNNN.json）
     try:
         import update_match
@@ -110,7 +136,7 @@ def main():
     except Exception as e:  # noqa: BLE001
         log(f"match update skipped: {e}")
 
-    # 每日增量精灵图：今天新片的海报 → 新 sheet 传 covers2 + 索引桶补条目（并进同一次 xiaoyao 部署）
+    # 每日增量精灵图：今天新片的海报 → 新 sheet 传 covers2 + 索引桶补条目（并进同一次主站部署）
     try:
         import update_sprite
         sc, ss = update_sprite.update(fresh_by_source)
@@ -129,21 +155,6 @@ def main():
     deployed, manifest, url = deploy_incremental(cf, PROJECT, MANIFEST, changed, special_files=special, message=msg)
     if not deployed:
         log("no changes; nothing deployed")
-
-    # 详情桶：今天的新片补进 data/<src>/dNNN.json（不补的话点新片会报「本线路没有收录这部片」）
-    try:
-        import update_detail
-        update_detail.update(fresh_by_source)
-    except Exception as e:  # noqa: BLE001
-        log(f"!! detail update failed: {e}")
-
-    # 片库分页：今天的新片插进 list/<src>/<cat>/pNNN.json（不更的话片库一直停在 12-19 的老快照）
-    try:
-        import update_list
-        deployed, lurl, ls = update_list.update(fresh_by_source)
-        log(f"list: +{ls['added']} rows / ~{ls['upd']} upd / {ls['files']} files; deployed={deployed} {lurl or ''}")
-    except Exception as e:  # noqa: BLE001
-        log(f"!! list update failed: {e}")
 
 
 def bump_version(changed):

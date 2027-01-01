@@ -34,7 +34,7 @@ MAX_ITEMS = max(1, int(os.environ.get("MAX_ITEMS") or "1000"))
 CST = timezone(timedelta(hours=8))
 TODAY = datetime.now(CST).strftime("%Y-%m-%d")
 # 只抓“当天”会漏掉前一天 22 点后到零点更新的片：回看最近 LOOKBACK_DAYS 天（按 vod_id 去重原地更新，重复抓不会产生重复条目）
-LOOKBACK_DAYS = max(1, int(os.environ.get("LOOKBACK_DAYS") or "2"))
+LOOKBACK_DAYS = max(1, int(os.environ.get("LOOKBACK_DAYS") or "3"))
 RECENT_DATES = {(datetime.now(CST) - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(LOOKBACK_DAYS)}
 STAMP = datetime.now(CST).strftime("%Y%m%d")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -320,6 +320,7 @@ def yy_item(node, source):
 def fetch_json_today(api, source):
     fresh = []
     total = 0
+    miss = 0
     for pg in range(1, MAX_PAGES + 1):
         url = api + "?" + urllib.parse.urlencode({"ac": "videolist", "pg": pg, "pagesize": 100})
         try:
@@ -332,12 +333,17 @@ def fetch_json_today(api, source):
         dates = [item_date(it.get("vod_time")) for it in batch]
         today_items = [it for it in batch if item_date(it.get("vod_time")) in RECENT_DATES]
         print(f"{source} page {pg}: {len(batch)} items, {len(today_items)} today", file=sys.stderr)
-        if not batch or not today_items:
+        if not batch:
             break
+        if not today_items:
+            # 源站排序偶发异常时，再往后看一页确认没有近期条目才停
+            miss += 1
+            if miss >= 2 or len(fresh) >= MAX_ITEMS:
+                break
+            continue
+        miss = 0
         fresh.extend(today_items)
         if len(fresh) >= MAX_ITEMS:
-            break
-        if all(d not in RECENT_DATES for d in dates):
             break
     return fresh, total
 
@@ -345,6 +351,7 @@ def fetch_json_today(api, source):
 def fetch_xml_today(api, source):
     fresh = []
     total = 0
+    miss = 0
     for pg in range(1, MAX_PAGES + 1):
         params = {"ac": "videolist", "pg": pg, "pagesize": 100}
         if source == "mj":
@@ -362,12 +369,17 @@ def fetch_xml_today(api, source):
         dates = [item_date(it.get("vod_time")) for it in batch]
         today_items = [it for it in batch if item_date(it.get("vod_time")) in RECENT_DATES]
         print(f"{source} page {pg}: {len(batch)} items, {len(today_items)} today", file=sys.stderr)
-        if not batch or not today_items:
+        if not batch:
             break
+        if not today_items:
+            # 源站排序偶发异常时，再往后看一页确认没有近期条目才停
+            miss += 1
+            if miss >= 2 or len(fresh) >= MAX_ITEMS:
+                break
+            continue
+        miss = 0
         fresh.extend(today_items)
         if len(fresh) >= MAX_ITEMS:
-            break
-        if all(d not in RECENT_DATES for d in dates):
             break
     return fresh, total
 
