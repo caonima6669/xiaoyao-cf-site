@@ -50,10 +50,13 @@ CACHE_ENV = {
     "vip": "VIP_CACHE_DIR", "vip2": "VIP2_CACHE_DIR", "vip3": "VIP3_CACHE_DIR",
     "vip4": "VIP4_CACHE_DIR", "vip5": "VIP5_CACHE_DIR", "vip10": "VIP10_CACHE_DIR",
 }
-# 每条线抓源最多给多少秒（超时就跳过该线，留着缓存下次接着抓）
+# 每条线抓源最多给多少秒（到点就跳过该线，留着缓存下次接着抓）
+# vip4 页数多（2347 页），只要一直在下就给跑到 40 分钟；其余线路 3 分钟不办事直接跳过
 LINE_TIMEOUT = {
-    "vip": 1200, "vip2": 1200, "vip3": 1800, "vip4": 2400, "vip5": 600, "vip10": 1800,
+    "vip": 180, "vip2": 180, "vip3": 180, "vip4": 2400, "vip5": 180, "vip10": 180,
 }
+# 超过 3 分钟没有新页落盘（没动静/源站不让更）立刻掐掉跳过，不等长超时
+STALL_TIMEOUT = int(os.environ.get("VIP_STALL_TIMEOUT", "180"))
 BUILD_TIMEOUT = 900
 # 每个项目：产物目录 + 源线路
 PROJECTS = [("xiaoyao-vip", ["vip", "vip2", "vip3", "vip4", "vip5"]), ("xiaoyao-vip10", ["vip10"])]
@@ -87,13 +90,63 @@ def run_cmd(cmd, env=None, timeout=None):
 
 
 def crawl_line(line, timeout):
-    """抓源。缓存目录保留（actions/cache 会存），--refresh 只重抓第 1 页元数据+缺页。"""
+    """抓源。缓存目录保留（actions/cache 会存），--refresh 只重抓第 1 页元数据+缺页。
+    超过 STALL_TIMEOUT 秒没有新页落盘（没动静/不让更）或超过 timeout 总时长，就掐掉并跳过该线。"""
     env = os.environ.copy()
     env[CACHE_ENV[line]] = cache_dir(line)
-    rc = run_cmd([PY, os.path.join(VIPSCRIPTS, CRAWLER[line]), "--refresh"], env=env, timeout=timeout)
-    if rc != 0:
-        raise RuntimeError(f"crawl {line}: {'timeout' if rc is None else 'rc=%s' % rc}")
     raw = os.path.join(cache_dir(line), "raw")
+    os.makedirs(raw, exist_ok=True)
+
+    def snap():
+        try:
+            fs = os.listdir(raw)
+        except OSError:
+            return (0, 0, 0)
+        mt = 0
+        sz = 0
+        for f in fs:
+            try:
+                st = os.stat(os.path.join(raw, f))
+                mt = max(mt, st.st_mtime_ns)
+                sz += st.st_size
+            except OSError:
+                pass
+        return (len(fs), mt, sz)
+
+    p = subprocess.Popen([PY, os.path.join(VIPSCRIPTS, CRAWLER[line]), "--refresh"],
+                         env=env, start_new_session=True)
+    start = time.time()
+    last_move = start
+    last = snap()
+    reason = None
+    while True:
+        rc = p.poll()
+        if rc is not None:
+            break
+        now = time.time()
+        cur = snap()
+        if cur != last:
+            last = cur
+            last_move = now
+        if now - last_move > STALL_TIMEOUT:
+            reason = f"no progress for {int(now - last_move)}s"
+            break
+        if now - start > timeout:
+            reason = "timeout"
+            break
+        time.sleep(3)
+    if reason:
+        try:
+            os.killpg(os.getpgid(p.pid), signal.SIGKILL)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            p.wait(timeout=10)
+        except Exception:  # noqa: BLE001
+            pass
+        raise RuntimeError(f"crawl {line}: skipped ({reason})")
+    if rc != 0:
+        raise RuntimeError(f"crawl {line}: rc={rc}")
     n = len([f for f in os.listdir(raw)]) if os.path.isdir(raw) else 0
     if n == 0:
         raise RuntimeError(f"crawl {line}: raw cache empty")
