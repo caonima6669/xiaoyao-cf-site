@@ -2,7 +2,7 @@ name: A号电影站 VIP线路更新
 
 on:
   schedule:
-    - cron: "7 2,14 * * *"   # UTC 02:07 / 14:07 ≈ 北京时间 10:07 / 22:07（跟主站每日更新错开）
+    - cron: "7 2 * * *"   # UTC 02:07 / 14:07 ≈ 北京时间 10:07 / 22:07（跟主站每日更新错开）
   workflow_dispatch:
 
 permissions:
