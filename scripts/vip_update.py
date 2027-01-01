@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A号 电影院 · VIP 线路独立更新（GitHub Actions 单独 workflow：vip-update.yml）
 
-跟主站「每日更新」（update.yml）完全分开的一套，只干 VIP 线路（vip/vip2/vip3/vip4/vip5/vip10）的更新：
+跟主站「每日更新」（update.yml）完全分开的一套，只干 VIP 线路（vip/vip2/vip3/vip4/vip5）的更新；红楼 vip10 已停更（整站跑路，线上旧数据不动）：
   1) 抓源：crawl_vip*.py → runner 临时缓存（不入库，actions/cache 续传）
   2) 构建：build_vip_data.py → 每条线的静态片库（list/detail/search/meta）
   3) 部署：xiaoyao-vip（vip..vip5 一个项目）、xiaoyao-vip10、xiaoyao-vip-match（跨线匹配）
@@ -36,7 +36,8 @@ from cf_pages_api import CF, deploy_incremental, file_hash, load_manifest, log  
 WORK = os.environ.get("VIP_WORK") or os.path.join(ROOT, "_vipwork")
 PY = sys.executable
 
-LINES = ["vip", "vip2", "vip3", "vip4", "vip5", "vip10"]
+# 红楼资源 vip10 整站已跑路（2027-01-01 起停更）：线上旧数据原样保留，不再抓源/构建/部署/补精灵图
+LINES = ["vip", "vip2", "vip3", "vip4", "vip5"]
 FULL_LINES = list(LINES)
 _env_lines = [x.strip() for x in (os.environ.get("VIP_LINES") or "").split(",") if x.strip()]
 if _env_lines:  # 手动测试用：VIP_LINES=vip 只跑指定线路
