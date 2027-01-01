@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""A 号电影院 · 每日增量精灵图（GitHub Actions 里跑，不靠云主机）
+
+每天新片的海报 → 补进封面精灵图（covers2 追加新 sheet + data/sprite 索引桶补条目）：
+  1) 候选：今天 auto_update 采到的 fresh 条目的海报 URL（过滤规则同 update_list：解说/体育等不要）
+  2) 查线上索引 data/sprite/bXXX.bin（fnv1a32(归一化 URL) >> 20 分桶，7 字节/条：u32 hash + u24 slot）
+     已有 → 跳过
+  3) 没有的 → 直连原图床下载（Referer=图床根），下不来的直接放弃（前端自动回退直连原图）
+  4) 排槽：slot = sheet*100 + k，sheet 从 manifests/sprite_state.json 的 next_sheet 递增；
+     每格 140×200，整张 1400×2000 webp q78（和云主机拼图一个规格）。
+     covers 是 immutable 长缓存，老 sheet 一律不改：每天从新 sheet 开始排（残格空着，浪费几个槽无所谓）
+  5) 新 sheet 传 xiaoyao-covers2（check-missing → upload → upsert → deployment，写回 manifests/xiaoyao-covers2.tsv.gz）
+  6) 新条目写回对应桶 bXXX.bin + meta.json → 作为 changed 返回，由 update_site 并进同一次 xiaoyao 部署 + bump 版本号
+
+注意：VIP 索引上线前直接跳过（看线上 meta.json 的 vip 标记；老索引没这字段才退回 entries<2,500,000 判断），
+      避免和云主机的大流水线打架。用标记不用条目数：以后删线路/删数据条目掉下来也不会误停。
+"""
+import io
+import json
+import os
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import requests
+from PIL import Image, ImageOps
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import type_rules  # noqa: E402
+from cf_pages_api import CF, file_hash, load_manifest, log, save_manifest  # noqa: E402
+
+ORIGIN = "https://xiaoyao-9dw.pages.dev"
+PROJECT = "xiaoyao"
+COV_PROJECT = "xiaoyao-covers2"
+MANIFEST = os.path.join(ROOT, "manifests", PROJECT + ".tsv.gz")
+COV_MANIFEST = os.path.join(ROOT, "manifests", COV_PROJECT + ".tsv.gz")
+STATE = os.path.join(ROOT, "manifests", "sprite_state.json")
+SPRITE_HEADERS = b"/*\n  Cache-Control: public, max-age=31536000, immutable\n"
+MIN_ENTRIES = 2500000
+TW, TH, PER = 140, 200, 100
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+
+SESS = requests.Session()
+SESS.headers.update({"User-Agent": UA})
+
+
+def fetch(rel, timeout=90):
+    url = f"{ORIGIN}/{rel.lstrip('/')}?u={int(time.time())}"
+    last = None
+    for attempt in range(4):
+        try:
+            r = SESS.get(url, timeout=timeout)
+            if r.status_code == 404:
+                return None
+            if r.status_code != 200:
+                raise RuntimeError(f"HTTP {r.status_code}")
+            return r.content
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(1 + attempt * 2)
+    raise RuntimeError(f"fetch {rel}: {last}")
+
+
+# ---- 与前端 api.js / build_sprite_index.py 完全同一套归一化 & hash ----
+def norm(u):
+    u = str(u or "").strip()
+    i = u.find("#err")
+    if i > -1:
+        u = u[:i]
+    u = u.strip()
+    if not u:
+        return ""
+    if u.startswith("//"):
+        u = "https:" + u
+    if u.startswith("http://"):
+        u = "https://" + u[7:]
+    return u
+
+
+def fnv1a32(s):
+    h = 2166136261
+    b = s.encode("utf-16-le")
+    for i in range(0, len(b), 2):
+        h ^= b[i] | (b[i + 1] << 8)
+        h = (h * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def parse_bin(b):
+    out = []
+    for i in range(0, len(b) - 6, 7):
+        out.append((int.from_bytes(b[i:i + 4], "little"), int.from_bytes(b[i + 4:i + 7], "little")))
+    return out
+
+
+def build_bin(pairs):
+    pairs.sort(key=lambda x: x[0])
+    buf = bytearray()
+    for h, slot in pairs:
+        buf += h.to_bytes(4, "little") + slot.to_bytes(3, "little")
+    return bytes(buf)
+
+
+def load_thumb(u):
+    """下载一张海报 → 140×200 缩略（ImageOps.fit / BILINEAR），失败返回 None。"""
+    parts = u.split("/")
+    host = parts[2] if u.startswith("http") and len(parts) > 3 else ""
+    ref = (parts[0] + "//" + host + "/") if host else ""
+    for attempt in range(2):
+        try:
+            r = requests.get(u, headers={"User-Agent": UA, "Referer": ref}, timeout=25)
+            if r.status_code == 200 and len(r.content) > 200:
+                im = Image.open(io.BytesIO(r.content))
+                im.load()
+                im = im.convert("RGB")
+                return ImageOps.fit(im, (TW, TH), Image.BILINEAR)
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(0.6 + attempt)
+    return None
+
+
+def _load_meta_and_gate():
+    """能不能开工：以线上 meta.json 的 vip 标记为准（云主机全量建索引时写上 "vip":true）。
+    老索引没有该字段时才退回 entries >= 2,500,000 的老判断（VIP 索引上线前 entries≈216万）。
+    不拿 entries 当门槛：以后删线路/删数据索引条目掉下来也不会误判成"没上线"而停更。"""
+    meta_raw = fetch("data/sprite/meta.json")
+    if not meta_raw:
+        log("sprite: meta.json missing, skip")
+        return None, 0
+    meta = json.loads(meta_raw)
+    entries = int(meta.get("entries") or 0)
+    if not meta.get("vip") and entries < MIN_ENTRIES:
+        log(f"sprite: VIP 索引还没上线（meta.vip 未标记，entries={entries}），skip")
+        return None, 0
+    return meta, entries
+
+
+def update(fresh_by_source):
+    """每日更新用：候选 = 今天新片的海报 URL。返回 (changed, stats)：changed = {xiaoyao 相对路径: bytes}（索引桶 + meta.json）。"""
+    stats = {"cand": 0, "have": 0, "new": 0, "ok": 0, "fail": 0, "sheets": 0, "next_sheet": None}
+    meta, entries = _load_meta_and_gate()
+    if meta is None:
+        return {}, stats
+
+    # 1) 今天新片的海报 URL（判重按 fnv1a32(norm(url))）
+    cand, seen = [], set()
+    for src, fresh in (fresh_by_source or {}).items():
+        for it in fresh or []:
+            vid = str(it.get("vod_id") or "")
+            name = str(it.get("vod_name") or "").strip()
+            if not vid or not name or not it.get("vod_play_url"):
+                continue
+            try:
+                tid = int(it.get("type_id") or 0)
+            except (TypeError, ValueError):
+                tid = 0
+            cat, _sub, _mapped = type_rules.classify(src, tid, str(it.get("type_name") or ""), name)
+            if not cat:
+                continue
+            u = norm(it.get("vod_pic"))
+            if not u:
+                continue
+            h = fnv1a32(u)
+            if h in seen:
+                continue
+            seen.add(h)
+            cand.append((h, u))
+    stats["cand"] = len(cand)
+    if not cand:
+        log("sprite: no candidate poster")
+        return {}, stats
+    return _apply(cand, meta, entries, stats)
+
+
+def update_urls(urls):
+    """VIP 线路更新用（独立的 vip-update workflow）：候选 = 给定 URL 列表（VIP 线路全部封面的 URL；
+    索引里已有的跳过，没有的才下载→拼新 sheet→传 covers2→索引桶补条目）。返回 (changed, stats)。"""
+    stats = {"cand": 0, "have": 0, "new": 0, "ok": 0, "fail": 0, "sheets": 0, "next_sheet": None}
+    meta, entries = _load_meta_and_gate()
+    if meta is None:
+        return {}, stats
+    cand, seen = [], set()
+    for raw in urls or []:
+        u = norm(raw)
+        if not u:
+            continue
+        h = fnv1a32(u)
+        if h in seen:
+            continue
+        seen.add(h)
+        cand.append((h, u))
+    stats["cand"] = len(cand)
+    if not cand:
+        log("sprite(vip): no candidate poster")
+        return {}, stats
+    return _apply(cand, meta, entries, stats)
+
+
+def _apply(cand, meta, entries, stats):
+    # 2) 查现有索引（只拉候选涉及的桶）
+    need_buckets = sorted({h >> 20 for h, _ in cand})
+
+    def _get_bucket(bk):
+        return bk, (fetch("data/sprite/b%03x.bin" % bk) or b"")
+
+    raw_by_bucket = {}
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for bk, raw in ex.map(_get_bucket, need_buckets):
+            raw_by_bucket[bk] = raw
+    pairs_by_bucket = {bk: parse_bin(raw) for bk, raw in raw_by_bucket.items()}
+    have_sets = {bk: {h for h, _ in ps} for bk, ps in pairs_by_bucket.items()}
+
+    new = []
+    for h, u in cand:
+        if h in have_sets[h >> 20]:
+            stats["have"] += 1
+        else:
+            new.append((h, u))
+    stats["new"] = len(new)
+    log(f"sprite: cand={stats['cand']} have={stats['have']} new={stats['new']}")
+    if not new:
+        return {}, stats
+
+    # 3) 下载新海报（失败就不要了，前端自动回退原图直连）
+    with ThreadPoolExecutor(max_workers=12) as ex:
+        thumbs = list(ex.map(lambda x: load_thumb(x[1]), new))
+    ok = [(new[i][0], new[i][1], thumbs[i]) for i in range(len(new)) if thumbs[i] is not None]
+    stats["ok"] = len(ok)
+    stats["fail"] = len(new) - len(ok)
+    log(f"sprite: downloaded {len(ok)}/{len(new)}")
+    if not ok:
+        return {}, stats
+
+    # 4) 排槽 + 拼 sheet（每天从新 sheet 开始；旧 sheet 不动）
+    try:
+        st = json.loads(open(STATE, encoding="utf-8").read())
+    except Exception:  # noqa: BLE001
+        st = {}
+    next_sheet = int(st.get("next_sheet") or 25481)
+    sheets = {}
+    for i, (h, u, th) in enumerate(ok):
+        sheet = next_sheet + i // PER
+        sheets.setdefault(sheet, []).append((i % PER, th))
+    sheet_bytes = {}
+    for sheet, cells in sheets.items():
+        canvas = Image.new("RGB", (TW * 10, TH * 10), (24, 24, 24))
+        for k, im in cells:
+            canvas.paste(im, ((k % 10) * TW, (k // 10) * TH))
+        bio = io.BytesIO()
+        canvas.save(bio, "WEBP", quality=78)
+        sheet_bytes["s%05d.webp" % sheet] = bio.getvalue()
+    stats["sheets"] = len(sheet_bytes)
+
+    # 5) 新 sheet → xiaoyao-covers2（只传缺的资产 + 新 manifest 一次 deployment）
+    cf = CF()
+    jwt = cf.upload_token(COV_PROJECT)
+    cov_manifest = load_manifest(COV_MANIFEST)
+    rel_hash = {}
+    for rel, data in sheet_bytes.items():
+        hsh = file_hash(rel, data)
+        rel_hash[rel] = hsh
+        cov_manifest[rel] = hsh
+    missing = set(cf.check_missing(jwt, [rel_hash[r] for r in sheet_bytes]))
+    up_hashes = []
+    for rel, data in sheet_bytes.items():
+        if rel_hash[rel] in missing:
+            cf.upload(jwt, rel, rel_hash[rel], data)
+            up_hashes.append(rel_hash[rel])
+    if up_hashes:
+        cf.upsert_hashes(jwt, sorted(set(up_hashes)))
+    cf.deploy(COV_PROJECT, cov_manifest, special_files={"_headers": SPRITE_HEADERS},
+              message=time.strftime("A号 covers2 每日增量精灵图 %Y-%m-%d UTC", time.gmtime()))
+    save_manifest(COV_MANIFEST, cov_manifest)
+    log(f"sprite: covers2 +{len(sheet_bytes)} sheets (uploaded {len(up_hashes)} assets)")
+
+    # 6) 索引桶 + meta → 交给 update_site 并进 xiaoyao 的部署
+    changed = {}
+    touched = set()
+    for i, (h, u, th) in enumerate(ok):
+        sheet = next_sheet + i // PER
+        slot = sheet * PER + (i % PER)
+        bk = h >> 20
+        pairs_by_bucket[bk].append((h, slot))
+        touched.add(bk)
+    for bk in touched:
+        changed["data/sprite/b%03x.bin" % bk] = build_bin(pairs_by_bucket[bk])
+    meta["entries"] = entries + len(ok)
+    meta["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S+08:00", time.localtime(time.time() + 8 * 3600))
+    changed["data/sprite/meta.json"] = json.dumps(meta, separators=(",", ":")).encode("utf-8")
+
+    used_sheets = (len(ok) + PER - 1) // PER
+    st = {"next_sheet": next_sheet + used_sheets, "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
+    with open(STATE, "w", encoding="utf-8") as f:
+        json.dump(st, f)
+    stats["next_sheet"] = st["next_sheet"]
+    log(f"sprite: +{len(ok)} posters -> {used_sheets} sheets "
+        f"(s{next_sheet:05d}..s{next_sheet + used_sheets - 1:05d}), next_sheet={st['next_sheet']}")
+    return changed, stats

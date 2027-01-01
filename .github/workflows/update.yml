@@ -1,0 +1,95 @@
+name: A号电影站 每日更新
+
+on:
+  schedule:
+    - cron: "41 1,13 * * *"   # UTC 01:41 / 13:41 ≈ 北京时间 09:41 / 21:41
+  workflow_dispatch:
+  push:
+    branches: [test-trigger]   # 临时测试触发用分支
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: asite-daily-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: 避让：等 VIP 线路更新跑完（各自独立跑，真撞上了才等）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OTHER_WORKFLOW: vip-update.yml
+          MAX_WAIT: "1800"
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.request
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tok = os.environ["GH_TOKEN"]
+          me = os.environ["GITHUB_RUN_ID"]
+          other = os.environ["OTHER_WORKFLOW"]
+          maxw = int(os.environ.get("MAX_WAIT", "1800"))
+          my_file = os.path.basename(os.environ.get("GITHUB_WORKFLOW_REF", "").split("@")[0])
+
+          def api(path):
+              req = urllib.request.Request(
+                  "https://api.github.com" + path,
+                  headers={"Authorization": "Bearer " + tok,
+                           "Accept": "application/vnd.github+json",
+                           "User-Agent": "asite-bot"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.load(r)
+
+          my = api(f"/repos/{repo}/actions/runs/{me}")
+          my_key = (my.get("run_started_at") or my.get("created_at") or "", my_file)
+          deadline = time.time() + maxw
+          while True:
+              runs = api(f"/repos/{repo}/actions/workflows/{other}/runs?status=in_progress&per_page=50").get("workflow_runs", [])
+              blockers = [r["id"] for r in runs
+                          if str(r["id"]) != str(me)
+                          and (r.get("run_started_at") or r.get("created_at") or "",
+                               os.path.basename(r.get("path") or other)) < my_key]
+              if not blockers:
+                  print("无冲突在跑任务，继续")
+                  break
+              if time.time() > deadline:
+                  print("等了 %ds 对方还在跑，本次放弃：%s" % (maxw, blockers))
+                  raise SystemExit(1)
+              print("等对方跑完：%s" % blockers, flush=True)
+              time.sleep(20)
+          PY
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install --quiet blake3 requests pillow
+
+      - name: Run daily update
+        env:
+          CF_ACCOUNT_ID: "304744fef9600141d59ce00f5a5e0a95"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python3 scripts/update_site.py
+
+      - name: Commit manifest (only manifests/ — no data in git)
+        run: |
+          git config user.name "asite-bot"
+          git config user.email "asite-bot@users.noreply.github.com"
+          git add manifests/
+          if git diff --cached --quiet; then
+            echo "no manifest change"
+          else
+            git commit -m "manifest: $(date -u +%Y-%m-%dT%H:%MZ) 更新"
+            for i in 1 2 3; do
+              git pull --rebase --autostash origin main && git push && break
+              sleep 5
+            done
+          fi

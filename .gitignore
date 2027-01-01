@@ -1,0 +1,4 @@
+# runner 运行期临时数据（从线上现拉，不进库）
+data/
+__pycache__/
+_vipwork/
