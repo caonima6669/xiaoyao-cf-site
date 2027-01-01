@@ -315,6 +315,7 @@ def _apply(cand, meta, entries, stats):
     dl_chunk = 600
     total_new = len(new)
     ok_slots = []          # (hash, slot)
+    dead_hashes = []       # 下载失败/死图 hash（写入 manifests/vip_dead_pics.txt，采集构建时直接丢弃）
     sheet_bytes = {}
     pending = []           # (hash, thumb)
     sheet_no = next_sheet
@@ -340,6 +341,7 @@ def _apply(cand, meta, entries, stats):
             thumbs = list(ex.map(fetch_thumb, batch))
         for (h, _u), th in zip(batch, thumbs):
             if th is None:
+                dead_hashes.append(h)
                 continue
             ok_n += 1
             pending.append((h, th))
@@ -352,6 +354,7 @@ def _apply(cand, meta, entries, stats):
     stats["ok"] = ok_n
     stats["fail"] = total_new - ok_n
     stats["sheets"] = len(sheet_bytes)
+    stats["dead_hashes"] = dead_hashes
     log(f"sprite: downloaded {ok_n}/{total_new}")
     if not ok_slots:
         return {}, stats

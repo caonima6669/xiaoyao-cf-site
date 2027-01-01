@@ -31,6 +31,51 @@ SEARCH_BUCKETS = 64
 SEARCH_CHUNK_SIZE = 100
 CST = timezone(timedelta(hours=8))
 
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEAD_PICS_FILE = os.path.join(REPO_ROOT, "manifests", "vip_dead_pics.txt")
+
+
+def norm_pic(u):
+    """与 update_sprite.norm / 前端 imgUrl 同一套封面 URL 归一化。"""
+    u = str(u or "").strip()
+    i = u.find("#err")
+    if i > -1:
+        u = u[:i]
+    u = u.strip()
+    if not u:
+        return ""
+    if u.startswith("//"):
+        u = "https:" + u
+    if u.startswith("http://"):
+        u = "https://" + u[7:]
+    return u
+
+
+def pic_hash(u):
+    """fnv1a32（utf-16-le），与精灵图索引 hash 一致。"""
+    h = 2166136261
+    b = norm_pic(u).encode("utf-16-le")
+    for i in range(0, len(b), 2):
+        h ^= b[i] | (b[i + 1] << 8)
+        h = (h * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def load_dead_pics():
+    out = set()
+    try:
+        with open(DEAD_PICS_FILE, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip().lower()
+                if len(line) == 8:
+                    try:
+                        out.add(int(line, 16))
+                    except ValueError:
+                        pass
+    except OSError:
+        pass
+    return out
+
 
 def bucket_no(s):
     h = 2166136261
@@ -122,7 +167,14 @@ def main():
                 if vid not in seen:
                     seen[vid] = it
     raw_total = len(seen)
+    dead = load_dead_pics()
     items = [it for it in seen.values() if has_playable(it)]
+    if dead:
+        before_dead = len(items)
+        items = [it for it in items if pic_hash(it.get("vod_pic")) not in dead]
+        dead_skipped = before_dead - len(items)
+    else:
+        dead_skipped = 0
     # sort newest first, then id desc
     items.sort(key=lambda x: (str(x.get("vod_time") or ""), id_sort_value(x.get("vod_id"))), reverse=True)
     total = len(items)
@@ -265,7 +317,7 @@ def main():
     write_json(os.path.join(PREFIX_DIR, "meta.json"), vip_meta)
     size_mb = sum(os.path.getsize(os.path.join(dp, fn)) for dp, _, fns in os.walk(PREFIX_DIR) for fn in fns) / 1024 / 1024
     print(f"[vip-build:{LINE_ID}] raw={raw_total} playable={total} pages={all_pages} categories={len(categories)} "
-          f"chunks={chunk_no} grams={gram_count} files_size={size_mb:.1f}MB time={time.time()-started:.1f}s", flush=True)
+          f"chunks={chunk_no} grams={gram_count} deadPicSkipped={dead_skipped} files_size={size_mb:.1f}MB time={time.time()-started:.1f}s", flush=True)
     print(f"[vip-build:{LINE_ID}] categories: " + ", ".join(f"{c['id']}:{c['name']}={c['count']}" for c in categories), flush=True)
 
 

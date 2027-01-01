@@ -391,12 +391,40 @@ def collect_vip_pics(lines=None):
     return urls
 
 
+DEAD_MANIFEST = os.path.join(ROOT, "manifests", "vip_dead_pics.txt")
+
+
+def _record_dead_hashes(hashes):
+    """把补精灵图时下载失败的死图 hash 落盘，后续构建在采集入库时直接丢弃这些资源。"""
+    if not hashes:
+        return
+    try:
+        old = set()
+        if os.path.exists(DEAD_MANIFEST):
+            with open(DEAD_MANIFEST, encoding="utf-8") as f:
+                old = {x.strip().lower() for x in f if x.strip()}
+        new = {"%08x" % int(h) for h in hashes} - old
+        if not new:
+            return
+        old |= new
+        os.makedirs(os.path.dirname(DEAD_MANIFEST), exist_ok=True)
+        tmp = DEAD_MANIFEST + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            for x in sorted(old):
+                f.write(x + "\n")
+        os.replace(tmp, DEAD_MANIFEST)
+        log(f"vip sprite: dead pics +{len(new)} total={len(old)}")
+    except Exception as e:  # noqa: BLE001
+        log(f"!! vip sprite: write dead manifest failed: {e}")
+
+
 def update_vip_sprite(lines=None):
     """VIP 线路封面 → 精灵图增量（索引里没有的才下）。返回 changed dict。"""
     urls = collect_vip_pics(lines)
     log(f"vip sprite: pics={len(urls)}")
     import update_sprite
     changed, stats = update_sprite.update_urls(urls)
+    _record_dead_hashes(stats.get("dead_hashes") or [])
     log(f"vip sprite: cand={stats.get('cand')} have={stats.get('have')} new={stats.get('new')} "
         f"ok={stats.get('ok')} fail={stats.get('fail')} sheets={stats.get('sheets')}")
     if not changed:
