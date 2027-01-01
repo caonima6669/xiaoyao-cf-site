@@ -79,11 +79,15 @@ def fetch_from(origin, rel, timeout=90):
     raise RuntimeError(f"fetch {rel}: {last}")
 
 
-def fetch_maybe(origin, rel):
+def fetch_new_optional(origin, rel):
+    """预建新项目首次部署前 pages.dev 会返回 404/522/530，视为还没有内容；其它错误照常抛出。"""
     try:
         return fetch_from(origin, rel)
-    except Exception:  # noqa: BLE001
-        return None
+    except Exception as e:  # noqa: BLE001
+        msg = str(e)
+        if "HTTP 522" in msg or "HTTP 530" in msg:
+            return None
+        raise
 
 
 def fetch(rel, timeout=90):
@@ -271,7 +275,13 @@ def _overlay_update(fresh_by_source, old_meta, old_proj, new_proj, ps, now, dry=
     stats = {"added": 0, "upd": 0, "files": 0, "cats": 0, "overrides": 0}
     old_origin = split_state.origin(old_proj)
     new_origin = split_state.origin(new_proj)
-    new_meta_raw = fetch_maybe(new_origin, "list/meta.json")
+    new_manifest = load_manifest(split_state.manifest_path(new_proj))
+    if "list/meta.json" in new_manifest:
+        new_meta_raw = fetch_from(new_origin, "list/meta.json")
+        if not new_meta_raw:
+            raise RuntimeError(f"new list meta missing: {new_origin}/list/meta.json")
+    else:
+        new_meta_raw = fetch_new_optional(new_origin, "list/meta.json")
     if new_meta_raw:
         new_meta = json.loads(new_meta_raw)
     else:
@@ -332,7 +342,13 @@ def _overlay_update(fresh_by_source, old_meta, old_proj, new_proj, ps, now, dry=
             overlay_rows.extend(doc.get("items") or [])
         overlay_idx = {str(r[0]): i for i, r in enumerate(overlay_rows) if isinstance(r, list) and r}
 
-        ov_raw = fetch_maybe(new_origin, f"list/{src}/{catkey}/ov.json")
+        ov_rel = f"list/{src}/{catkey}/ov.json"
+        if ov_rel in new_manifest:
+            ov_raw = fetch_from(new_origin, ov_rel)
+            if not ov_raw:
+                raise RuntimeError(f"new list ov missing: {new_origin}/{ov_rel}")
+        else:
+            ov_raw = fetch_new_optional(new_origin, ov_rel)
         try:
             ov_doc = json.loads(ov_raw) if ov_raw else {}
         except Exception:  # noqa: BLE001
