@@ -90,19 +90,37 @@ def main():
         except Exception:
             src_cats = []
     seen = {}
-    raw_files = sorted(f for f in os.listdir(RAW_DIR) if re.match(r"^\d{4}\.json$", f))
-    for fn in raw_files:
+    store_path = os.path.join(CACHE_DIR, "vip_items.sqlite")
+    if os.path.exists(store_path):
+        # 增量库：每条记录已按 vod_id 去重并是最新版本
+        import sqlite3
+        conn = sqlite3.connect(store_path)
         try:
-            arr = json.load(open(os.path.join(RAW_DIR, fn), encoding="utf-8"))
-        except Exception as e:
-            print(f"[vip-build:{LINE_ID}] skip bad raw {fn}: {e}", flush=True)
-            continue
-        for it in arr:
-            vid = it.get("vod_id")
-            if vid is None or not it.get("vod_name"):
-                continue
-            if vid not in seen:
+            for (raw,) in conn.execute("SELECT data FROM items"):
+                try:
+                    it = json.loads(raw)
+                except Exception:  # noqa: BLE001
+                    continue
+                vid = it.get("vod_id")
+                if vid is None or not it.get("vod_name"):
+                    continue
                 seen[vid] = it
+        finally:
+            conn.close()
+    else:
+        raw_files = sorted(f for f in os.listdir(RAW_DIR) if re.match(r"^\d{4}\.json$", f))
+        for fn in raw_files:
+            try:
+                arr = json.load(open(os.path.join(RAW_DIR, fn), encoding="utf-8"))
+            except Exception as e:
+                print(f"[vip-build:{LINE_ID}] skip bad raw {fn}: {e}", flush=True)
+                continue
+            for it in arr:
+                vid = it.get("vod_id")
+                if vid is None or not it.get("vod_name"):
+                    continue
+                if vid not in seen:
+                    seen[vid] = it
     raw_total = len(seen)
     items = [it for it in seen.values() if has_playable(it)]
     # sort newest first, then id desc

@@ -92,25 +92,25 @@ def crawl_line(line, timeout):
     """抓源。缓存目录保留（actions/cache 会存），--refresh 只重抓第 1 页元数据+缺页。
     超过 STALL_TIMEOUT 秒没有新页落盘（没动静/不让更）或超过 timeout 总时长，就掐掉并跳过该线。"""
     env = os.environ.copy()
-    env[CACHE_ENV[line]] = cache_dir(line)
-    raw = os.path.join(cache_dir(line), "raw")
+    cdir = cache_dir(line)
+    env[CACHE_ENV[line]] = cdir
+    raw = os.path.join(cdir, "raw")
     os.makedirs(raw, exist_ok=True)
 
     def snap():
-        try:
-            fs = os.listdir(raw)
-        except OSError:
-            return (0, 0, 0)
+        cnt = 0
         mt = 0
         sz = 0
-        for f in fs:
-            try:
-                st = os.stat(os.path.join(raw, f))
-                mt = max(mt, st.st_mtime_ns)
-                sz += st.st_size
-            except OSError:
-                pass
-        return (len(fs), mt, sz)
+        for dp, _dns, fns in os.walk(cdir):
+            for f in fns:
+                try:
+                    st = os.stat(os.path.join(dp, f))
+                    cnt += 1
+                    mt = max(mt, st.st_mtime_ns)
+                    sz += st.st_size
+                except OSError:
+                    pass
+        return (cnt, mt, sz)
 
     p = subprocess.Popen([PY, os.path.join(VIPSCRIPTS, CRAWLER[line]), "--refresh"],
                          env=env, start_new_session=True)
@@ -146,10 +146,20 @@ def crawl_line(line, timeout):
         raise RuntimeError(f"crawl {line}: skipped ({reason})")
     if rc != 0:
         raise RuntimeError(f"crawl {line}: rc={rc}")
-    n = len([f for f in os.listdir(raw)]) if os.path.isdir(raw) else 0
-    if n == 0:
-        raise RuntimeError(f"crawl {line}: raw cache empty")
-    log(f"vip crawl {line}: {n} raw pages")
+    n = len([f for f in os.listdir(raw) if f.endswith(".json")]) if os.path.isdir(raw) else 0
+    dbp = os.path.join(cdir, "vip_items.sqlite")
+    dbn = 0
+    if os.path.exists(dbp):
+        try:
+            import sqlite3
+            con = sqlite3.connect(dbp)
+            dbn = con.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+            con.close()
+        except Exception:  # noqa: BLE001
+            dbn = 0
+    if n == 0 and dbn == 0:
+        raise RuntimeError(f"crawl {line}: cache empty")
+    log(f"vip crawl {line}: raw_pages={n} db={dbn}")
 
 
 def build_line(line):
@@ -162,10 +172,58 @@ def build_line(line):
         raise RuntimeError(f"build {line}: {'timeout' if rc is None else 'rc=%s' % rc}")
 
 
-def build_match():
+def fetch_prev_match(dest):
+    """把线上旧 match 索引（256 个桶）下载到本地，供部分线路重建时保留失败线路的旧数据。"""
+    import requests
+    base = (os.environ.get("VIP_MATCH_PREV_URL") or f"https://{MATCH_PROJECT}.pages.dev").rstrip("/")
+    bdir = os.path.join(dest, "vipmatch")
+    os.makedirs(bdir, exist_ok=True)
+    stamp = str(int(time.time()))
+    hdr = {"User-Agent": "bsite-vip-update", "Cache-Control": "no-cache"}
+    meta = None
+    last = ""
+    for at in range(3):
+        try:
+            r = requests.get(f"{base}/vipmatch/meta.json?t={stamp}", headers=hdr, timeout=30)
+            r.raise_for_status()
+            meta = r.json()
+            break
+        except Exception as e:  # noqa: BLE001
+            last = str(e)[:160]
+            time.sleep(1 + at)
+    if not meta:
+        raise RuntimeError(f"prev match meta: {last}")
+    buckets = int(meta.get("buckets") or 256)
+
+    def one(i):
+        name = f"b{i:03d}.json"
+        err = ""
+        for at in range(4):
+            try:
+                r = requests.get(f"{base}/vipmatch/{name}?t={stamp}", headers=hdr, timeout=30)
+                r.raise_for_status()
+                json.loads(r.content)
+                with open(os.path.join(bdir, name), "wb") as f:
+                    f.write(r.content)
+                return len(r.content)
+            except Exception as e:  # noqa: BLE001
+                err = str(e)[:120]
+                time.sleep(0.8 + at)
+        raise RuntimeError(f"prev match {name}: {err}")
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        sizes = list(pool.map(one, range(buckets)))
+    log(f"prev match downloaded: buckets={buckets} size={sum(sizes) / 2 ** 20:.1f}MB")
+
+
+def build_match(rebuild_lines, prev_dir=None):
     env = os.environ.copy()
     env["VIP_MATCH_OUT_DIR"] = os.path.join(WORK, "xiaoyao-vip-match")
-    env["VIP_MATCH_ROOTS"] = ",".join(f"{l}={os.path.join(out_dir(l), l)}" for l in LINES)
+    env["VIP_MATCH_ROOTS"] = ",".join(f"{l}={os.path.join(out_dir(l), l)}" for l in rebuild_lines)
+    env["VIP_MATCH_REBUILD_LINES"] = ",".join(rebuild_lines)
+    if prev_dir:
+        env["VIP_MATCH_PREV_DIR"] = prev_dir
     rc = run_cmd([PY, os.path.join(VIPSCRIPTS, "build_vip_match.py")], env=env, timeout=BUILD_TIMEOUT)
     if rc != 0:
         raise RuntimeError(f"build match: {'timeout' if rc is None else 'rc=%s' % rc}")
@@ -282,17 +340,28 @@ def main():
         ok_lines.append(line)
     log(f"== VIP lines ok={ok_lines} skipped={skipped}")
 
-    # 跨线匹配：只有六条线全部构建成功才重建（缺线的匹配索引会把那条线的片删掉）
+    # 跨线匹配：哪条线成功就重建哪条线的行，失败线沿用线上旧索引里的旧行
     match_ok = False
-    if LINES == FULL_LINES and len(ok_lines) == len(FULL_LINES):
-        log("== VIP match index build")
+    if not ok_lines:
+        log("== VIP match index build: skipped (no line updated)")
+    elif len(ok_lines) == len(FULL_LINES):
+        log("== VIP match index build (all lines)")
         try:
-            build_match()
+            build_match(ok_lines)
             match_ok = True
         except Exception as e:  # noqa: BLE001
             log(f"!! VIP match build failed, keep old: {e}")
     else:
-        log("== VIP match index build: skipped (not all lines built, keep old match index)")
+        log(f"== VIP match index build (partial, rebuild={ok_lines})")
+        prev = os.path.join(WORK, "xiaoyao-vip-match-prev")
+        try:
+            import shutil
+            shutil.rmtree(prev, ignore_errors=True)
+            fetch_prev_match(prev)
+            build_match(ok_lines, prev)
+            match_ok = True
+        except Exception as e:  # noqa: BLE001
+            log(f"!! VIP match partial build failed, keep old: {e}")
 
     # 3) 部署 VIP 项目（只部署本次构建过线路对应的项目）
     if dry:

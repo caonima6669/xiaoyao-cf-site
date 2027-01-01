@@ -14,6 +14,7 @@ import os
 import random
 import re
 import threading
+import shutil
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -25,6 +26,9 @@ API_JSON = "https://api.weimizy.com/api.php/provide/vod/at/json/"
 API_XML = "https://api.weimizy.com/api.php/provide/vod/at/xml/"
 PAGE_SIZE = 100
 WORKERS = int(os.environ.get("VIP_WORKERS") or 10)
+from vip_inc import run_incremental
+from vip_store import VipStore
+
 CACHE_DIR = os.environ.get("VIP_CACHE_DIR") or "/home/user/xiaoyao-vip-cache"
 RAW_DIR = os.path.join(CACHE_DIR, "raw")
 META_PATH = os.path.join(CACHE_DIR, "meta.json")
@@ -192,6 +196,10 @@ def main():
     ap.add_argument("--workers", type=int, default=WORKERS)
     a = ap.parse_args()
     os.makedirs(RAW_DIR, exist_ok=True)
+    store = VipStore(CACHE_DIR)
+    if store.is_complete() and not a.force:
+        run_incremental("vip", fetch_page, raw_path, META_PATH, store)
+        return
 
     first = fetch_page(1, force=a.force or a.refresh)
     pc = int(first.get("pagecount") or 0)
@@ -252,6 +260,10 @@ def main():
             json.dump(left, f)
         raise SystemExit(f"[vip] still missing {len(left)} pages: {left[:20]}")
     print(f"[vip] crawl complete: {pc} pages", flush=True)
+    n_store = store.seed_from_raw(RAW_DIR)
+    print(f"[vip] store seeded: {n_store} items", flush=True)
+    shutil.rmtree(RAW_DIR, ignore_errors=True)
+    os.makedirs(RAW_DIR, exist_ok=True)
 
 
 if __name__ == "__main__":

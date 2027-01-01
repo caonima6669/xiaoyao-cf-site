@@ -14,6 +14,7 @@ import os
 import random
 import re
 import threading
+import shutil
 import time
 import urllib.parse
 import urllib.request
@@ -25,6 +26,9 @@ API_JSON = os.environ.get("VIP2_API_JSON") or "https://xyezy.com/api.php/provide
 API_XML = os.environ.get("VIP2_API_XML") or "https://xyezy.com/api.php/provide/vod/at/xml/"
 PAGE_SIZE = 100
 WORKERS = int(os.environ.get("VIP2_WORKERS") or 8)
+from vip_inc import run_incremental
+from vip_store import VipStore
+
 CACHE_DIR = os.environ.get("VIP2_CACHE_DIR") or "/home/user/xiaoyao-vip2-cache"
 RAW_DIR = os.path.join(CACHE_DIR, "raw")
 META_PATH = os.path.join(CACHE_DIR, "meta.json")
@@ -188,6 +192,10 @@ def main():
     ap.add_argument("--workers", type=int, default=WORKERS)
     a = ap.parse_args()
     os.makedirs(RAW_DIR, exist_ok=True)
+    store = VipStore(CACHE_DIR)
+    if store.is_complete() and not a.force:
+        run_incremental("vip2", fetch_page, raw_path, META_PATH, store)
+        return
 
     first = fetch_page(1, force=a.force or a.refresh)
     pc = int(first.get("pagecount") or 0)
@@ -246,6 +254,10 @@ def main():
             json.dump(left, f)
         raise SystemExit(f"[vip2] still missing {len(left)} pages: {left[:20]}")
     print(f"[vip2] crawl complete: {pc} pages", flush=True)
+    n_store = store.seed_from_raw(RAW_DIR)
+    print(f"[vip2] store seeded: {n_store} items", flush=True)
+    shutil.rmtree(RAW_DIR, ignore_errors=True)
+    os.makedirs(RAW_DIR, exist_ok=True)
 
 
 if __name__ == "__main__":

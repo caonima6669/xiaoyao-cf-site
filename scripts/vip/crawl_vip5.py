@@ -16,6 +16,7 @@ import json
 import os
 import random
 import threading
+import shutil
 import time
 import urllib.parse
 import urllib.request
@@ -34,6 +35,9 @@ PROXY = (os.environ.get("VIP5_FETCH_PROXY") or "").strip()
 PAGE_SIZE = 100
 WORKERS = int(os.environ.get("VIP5_WORKERS") or 6)
 TIMEOUT = float(os.environ.get("VIP5_TIMEOUT") or 45)
+from vip_inc import run_incremental
+from vip_store import VipStore
+
 CACHE_DIR = os.environ.get("VIP5_CACHE_DIR") or "/home/user/xiaoyao-vip5-cache"
 RAW_DIR = os.path.join(CACHE_DIR, "raw")
 META_PATH = os.path.join(CACHE_DIR, "meta.json")
@@ -221,6 +225,10 @@ def main():
     ap.add_argument("--workers", type=int, default=WORKERS)
     a = ap.parse_args()
     os.makedirs(RAW_DIR, exist_ok=True)
+    store = VipStore(CACHE_DIR)
+    if store.is_complete() and not a.force:
+        run_incremental("vip5", fetch_page, raw_path, META_PATH, store)
+        return
     if choose_api():
         print(f"[vip5] source={API_JSON}", flush=True)
     else:
@@ -288,6 +296,10 @@ def main():
         json.dump(meta, f, ensure_ascii=False, indent=1)
     os.replace(tmp, META_PATH)
     print(f"[vip5] crawl complete: {pc} pages, categories={len(cats)}: {[(c['id'], c['name']) for c in cats]}", flush=True)
+    n_store = store.seed_from_raw(RAW_DIR)
+    print(f"[vip5] store seeded: {n_store} items", flush=True)
+    shutil.rmtree(RAW_DIR, ignore_errors=True)
+    os.makedirs(RAW_DIR, exist_ok=True)
 
 
 if __name__ == "__main__":
