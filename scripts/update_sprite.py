@@ -107,19 +107,37 @@ def fetch_thumb(item):
 
 
 def fetch(rel, timeout=90):
+    cache_path = ""
+    if THUMB_CACHE:
+        cache_path = os.path.join(os.path.dirname(THUMB_CACHE), "sprite_http_cache", rel.replace("/", "__"))
+        try:
+            if time.time() - os.path.getmtime(cache_path) < 21600:
+                with open(cache_path, "rb") as f:
+                    return f.read()
+        except Exception:  # noqa: BLE001
+            pass
     url = f"{ORIGIN}/{rel.lstrip('/')}?u={int(time.time())}"
     last = None
-    for attempt in range(4):
+    for attempt in range(5):
         try:
             r = SESS.get(url, timeout=timeout)
             if r.status_code == 404:
                 return None
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}")
+            if cache_path:
+                try:
+                    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+                    tmp = f"{cache_path}.tmp.{os.getpid()}"
+                    with open(tmp, "wb") as f:
+                        f.write(r.content)
+                    os.replace(tmp, cache_path)
+                except Exception:  # noqa: BLE001
+                    pass
             return r.content
         except Exception as e:  # noqa: BLE001
             last = e
-            time.sleep(1 + attempt * 2)
+            time.sleep(min(30, 1 + attempt * attempt * 2))
     raise RuntimeError(f"fetch {rel}: {last}")
 
 
@@ -267,7 +285,7 @@ def _apply(cand, meta, entries, stats):
         return bk, (fetch("data/sprite/b%03x.bin" % bk) or b"")
 
     raw_by_bucket = {}
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:
         for bk, raw in ex.map(_get_bucket, need_buckets):
             raw_by_bucket[bk] = raw
     pairs_by_bucket = {bk: parse_bin(raw) for bk, raw in raw_by_bucket.items()}
