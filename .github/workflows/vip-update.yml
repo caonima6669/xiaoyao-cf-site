@@ -16,7 +16,7 @@ concurrency:
 jobs:
   vip:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 350
     steps:
       - name: 避让：等每日更新跑完（各自独立跑，真撞上了才等）
         env:
@@ -71,10 +71,19 @@ jobs:
       - name: Install deps
         run: pip install --quiet blake3 requests pillow
 
+      - name: Cache VIP raw pages (断点续传)
+        uses: actions/cache@v4
+        with:
+          path: _vipwork/cache-*
+          key: vipraw-${{ github.run_id }}
+          restore-keys: |
+            vipraw-
+
       - name: Run VIP update
         env:
           CF_ACCOUNT_ID: "304744fef9600141d59ce00f5a5e0a95"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          VIP_TOTAL_BUDGET_MIN: "290"
         run: python3 scripts/vip_update.py
 
       - name: Commit manifest (only manifests/ — no data in git)

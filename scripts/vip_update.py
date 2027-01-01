@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""A 号电影院 · VIP 线路独立更新（GitHub Actions 单独 workflow：vip-update.yml）
+"""A号 电影院 · VIP 线路独立更新（GitHub Actions 单独 workflow：vip-update.yml）
 
 跟主站「每日更新」（update.yml）完全分开的一套，只干 VIP 线路（vip/vip2/vip3/vip4/vip5/vip10）的更新：
-  1) 抓源：crawl_vip*.py → runner 临时缓存（不入库，跑完即删）
+  1) 抓源：crawl_vip*.py → runner 临时缓存（不入库，actions/cache 续传）
   2) 构建：build_vip_data.py → 每条线的静态片库（list/detail/search/meta）
   3) 部署：xiaoyao-vip（vip..vip5 一个项目）、xiaoyao-vip10、xiaoyao-vip-match（跨线匹配）
      → Cloudflare Pages API 增量上传（check-missing → upload → upsert → deployment）
      → 仓库里只存 manifests/xiaoyao-vip*.tsv.gz 文本清单
   4) VIP 精灵图：VIP 线路全部封面 URL → 索引里没有的（新片）→ 下载 140×200 → 拼新 sheet
      → 传 xiaoyao-covers2 → 索引桶 + meta.json 并进 xiaoyao 的部署（bump 版本号）
-     · VIP 索引上线前自动 skip（看线上 meta.json 的 vip 标记）—— 等云主机那趟 VIP 全量拼完
-     · 排槽用 manifests/sprite_state.json 的 next_sheet（跟每日更新共用；
-       workflow 的 concurrency group 跟每日更新是同一个，保证俩不会同时改状态）
 
-CF 凭据：VIP 线路 3 个项目在 A 账号（CF_VIP_ACCOUNT_ID / CF_VIP_API_TOKEN），
-xiaoyao / covers2 在 B 账号（CF_ACCOUNT_ID / CLOUDFLARE_API_TOKEN）。
+健壮性（2027-01-01 修）：
+  · VIP5 源站对 GitHub runner 的 IP 限速严重（~50 页/30 分钟，全量 2244 页要 20+ 小时），
+    以前每天 --force 重抓全部页面，5 小时 workflow 必超时被取消、整趟白跑。
+  · 现在：抓源不再 --force（配合 actions/cache 的 raw 缓存，只补缺页）；
+    每条线单独限时，超时/失败只跳过这一条线（保留线上旧数据），其余线路照常更新部署；
+    总时长有预算，保证不会撞 workflow 5 小时上限。
+
+CF 凭据：全部在 A号 账号（CF_ACCOUNT_ID / CLOUDFLARE_API_TOKEN）。
 """
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -33,6 +37,10 @@ WORK = os.environ.get("VIP_WORK") or os.path.join(ROOT, "_vipwork")
 PY = sys.executable
 
 LINES = ["vip", "vip2", "vip3", "vip4", "vip5", "vip10"]
+FULL_LINES = list(LINES)
+_env_lines = [x.strip() for x in (os.environ.get("VIP_LINES") or "").split(",") if x.strip()]
+if _env_lines:  # 手动测试用：VIP_LINES=vip 只跑指定线路
+    LINES = [l for l in LINES if l in _env_lines]
 CRAWLER = {
     "vip": "crawl_vip.py", "vip2": "crawl_vip2.py", "vip3": "crawl_vip3.py",
     "vip4": "crawl_vip4.py", "vip5": "crawl_vip5.py", "vip10": "crawl_vip10.py",
@@ -41,11 +49,15 @@ CACHE_ENV = {
     "vip": "VIP_CACHE_DIR", "vip2": "VIP2_CACHE_DIR", "vip3": "VIP3_CACHE_DIR",
     "vip4": "VIP4_CACHE_DIR", "vip5": "VIP5_CACHE_DIR", "vip10": "VIP10_CACHE_DIR",
 }
+# 每条线抓源最多给多少秒（超时就跳过该线，留着缓存下次接着抓）
+LINE_TIMEOUT = {
+    "vip": 1200, "vip2": 1200, "vip3": 1800, "vip4": 2400, "vip5": 7200, "vip10": 1800,
+}
+BUILD_TIMEOUT = 900
 # 每个项目：产物目录 + 源线路
-PROJECTS = [
-    ("xiaoyao-vip", ["vip", "vip2", "vip3", "vip4", "vip5"]),
-    ("xiaoyao-vip10", ["vip10"]),
-]
+PROJECTS = [("xiaoyao-vip", ["vip", "vip2", "vip3", "vip4", "vip5"]), ("xiaoyao-vip10", ["vip10"])]
+MATCH_PROJECT = "xiaoyao-vip-match"
+SITE_PROJECT = "xiaoyao"
 
 
 def out_dir(line):
@@ -56,10 +68,30 @@ def cache_dir(line):
     return os.path.join(WORK, "cache-" + line)
 
 
-def crawl_line(line):
+def run_cmd(cmd, env=None, timeout=None):
+    """跑子进程，超时杀掉整个进程组。返回 returncode；超时返回 None。"""
+    p = subprocess.Popen(cmd, env=env, start_new_session=True)
+    try:
+        return p.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(p.pid), signal.SIGKILL)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            p.wait(timeout=10)
+        except Exception:  # noqa: BLE001
+            pass
+        return None
+
+
+def crawl_line(line, timeout):
+    """抓源。缓存目录保留（actions/cache 会存），--refresh 只重抓第 1 页元数据+缺页。"""
     env = os.environ.copy()
     env[CACHE_ENV[line]] = cache_dir(line)
-    subprocess.check_call([PY, os.path.join(VIPSCRIPTS, CRAWLER[line]), "--refresh", "--force"], env=env)
+    rc = run_cmd([PY, os.path.join(VIPSCRIPTS, CRAWLER[line]), "--refresh"], env=env, timeout=timeout)
+    if rc != 0:
+        raise RuntimeError(f"crawl {line}: {'timeout' if rc is None else 'rc=%s' % rc}")
     raw = os.path.join(cache_dir(line), "raw")
     n = len([f for f in os.listdir(raw)]) if os.path.isdir(raw) else 0
     if n == 0:
@@ -72,14 +104,18 @@ def build_line(line):
     env["VIP_CACHE_DIR"] = cache_dir(line)
     env["VIP_OUT_DIR"] = out_dir(line)
     env["VIP_LINE_ID"] = line
-    subprocess.check_call([PY, os.path.join(VIPSCRIPTS, "build_vip_data.py")], env=env)
+    rc = run_cmd([PY, os.path.join(VIPSCRIPTS, "build_vip_data.py")], env=env, timeout=BUILD_TIMEOUT)
+    if rc != 0:
+        raise RuntimeError(f"build {line}: {'timeout' if rc is None else 'rc=%s' % rc}")
 
 
 def build_match():
     env = os.environ.copy()
     env["VIP_MATCH_OUT_DIR"] = os.path.join(WORK, "xiaoyao-vip-match")
     env["VIP_MATCH_ROOTS"] = ",".join(f"{l}={os.path.join(out_dir(l), l)}" for l in LINES)
-    subprocess.check_call([PY, os.path.join(VIPSCRIPTS, "build_vip_match.py")], env=env)
+    rc = run_cmd([PY, os.path.join(VIPSCRIPTS, "build_vip_match.py")], env=env, timeout=BUILD_TIMEOUT)
+    if rc != 0:
+        raise RuntimeError(f"build match: {'timeout' if rc is None else 'rc=%s' % rc}")
 
 
 def deploy_project(cf, project, dist):
@@ -113,10 +149,10 @@ def deploy_project(cf, project, dist):
     return deployed
 
 
-def collect_vip_pics():
-    """VIP 六条线构建出来的 detail 桶里所有封面 URL（列 2）。"""
+def collect_vip_pics(lines=None):
+    """VIP 线路构建出来的 detail 桶里所有封面 URL（列 2）。"""
     urls = []
-    for line in LINES:
+    for line in (lines or LINES):
         ddir = os.path.join(out_dir(line), line, "detail")
         if not os.path.isdir(ddir):
             continue
@@ -133,9 +169,9 @@ def collect_vip_pics():
     return urls
 
 
-def update_vip_sprite():
+def update_vip_sprite(lines=None):
     """VIP 线路封面 → 精灵图增量（索引里没有的才下）。返回 changed dict。"""
-    urls = collect_vip_pics()
+    urls = collect_vip_pics(lines)
     log(f"vip sprite: pics={len(urls)}")
     import update_sprite
     changed, stats = update_sprite.update_urls(urls)
@@ -148,10 +184,10 @@ def update_vip_sprite():
     cf = CF()
     headers = open(os.path.join(ROOT, "site_headers"), "rb").read()
     msg = time.strftime("A号 VIP 线路精灵图增量 %Y-%m-%d %H:%M UTC", time.gmtime())
-    deployed, _man, url = deploy_incremental(cf, "xiaoyao", os.path.join(ROOT, "manifests", "xiaoyao.tsv.gz"),
+    deployed, _man, url = deploy_incremental(cf, SITE_PROJECT, os.path.join(ROOT, "manifests", SITE_PROJECT + ".tsv.gz"),
                                               changed, special_files={"_headers": headers}, message=msg,
                                               upload_workers=12)
-    log(f"vip sprite: xiaoyao deployed={deployed} {url or ''}")
+    log(f"vip sprite: {SITE_PROJECT} deployed={deployed} {url or ''}")
     return changed
 
 
@@ -159,44 +195,89 @@ def main():
     t0 = time.time()
     os.makedirs(WORK, exist_ok=True)
     dry = os.environ.get("VIP_DRY") == "1"
+    # 总预算：默认 290 分钟（workflow timeout 350 分钟，留出 checkout/commit 余量）；预留 25 分钟给构建+部署
+    total_budget = float(os.environ.get("VIP_TOTAL_BUDGET_MIN", "290")) * 60
+    reserve = float(os.environ.get("VIP_DEPLOY_RESERVE_MIN", "25")) * 60
+    deadline = t0 + total_budget - reserve
 
-    # 1-2) 抓源 + 构建（六条线）
+    # 1-2) 抓源 + 构建（逐条线，超时/失败只跳过该线）
+    ok_lines = []
+    skipped = {}
     for line in LINES:
-        log(f"== VIP line {line}: crawl")
-        crawl_line(line)
+        remain = deadline - time.time()
+        if remain < 300:
+            skipped[line] = "out of budget"
+            log(f"== VIP line {line}: skip (out of budget)")
+            continue
+        cap = int(os.environ.get("VIP_TIMEOUT_" + line.upper(), "") or LINE_TIMEOUT.get(line, 1800))
+        budget = min(cap, int(remain))
+        log(f"== VIP line {line}: crawl (budget {budget / 60:.0f}min)")
+        try:
+            crawl_line(line, timeout=budget)
+        except Exception as e:  # noqa: BLE001
+            skipped[line] = str(e)[:120]
+            log(f"!! VIP line {line}: crawl failed, skip this line: {e}")
+            continue
         log(f"== VIP line {line}: build")
-        build_line(line)
-    log("== VIP match index build")
-    build_match()
+        try:
+            build_line(line)
+        except Exception as e:  # noqa: BLE001
+            skipped[line] = str(e)[:120]
+            log(f"!! VIP line {line}: build failed, skip this line: {e}")
+            continue
+        ok_lines.append(line)
+    log(f"== VIP lines ok={ok_lines} skipped={skipped}")
 
-    # 3) 部署 VIP 三个项目（A 账号）
-    vip_acct = os.environ.get("CF_VIP_ACCOUNT_ID", "").strip() or os.environ.get("CF_ACCOUNT_ID", "").strip()
-    vip_tok = os.environ.get("CF_VIP_API_TOKEN", "").strip() or os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+    # 跨线匹配：只有六条线全部构建成功才重建（缺线的匹配索引会把那条线的片删掉）
+    match_ok = False
+    if LINES == FULL_LINES and len(ok_lines) == len(FULL_LINES):
+        log("== VIP match index build")
+        try:
+            build_match()
+            match_ok = True
+        except Exception as e:  # noqa: BLE001
+            log(f"!! VIP match build failed, keep old: {e}")
+    else:
+        log("== VIP match index build: skipped (not all lines built, keep old match index)")
+
+    # 3) 部署 VIP 项目（只部署本次构建过线路对应的项目）
     if dry:
         log("VIP_DRY=1: skip VIP project deploys")
-    elif not vip_acct or not vip_tok:
-        raise SystemExit("missing CF account / token env")
     else:
-        cf_vip = CF(account=vip_acct, token=vip_tok)
+        cf_vip = CF()
         for project, _lines in PROJECTS:
+            if not any(l in ok_lines for l in _lines):
+                log(f"== deploy {project}: skipped (no line updated)")
+                continue
             dist = out_dir(_lines[0])
             log(f"== deploy {project}")
-            deploy_project(cf_vip, project, dist)
-        log("== deploy xiaoyao-vip-match")
-        deploy_project(cf_vip, "xiaoyao-vip-match", os.path.join(WORK, "xiaoyao-vip-match"))
+            try:
+                deploy_project(cf_vip, project, dist)
+            except Exception as e:  # noqa: BLE001
+                log(f"!! deploy {project} failed: {e}")
+        if match_ok:
+            log(f"== deploy {MATCH_PROJECT}")
+            try:
+                deploy_project(cf_vip, MATCH_PROJECT, os.path.join(WORK, "xiaoyao-vip-match"))
+            except Exception as e:  # noqa: BLE001
+                log(f"!! deploy {MATCH_PROJECT} failed: {e}")
+        else:
+            log(f"== deploy {MATCH_PROJECT}: skipped")
 
-    # 4) VIP 精灵图增量（索引里没有的新封面才补；VIP 索引没上线自动 skip）
+    # 4) VIP 精灵图增量（只针对本次构建成功的线路的新封面）
     if dry:
         log("VIP_DRY=1: skip sprite")
+    elif not ok_lines:
+        log("== VIP sprite: skipped (no line updated)")
     else:
         log("== VIP sprite")
         try:
-            update_vip_sprite()
+            update_vip_sprite(ok_lines)
         except Exception as e:  # noqa: BLE001
             log(f"!! vip sprite failed: {e}")
             raise
 
-    log(f"vip update done in {time.time() - t0:.0f}s")
+    log(f"vip update done in {time.time() - t0:.0f}s ok={ok_lines} skipped={list(skipped)}")
 
 
 if __name__ == "__main__":
