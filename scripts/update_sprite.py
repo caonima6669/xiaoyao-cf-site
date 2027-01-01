@@ -45,6 +45,66 @@ UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 SESS = requests.Session()
 SESS.headers.update({"User-Agent": UA})
 
+# 可选本地缩略图缓存：云主机长时间补图时进程被杀也不丢已下载进度（失败也落标记，不反复重试）
+THUMB_CACHE = os.environ.get("SPRITE_THUMB_CACHE") or ""
+
+
+def _thumb_cache_paths(h):
+    d = os.path.join(THUMB_CACHE, "%02x" % (h & 0xFF))
+    base = os.path.join(d, "%08x" % h)
+    return base + ".webp", base + ".bad"
+
+
+def _cached_thumb(h):
+    if not THUMB_CACHE:
+        return None, False
+    okp, badp = _thumb_cache_paths(h)
+    if os.path.exists(badp):
+        return None, True
+    try:
+        im = Image.open(okp)
+        im.load()
+        return im.convert("RGB"), True
+    except Exception:  # noqa: BLE001
+        return None, False
+
+
+def _save_thumb(h, th):
+    if not THUMB_CACHE or th is None:
+        return
+    okp, _ = _thumb_cache_paths(h)
+    try:
+        os.makedirs(os.path.dirname(okp), exist_ok=True)
+        tmp = f"{okp}.tmp.{os.getpid()}"
+        th.save(tmp, "WEBP", quality=90, method=4)
+        os.replace(tmp, okp)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _mark_bad(h):
+    if not THUMB_CACHE:
+        return
+    _, badp = _thumb_cache_paths(h)
+    try:
+        os.makedirs(os.path.dirname(badp), exist_ok=True)
+        open(badp, "wb").close()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def fetch_thumb(item):
+    h, u = item
+    th, cached = _cached_thumb(h)
+    if cached:
+        return th
+    th = load_thumb(u)
+    if th is not None:
+        _save_thumb(h, th)
+    else:
+        _mark_bad(h)
+    return th
+
 
 def fetch(rel, timeout=90):
     url = f"{ORIGIN}/{rel.lstrip('/')}?u={int(time.time())}"
@@ -221,6 +281,8 @@ def _apply(cand, meta, entries, stats):
             new.append((h, u))
     stats["new"] = len(new)
     log(f"sprite: cand={stats['cand']} have={stats['have']} new={stats['new']}")
+    if THUMB_CACHE:
+        log(f"sprite: thumb cache={THUMB_CACHE}")
     if not new:
         return {}, stats
 
@@ -257,7 +319,7 @@ def _apply(cand, meta, entries, stats):
     for start in range(0, total_new, dl_chunk):
         batch = new[start:start + dl_chunk]
         with ThreadPoolExecutor(max_workers=dl_workers) as ex:
-            thumbs = list(ex.map(lambda x: load_thumb(x[1]), batch))
+            thumbs = list(ex.map(fetch_thumb, batch))
         for (h, _u), th in zip(batch, thumbs):
             if th is None:
                 continue
