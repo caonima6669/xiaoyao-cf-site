@@ -38,6 +38,9 @@ def origin(project):
 def public_state(st):
     cv = st.get("covers") or {}
     ls = st.get("list") or {}
+    vp = st.get("vip") or {}
+    def _origin_or(v, key):
+        return (v.get(key) or origin(v.get(("old" if key == "old_origin" else "new")) or "")).rstrip("/")
     return {
         "v": 1,
         "list": {
@@ -49,6 +52,11 @@ def public_state(st):
             "split": bool(cv.get("split")),
             "from_sheet": cv.get("split_sheet"),
             "new": origin(cv.get("new") or "") + "/",
+        },
+        "vip": {
+            "split": bool(vp.get("split")),
+            "old": _origin_or(vp, "old_origin"),
+            "new": _origin_or(vp, "new_origin"),
         },
     }
 

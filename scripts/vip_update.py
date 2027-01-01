@@ -32,6 +32,7 @@ VIPSCRIPTS = os.path.join(SCRIPTS, "vip")
 sys.path.insert(0, SCRIPTS)
 
 from cf_pages_api import CF, deploy_incremental, file_hash, load_manifest, log  # noqa: E402
+import split_state  # noqa: E402
 
 WORK = os.environ.get("VIP_WORK") or os.path.join(ROOT, "_vipwork")
 PY = sys.executable
@@ -61,6 +62,7 @@ BUILD_TIMEOUT = 900
 PROJECTS = [("xiaoyao-vip", ["vip", "vip2", "vip3", "vip4", "vip5"])]
 MATCH_PROJECT = "xiaoyao-vip-match"
 SITE_PROJECT = "xiaoyao"
+SITE_LABEL = "A号"
 
 
 def out_dir(line):
@@ -261,6 +263,114 @@ def deploy_project(cf, project, dist):
     return deployed
 
 
+def _dist_files(dist):
+    """读取构建产物里所有要上云的文件（不含 _headers，_headers 单独作为 special_files 传）。"""
+    files = {}
+    for dirpath, _dirnames, filenames in os.walk(dist):
+        for fn in filenames:
+            if fn == ".DS_Store":
+                continue
+            full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, dist).replace(os.sep, "/")
+            if rel == "_headers":
+                continue
+            files[rel] = open(full, "rb").read()
+    return files
+
+
+def _special_headers(dist):
+    hp = os.path.join(dist, "_headers")
+    return {"_headers": open(hp, "rb").read()} if os.path.exists(hp) else {}
+
+
+def deploy_vip_project(cf, project, dist):
+    """VIP 数据项目双仓：老项目文件数到阈值(19,900)就冻结不动，
+    之后所有新增/变化文件写预建新项目（xiaoyao[-b]-vip2）；前端先读新仓、404/失败回退老仓。
+    未到阈值前仍按旧逻辑只传 changed 到老项目。"""
+    st = split_state.load()
+    vp = st.get("vip") or {}
+    old_project = vp.get("old") or project
+    new_project = vp.get("new") or ""
+    if not vp or not new_project:
+        return deploy_project(cf, project, dist)
+    threshold = int(st.get("threshold") or 19900)
+    split = bool(vp.get("split"))
+    old_mp = split_state.manifest_path(old_project)
+    new_mp = split_state.manifest_path(new_project)
+    old_man = load_manifest(old_mp)
+    new_man = load_manifest(new_mp)
+    files = _dist_files(dist)
+    if not files:
+        log(f"{project}: no files")
+        return False
+
+    switched = False
+    if split:
+        active, active_mp = new_project, new_mp
+        # 新仓只存覆盖/新增文件；没在新仓的文件仍由老仓兜底，所以比较基准 = 老仓 + 新仓覆盖
+        effective = dict(old_man)
+        effective.update(new_man)
+        changed = {rel: b for rel, b in files.items() if file_hash(rel, b) != effective.get(rel)}
+    else:
+        new_paths = [rel for rel in files if rel not in old_man]
+        if len(old_man) >= threshold or len(old_man) + len(new_paths) >= threshold:
+            log(f"{old_project}: files={len(old_man)} + new_paths={len(new_paths)} >= {threshold}, freeze old -> {new_project}")
+            active, active_mp = new_project, new_mp
+            effective = dict(old_man)
+            effective.update(new_man)
+            changed = {rel: b for rel, b in files.items() if file_hash(rel, b) != effective.get(rel)}
+            switched = True
+        else:
+            active, active_mp = old_project, old_mp
+            changed = {rel: b for rel, b in files.items() if file_hash(rel, b) != old_man.get(rel)}
+
+    deployed = False
+    if changed:
+        msg = time.strftime(f"{SITE_LABEL} VIP {active} 自动更新 %Y-%m-%d %H:%M UTC", time.gmtime())
+        deployed, _manifest, url = deploy_incremental(
+            cf, active, active_mp, changed, special_files=_special_headers(dist),
+            message=msg, upload_workers=int(os.environ.get("VIP_UPLOAD_WORKERS", "12")))
+        if deployed:
+            log(f"{active}: deployed {url}")
+    else:
+        log(f"{active}: no changes")
+
+    if switched:
+        if deployed or load_manifest(new_mp):
+            vp["split"] = True
+            st["vip"] = vp
+            split_state.save(st)
+            log(f"{old_project}: frozen; active VIP data project -> {new_project}")
+        else:
+            log(f"!! {new_project}: split needed but new project is still empty; keep {old_project}")
+    return deployed
+
+
+def publish_vip_split_state():
+    """VIP 切仓状态变了：把主站 data/split_state.json 发上线并 bump 主站版本（前端据此启用 VIP 双仓）。"""
+    st = split_state.load()
+    if not bool((st.get("vip") or {}).get("split")):
+        return False
+    import update_site
+    pub = split_state.public_bytes(st)
+    main_mp = os.path.join(ROOT, "manifests", SITE_PROJECT + ".tsv.gz")
+    man = load_manifest(main_mp)
+    changed = {}
+    if file_hash("data/split_state.json", pub) != man.get("data/split_state.json"):
+        changed["data/split_state.json"] = pub
+    if not changed:
+        return False
+    update_site.bump_version(changed)
+    cf = CF()
+    headers = open(os.path.join(ROOT, "site_headers"), "rb").read()
+    msg = time.strftime(f"{SITE_LABEL} 主站 VIP 切仓状态更新 %Y-%m-%d %H:%M UTC", time.gmtime())
+    deployed, _man, url = deploy_incremental(
+        cf, SITE_PROJECT, main_mp, changed, special_files={"_headers": headers},
+        message=msg, upload_workers=int(os.environ.get("VIP_UPLOAD_WORKERS", "12")))
+    log(f"split_state: {SITE_PROJECT} deployed={deployed} {url or ''}")
+    return deployed
+
+
 def collect_vip_pics(lines=None):
     """VIP 线路构建出来的 detail 桶里所有封面 URL（列 2）。"""
     urls = []
@@ -375,9 +485,13 @@ def main():
             dist = out_dir(_lines[0])
             log(f"== deploy {project}")
             try:
-                deploy_project(cf_vip, project, dist)
+                deploy_vip_project(cf_vip, project, dist)
             except Exception as e:  # noqa: BLE001
                 log(f"!! deploy {project} failed: {e}")
+        try:
+            publish_vip_split_state()
+        except Exception as e:  # noqa: BLE001
+            log(f"!! publish VIP split_state failed: {e}")
         if match_ok:
             log(f"== deploy {MATCH_PROJECT}")
             try:

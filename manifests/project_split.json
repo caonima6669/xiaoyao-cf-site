@@ -1,6 +1,4 @@
 {
-  "v": 1,
-  "threshold": 19900,
   "covers": {
     "hosts": [
       "xiaoyao-covers1",
@@ -15,6 +13,15 @@
   "list": {
     "new": "xiaoyao-list3",
     "old": "xiaoyao-list2",
+    "split": false
+  },
+  "threshold": 19900,
+  "v": 1,
+  "vip": {
+    "new": "xiaoyao-vip2",
+    "new_origin": "https://xiaoyao-vip2.pages.dev",
+    "old": "xiaoyao-vip",
+    "old_origin": "https://xiaoyao-vip-2ud.pages.dev",
     "split": false
   }
 }
