@@ -46,6 +46,7 @@ def run_incremental(label, fetch_page, raw_path, meta_path, store, page_size=100
     pc = 0
     total = 0
     reason = "max_pages"
+    seen_earlier = set()
     pg = 1
     while pg <= max_pages:
         res = fetch_page(pg, force=True)
@@ -72,10 +73,14 @@ def run_incremental(label, fetch_page, raw_path, meta_path, store, page_size=100
             if sv not in seen_local:
                 seen_local.add(sv)
                 ids.append(sv)
-        have = store.existing_ids(ids)
-        new_cnt = sum(1 for i in ids if i not in have)
+        have = store.existing_ids([i for i in ids if i not in seen_earlier])
+        new_cnt = sum(1 for i in ids if i not in have and i not in seen_earlier)
         refreshed = len(ids) - new_cnt
-        store.upsert(arr)
+        # 前面页（更新的页）已经出现过的同 ID 不再用后面旧页覆盖
+        to_upsert = [it for it in arr
+                     if it.get("vod_id") is not None and str(it.get("vod_id")) not in seen_earlier]
+        store.upsert(to_upsert)
+        seen_earlier.update(ids)
         total_new += new_cnt
         total_refreshed += refreshed
         print(f"[{label}] inc page {pg}: items={len(arr)} new={new_cnt} known={refreshed} "

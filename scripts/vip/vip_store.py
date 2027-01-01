@@ -71,8 +71,9 @@ class VipStore:
 
     def seed_from_raw(self, raw_dir):
         """把完整 raw 页缓存一次性灌进库（单事务，失败自动回滚，raw 原样保留）。"""
-        files = sorted(f for f in os.listdir(raw_dir)
-                       if len(f) == 9 and f.endswith(".json") and f[:4].isdigit())
+        # 倒序读：老的页先写、最新页（0001）最后写，保证同一 vid 以最新页的数据为准
+        files = sorted((f for f in os.listdir(raw_dir)
+                        if len(f) == 9 and f.endswith(".json") and f[:4].isdigit()), reverse=True)
         batch = []
         self.conn.execute("BEGIN")
         self.conn.execute("DELETE FROM items")
