@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 
 from cf_pages_api import CF, deploy_incremental, file_hash, load_manifest, log, save_manifest  # noqa: E402
+import split_state  # noqa: E402
 
 ORIGIN = "https://xiaoyao-9dw.pages.dev"
 PROJECT = "xiaoyao"
@@ -78,7 +79,7 @@ def main():
     download_current()
 
     import auto_update
-    fresh_by_source = auto_update.main() or {}
+    fresh_by_source = auto_update.main(save=False) or {}
 
     # 对比 manifest，找出变化
     manifest = load_manifest(MANIFEST)
@@ -128,15 +129,18 @@ def main():
         return
 
     # 「匹配其它线路」索引：新片也要能对上（data/match/mNNN.json）
+    match_ok = True
     try:
         import update_match
         ms = update_match.merge(fresh_by_source, changed)
         if ms.get("rows"):
             log(f"match: +{ms['rows']} rows / {ms['titles']} titles / {ms['files']} files")
     except Exception as e:  # noqa: BLE001
+        match_ok = False
         log(f"match update skipped: {e}")
 
-    # 每日增量精灵图：今天新片的海报 → 新 sheet 传 covers2 + 索引桶补条目（并进同一次主站部署）
+    # 每日增量精灵图：今天新片的海报 → 新 sheet 传当前 covers（到阈值自动切 covers3）+ 索引桶补条目
+    sprite_ok = True
     try:
         import update_sprite
         sc, ss = update_sprite.update(fresh_by_source)
@@ -144,7 +148,16 @@ def main():
             changed.update(sc)
             log(f"sprite: 索引桶 +{len(sc) - 1} 个 + meta（+{ss.get('ok')} 张海报 / {ss.get('sheets')} 张 sheet / next_sheet={ss.get('next_sheet')}）")
     except Exception as e:  # noqa: BLE001
+        sprite_ok = False
         log(f"!! sprite update failed: {e}")
+
+    # 片库/精灵图切仓状态：主站前端靠 data/split_state.json 判断是否双仓读取 / covers3 从哪张 sheet 开始
+    try:
+        pub = split_state.public_bytes(split_state.load())
+        if file_hash("data/split_state.json", pub) != manifest.get("data/split_state.json"):
+            changed["data/split_state.json"] = pub
+    except Exception as e:  # noqa: BLE001
+        log(f"!! split_state build failed: {e}")
 
     if changed:
         bump_version(changed)
@@ -155,6 +168,10 @@ def main():
     deployed, manifest, url = deploy_incremental(cf, PROJECT, MANIFEST, changed, special_files=special, message=msg)
     if not deployed:
         log("no changes; nothing deployed")
+    if match_ok and sprite_ok:
+        auto_update.commit_cursors()
+    else:
+        log("!! optional steps failed; keep old update cursors for retry next run")
 
 
 def bump_version(changed):

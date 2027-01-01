@@ -197,7 +197,7 @@ def deploy_incremental(cf, project, manifest_path, changed, special_files=None, 
         cf.upsert_hashes(jwt, sorted({h for _, h, _ in to_up}))
     for rel, (h, _) in fresh.items():
         manifest[rel] = h
-    save_manifest(manifest_path, manifest)
     url, dep_id = cf.deploy(project, manifest, special_files=special_files, message=message)
+    save_manifest(manifest_path, manifest)
     log(f"{project}: deployed -> {url} ({dep_id})")
     return True, manifest, url

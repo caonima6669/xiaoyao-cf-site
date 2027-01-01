@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "threshold": 19900,
+  "covers": {
+    "hosts": [
+      "xiaoyao-covers1",
+      "xiaoyao-covers2",
+      "xiaoyao-covers3"
+    ],
+    "new": "xiaoyao-covers3",
+    "old": "xiaoyao-covers2",
+    "split": false,
+    "split_sheet": null
+  },
+  "list": {
+    "new": "xiaoyao-list3",
+    "old": "xiaoyao-list2",
+    "split": false
+  }
+}

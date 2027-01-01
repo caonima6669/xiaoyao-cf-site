@@ -14,6 +14,7 @@ Environment:
   MAX_ITEMS=1000       soft cap for today's items collected per source
   DATA_DIR=data        output directory relative to the repo root
 """
+import hashlib
 import html as htmllib
 import json
 import os
@@ -317,71 +318,162 @@ def yy_item(node, source):
     return item_from_json(raw, source)
 
 
-def fetch_json_today(api, source):
+CURSORS_PATH = os.environ.get("UPDATE_CURSORS_PATH") or os.path.join(ROOT, "manifests", "update_cursors.json")
+
+
+def load_cursors():
+    try:
+        with open(CURSORS_PATH, encoding="utf-8") as f:
+            doc = json.load(f)
+        srcs = doc.get("sources") if isinstance(doc, dict) else None
+        return srcs if isinstance(srcs, dict) else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+_PENDING_CURSORS = None
+
+
+def save_cursors(srcs):
+    if not srcs:
+        return
+    os.makedirs(os.path.dirname(CURSORS_PATH), exist_ok=True)
+    tmp = CURSORS_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"v": 1, "sources": srcs}, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    os.replace(tmp, CURSORS_PATH)
+
+
+def commit_cursors():
+    """只有整条更新链全部成功才落盘水位；中途失败保留旧水位，下一轮会重抓这些新条目。"""
+    global _PENDING_CURSORS
+    if _PENDING_CURSORS is not None:
+        save_cursors(_PENDING_CURSORS)
+        _PENDING_CURSORS = None
+
+
+def _play_hash(it):
+    h = hashlib.md5(str(it.get("vod_play_url") or "").encode("utf-8", "ignore")).hexdigest()
+    return h[:8]
+
+
+def _fingerprint(it):
+    return (str(it.get("vod_id") or ""), str(it.get("vod_time") or ""),
+            str(it.get("vod_remarks") or ""), _play_hash(it))
+
+
+def _cursor_lookup(entry):
+    out = {}
+    for row in (entry or {}).get("ids") or []:
+        if not isinstance(row, (list, tuple)) or len(row) < 2:
+            continue
+        row = list(row) + [""] * (4 - len(row))
+        out[str(row[0])] = (str(row[1] or ""), str(row[2] or ""), str(row[3] or ""))
+    return out
+
+
+def _cursor_cutoff(entry):
+    times = []
+    for row in (entry or {}).get("ids") or []:
+        if isinstance(row, (list, tuple)) and len(row) >= 2 and row[1]:
+            times.append(str(row[1]))
+    return min(times) if times else ""
+
+
+def _pick_candidates(batch, lookup, cutoff, pg=1):
+    """只收真正新增/变化的条目；老片中未变化的忽略，避免每次把首页老片重复送下去。
+
+    边界取上一轮首页最早的时间：新条目时间不早于边界就收；首页再保留近期日期兜底（源站时间格式异常时）。
+    """
+    fresh = []
+    for it in batch:
+        vid, t, r, ph = _fingerprint(it)
+        old = lookup.get(vid)
+        if old is not None:
+            if old == (t, r, ph):
+                continue
+            fresh.append(it)
+        else:
+            if (cutoff and t >= cutoff) or (pg == 1 and item_date(t) in RECENT_DATES):
+                fresh.append(it)
+    return fresh
+
+
+def _fetch_head(source, cursor_entry, fetch_page):
+    """从最新页往后抓，直到连续两页没有新增/变化条目；抓满上限未到边界时不推进水位。"""
     fresh = []
     total = 0
+    lookup = _cursor_lookup(cursor_entry)
+    cutoff = _cursor_cutoff(cursor_entry)
     miss = 0
+    complete = False
+    failed = False
+    top_batch = None
     for pg in range(1, MAX_PAGES + 1):
-        url = api + "?" + urllib.parse.urlencode({"ac": "videolist", "pg": pg, "pagesize": 100})
         try:
-            doc = json.loads(get(url).decode("utf-8", "replace"))
+            batch, pg_total = fetch_page(pg)
         except Exception as e:  # noqa: BLE001
             print(f"{source} page {pg} failed: {e}", file=sys.stderr)
+            failed = True
             break
-        total = int(doc.get("total") or total)
-        batch = [it for v in (doc.get("list") or []) if (it := item_from_json(v, source))]
-        dates = [item_date(it.get("vod_time")) for it in batch]
-        today_items = [it for it in batch if item_date(it.get("vod_time")) in RECENT_DATES]
-        print(f"{source} page {pg}: {len(batch)} items, {len(today_items)} today", file=sys.stderr)
+        if pg_total:
+            total = int(pg_total)
+        if pg == 1:
+            top_batch = batch
         if not batch:
+            if pg == 1:
+                failed = True
+            else:
+                complete = True
             break
-        if not today_items:
-            # 源站排序偶发异常时，再往后看一页确认没有近期条目才停
+        if lookup:
+            page_items = _pick_candidates(batch, lookup, cutoff, pg)
+            label = "new/chg"
+        else:
+            page_items = [it for it in batch if item_date(it.get("vod_time")) in RECENT_DATES]
+            label = "today"
+        print(f"{source} page {pg}: {len(batch)} items, {len(page_items)} {label}", file=sys.stderr)
+        if not page_items:
+            # 排序偶发异常/置顶旧片时，再看一页确认没有新条目才停
             miss += 1
-            if miss >= 2 or len(fresh) >= MAX_ITEMS:
+            if miss >= 2:
+                complete = True
                 break
             continue
         miss = 0
-        fresh.extend(today_items)
+        fresh.extend(page_items)
         if len(fresh) >= MAX_ITEMS:
             break
-    return fresh, total
+    else:
+        complete = False
+    entry = None
+    if complete and not failed and top_batch:
+        entry = {"ids": [list(_fingerprint(it)) for it in top_batch]}
+    return fresh, total, entry, complete
 
 
-def fetch_xml_today(api, source):
-    fresh = []
-    total = 0
-    miss = 0
-    for pg in range(1, MAX_PAGES + 1):
+def fetch_json_today(api, source, cursor_entry=None):
+    def fetch_page(pg):
+        url = api + "?" + urllib.parse.urlencode({"ac": "videolist", "pg": pg, "pagesize": 100})
+        doc = json.loads(get(url).decode("utf-8", "replace"))
+        batch = [it for v in (doc.get("list") or []) if (it := item_from_json(v, source))]
+        return batch, int(doc.get("total") or 0)
+    return _fetch_head(source, cursor_entry, fetch_page)
+
+
+def fetch_xml_today(api, source, cursor_entry=None):
+    def fetch_page(pg):
         params = {"ac": "videolist", "pg": pg, "pagesize": 100}
         if source == "mj":
             params["at"] = "xml"
         url = api + "?" + urllib.parse.urlencode(params)
-        try:
-            root = ET.fromstring(get(url))
-        except Exception as e:  # noqa: BLE001
-            print(f"{source} page {pg} failed: {e}", file=sys.stderr)
-            break
+        root = ET.fromstring(get(url))
         lst = root.find("./list")
-        total = int((lst.get("recordcount") if lst is not None else 0) or total)
+        total = int((lst.get("recordcount") if lst is not None else 0) or 0)
         nodes = root.findall(".//video")
         batch = [it for node in nodes if (it := yy_item(node, source))]
-        dates = [item_date(it.get("vod_time")) for it in batch]
-        today_items = [it for it in batch if item_date(it.get("vod_time")) in RECENT_DATES]
-        print(f"{source} page {pg}: {len(batch)} items, {len(today_items)} today", file=sys.stderr)
-        if not batch:
-            break
-        if not today_items:
-            # 源站排序偶发异常时，再往后看一页确认没有近期条目才停
-            miss += 1
-            if miss >= 2 or len(fresh) >= MAX_ITEMS:
-                break
-            continue
-        miss = 0
-        fresh.extend(today_items)
-        if len(fresh) >= MAX_ITEMS:
-            break
-    return fresh, total
+        return batch, total
+    return _fetch_head(source, cursor_entry, fetch_page)
 
 
 def _yy_get_xml(api, params, tries=8):
@@ -407,7 +499,7 @@ def fetch_yy_today(api, source):
         root = _yy_get_xml(api, dict(base, pg=1), tries=12)
     except Exception as e:  # noqa: BLE001
         print(f"{source} h24 page 1 failed: {e}", file=sys.stderr)
-        return fresh, total
+        return fresh, total, None, False
     lst = root.find("./list")
     total = int((lst.get("recordcount") if lst is not None else 0) or 0)
     pagecount = int((lst.get("pagecount") if lst is not None else 0) or 1)
@@ -435,7 +527,7 @@ def fetch_yy_today(api, source):
         pending = nxt
         if not pending:
             break
-    return fresh, total
+    return fresh, total, None, True
 
 
 def load(name, default):
@@ -727,26 +819,42 @@ def update_catalog(fresh_by_source):
     return meta_changed
 
 
-def main():
+def main(save=True):
+    global _PENDING_CURSORS
     overall = False
     fresh_by_source = {}
-    for source, kind in {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml", "bf": "xml", "kc": "xml", "mg": "xml", "zy": "xml", "jl": "json", "mj": "xml", "yh": "json", "wj": "xml", "uk": "xml", "gs": "xml"}.items():
+    _PENDING_CURSORS = None
+    cursors = load_cursors()
+    cursors_dirty = False
+    sources = {"lz": "json", "ff": "json", "yy": "xml", "hy": "xml", "ry": "xml", "bd": "xml", "hh": "xml", "sub": "xml", "jy": "xml", "bf": "xml", "kc": "xml", "mg": "xml", "zy": "xml", "jl": "json", "mj": "xml", "yh": "json", "wj": "xml", "uk": "xml", "gs": "xml"}
+    for source, kind in sources.items():
         try:
             if source == "yy":
-                fresh, total = fetch_yy_today(YY, source)
+                fresh, total, new_cursor, _complete = fetch_yy_today(YY, source)
             else:
-                fresh, total = (fetch_json_today({"lz": LZ, "ff": FF, "jl": JL, "yh": YH}[source], source)
-                            if kind == "json" else fetch_xml_today({"hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB, "jy": JY, "bf": BF, "kc": KC, "mg": MG, "zy": ZY, "mj": MJ, "wj": WJ, "uk": UK, "gs": GS}[source], source))
+                entry = cursors.get(source)
+                if kind == "json":
+                    fresh, total, new_cursor, _complete = fetch_json_today({"lz": LZ, "ff": FF, "jl": JL, "yh": YH}[source], source, entry)
+                else:
+                    fresh, total, new_cursor, _complete = fetch_xml_today({"hy": HY, "ry": RY, "bd": BD, "hh": HH, "sub": SUB, "jy": JY, "bf": BF, "kc": KC, "mg": MG, "zy": ZY, "mj": MJ, "wj": WJ, "uk": UK, "gs": GS}[source], source, entry)
+                if new_cursor is not None and cursors.get(source) != new_cursor:
+                    cursors[source] = new_cursor
+                    cursors_dirty = True
             if not fresh:
                 print(f"{source}: no updates today ({TODAY}), nothing to do", file=sys.stderr)
                 continue
-            latest_changed = False  # A 号站点没有 latest18-*.json，只更 home + catalog/search
+            latest_changed = False  # 站点没有 latest18-*.json，只更 home + catalog/search
             home_changed = update_home(source, fresh)
             fresh_by_source[source] = fresh
             overall = overall or latest_changed or home_changed
             print(f"{source}: today={len(fresh)}, latest_changed={latest_changed}, home_changed={home_changed}", file=sys.stderr)
         except Exception as e:  # noqa: BLE001
             print(f"{source}: skipped ({e})", file=sys.stderr)
+    if cursors_dirty:
+        _PENDING_CURSORS = cursors
+        if save:
+            save_cursors(cursors)
+            _PENDING_CURSORS = None
     catalog_changed = update_catalog(fresh_by_source)
     if catalog_changed:
         print("catalog: local search catalog updated", file=sys.stderr)

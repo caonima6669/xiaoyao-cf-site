@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A 号电影院 · 每日增量精灵图（GitHub Actions 里跑，不靠云主机）
 
-每天新片的海报 → 补进封面精灵图（covers2 追加新 sheet + data/sprite 索引桶补条目）：
+每天新片的海报 → 补进封面精灵图（当前 covers 追加新 sheet，到 19,900 自动切 covers3 + data/sprite 索引桶补条目）：
   1) 候选：今天 auto_update 采到的 fresh 条目的海报 URL（过滤规则同 update_list：解说/体育等不要）
   2) 查线上索引 data/sprite/bXXX.bin（fnv1a32(归一化 URL) >> 20 分桶，7 字节/条：u32 hash + u24 slot）
      已有 → 跳过
@@ -9,7 +9,7 @@
   4) 排槽：slot = sheet*100 + k，sheet 从 manifests/sprite_state.json 的 next_sheet 递增；
      每格 140×200，整张 1400×2000 webp q78（和云主机拼图一个规格）。
      covers 是 immutable 长缓存，老 sheet 一律不改：每天从新 sheet 开始排（残格空着，浪费几个槽无所谓）
-  5) 新 sheet 传 xiaoyao-covers2（check-missing → upload → upsert → deployment，写回 manifests/xiaoyao-covers2.tsv.gz）
+  5) 新 sheet 传当前 covers（到阈值自动切 covers3）（check-missing → upload → upsert → deployment，写回对应 covers manifest）
   6) 新条目写回对应桶 bXXX.bin + meta.json → 作为 changed 返回，由 update_site 并进同一次 xiaoyao 部署 + bump 版本号
 
 注意：VIP 索引上线前直接跳过（看线上 meta.json 的 vip 标记；老索引没这字段才退回 entries<2,500,000 判断），
@@ -29,6 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import type_rules  # noqa: E402
 from cf_pages_api import CF, file_hash, load_manifest, log, save_manifest  # noqa: E402
+import split_state  # noqa: E402
 
 ORIGIN = "https://xiaoyao-9dw.pages.dev"
 PROJECT = "xiaoyao"
@@ -253,10 +254,32 @@ def _apply(cand, meta, entries, stats):
         sheet_bytes["s%05d.webp" % sheet] = bio.getvalue()
     stats["sheets"] = len(sheet_bytes)
 
-    # 5) 新 sheet → xiaoyao-covers2（只传缺的资产 + 新 manifest 一次 deployment）
+    # 5) 选当前 covers 项目：老仓 manifest 行数到阈值(19,900)就冻结，新 sheet 改传预建的新 covers3
+    split_st = split_state.load()
+    cv = split_st["covers"]
+    threshold = int(split_st.get("threshold") or 19900)
+    old_cov = cv["old"]
+    new_cov = cv["new"]
+    switched_now = False
+    if cv.get("split"):
+        cov_project = new_cov
+        cov_manifest_path = split_state.manifest_path(cov_project)
+        cov_manifest = load_manifest(cov_manifest_path)
+    else:
+        old_manifest_path = split_state.manifest_path(old_cov)
+        old_manifest = load_manifest(old_manifest_path)
+        if len(old_manifest) + len(sheet_bytes) >= threshold:
+            switched_now = True
+            cov_project = new_cov
+            cov_manifest_path = split_state.manifest_path(cov_project)
+            cov_manifest = load_manifest(cov_manifest_path)
+            log(f"sprite: covers {old_cov} files={len(old_manifest)}+{len(sheet_bytes)} >= {threshold}, freeze -> {cov_project}")
+        else:
+            cov_project = old_cov
+            cov_manifest_path = old_manifest_path
+            cov_manifest = old_manifest
     cf = CF()
-    jwt = cf.upload_token(COV_PROJECT)
-    cov_manifest = load_manifest(COV_MANIFEST)
+    jwt = cf.upload_token(cov_project)
     rel_hash = {}
     for rel, data in sheet_bytes.items():
         hsh = file_hash(rel, data)
@@ -270,10 +293,15 @@ def _apply(cand, meta, entries, stats):
             up_hashes.append(rel_hash[rel])
     if up_hashes:
         cf.upsert_hashes(jwt, sorted(set(up_hashes)))
-    cf.deploy(COV_PROJECT, cov_manifest, special_files={"_headers": SPRITE_HEADERS},
-              message=time.strftime("A号 covers2 每日增量精灵图 %Y-%m-%d UTC", time.gmtime()))
-    save_manifest(COV_MANIFEST, cov_manifest)
-    log(f"sprite: covers2 +{len(sheet_bytes)} sheets (uploaded {len(up_hashes)} assets)")
+    cf.deploy(cov_project, cov_manifest, special_files={"_headers": SPRITE_HEADERS},
+              message=time.strftime(f"{cov_project} 每日增量精灵图 %Y-%m-%d UTC", time.gmtime()))
+    save_manifest(cov_manifest_path, cov_manifest)
+    if switched_now:
+        cv["split"] = True
+        cv["split_sheet"] = next_sheet
+        split_st["covers"] = cv
+        split_state.save(split_st)
+    log(f"sprite: {cov_project} +{len(sheet_bytes)} sheets (uploaded {len(up_hashes)} assets)")
 
     # 6) 索引桶 + meta → 交给 update_site 并进 xiaoyao 的部署
     changed = {}
