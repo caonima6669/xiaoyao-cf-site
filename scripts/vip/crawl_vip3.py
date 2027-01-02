@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Crawl the third VIP source (奶香香资源) into an isolated raw cache.
 
-Source API: https://naixxzy.com/api.php/provide/vod/at/xml/
 The JSON detail endpoint is used for structured fields / play URLs.
 The origin blocks some datacenter egress IPs; set VIP3_FETCH_PROXY to a
 CORS-style proxy endpoint that accepts ?url=<encoded target> when needed.

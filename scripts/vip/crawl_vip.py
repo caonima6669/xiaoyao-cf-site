@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Crawl the VIP source into an isolated raw cache (no catalog merge).
 
-Source API: https://api.weimizy.com/api.php/provide/vod/at/xml/
 We use the JSON variant of the same API because it also carries play URLs.
 
 Raw cache (resumable):  /home/user/xiaoyao-vip-cache/raw/0001.json ...

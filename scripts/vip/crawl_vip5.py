@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Crawl the fifth VIP source (奥斯卡资源) into an isolated raw cache.
 
-Source API: https://aosikazy.com/api.php/provide/vod/?ac=list (JSON detail endpoint: /api.php/provide/vod/)
 The JSON detail endpoint is used for structured fields / play URLs.
 If the current network cannot reach the origin, set VIP5_FETCH_PROXY to a
 CORS-style proxy endpoint that accepts ?url=<encoded target> when needed.

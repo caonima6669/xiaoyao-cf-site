@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Crawl the fourth VIP source (玉兔资源) into an isolated raw cache.
 
-Source API: https://apiyutu.com/api.php/Seacms/vod/ (JSON detail endpoint: /api.php/provide/vod/)
 The JSON detail endpoint is used for structured fields / play URLs.
 If the current network cannot reach the origin, set VIP4_FETCH_PROXY to a
 CORS-style proxy endpoint that accepts ?url=<encoded target> when needed.

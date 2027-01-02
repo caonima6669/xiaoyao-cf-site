@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cloudflare Pages 增量部署小库（A 号电影站自动更新用）。
 
-流程（和听书吧 cf_pages_deploy 同一套路）：
+增量部署流程：
   1. 每个项目在 manifests/<project>.tsv.gz 里存着「全站路径 -> hash」文本清单（git 里只放这个，不放文件内容）
   2. 更新时只把改动的文件内容算 hash，check-missing 问 CF 哪些还没传 → upload → upsert-hashes
   3. 用「整站 manifest（旧 hash + 新 hash）」建一次 deployment

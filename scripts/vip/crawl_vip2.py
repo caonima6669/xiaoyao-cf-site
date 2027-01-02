@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Crawl the second VIP source (星夜资源) into an isolated raw cache.
 
-Source API: https://xyezy.com/api.php/provide/vod/at/xml/
 We use the JSON variant for structured fields / play URLs, and the XML list for categories.
 
 Raw cache (resumable):  /home/user/xiaoyao-vip2-cache/raw/0001.json ...
