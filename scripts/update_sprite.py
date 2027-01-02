@@ -398,7 +398,7 @@ def _apply(cand, meta, entries, stats, state_key="next_sheet", default_sheet=254
             cov_manifest_path = old_manifest_path
             cov_manifest = old_manifest
     # 发布前查重：任何 covers 清单里已有同名 sheet 就中止，绝不覆盖
-    existing_rels = set()
+    existing_rels = set(cov_manifest)
     for mp in glob.glob(os.path.join(ROOT, "manifests", "*covers*.tsv.gz")):
         existing_rels.update(load_manifest(mp))
     dups = sorted(set(sheet_bytes) & existing_rels)
