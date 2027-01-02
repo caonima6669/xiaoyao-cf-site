@@ -59,7 +59,7 @@
 
 `scripts/vip_update.py` 在同一个 `.github/workflows/update.yml` 里排在每日更新后面串行执行（单 job，日常→VIP 提交成功后才进入下一步）：
 
-1. `scripts/vip/crawl_vip*.py` 抓五条 VIP 源站 → runner 临时缓存（`_vipwork/`，不进库）；每条线最多 3 分钟，超时/没进展/失败直接跳过该线（保留线上旧数据，不重试）
+1. `scripts/vip/crawl_vip*.py` 抓五条 VIP 源站 → runner 临时缓存（`_vipwork/`，不进库）；每条线最多 1 分钟，超时/没进展/失败直接跳过该线（保留线上旧数据，不重试）
 2. `scripts/vip/build_vip_data.py` 构建各线静态片库（list/detail/search/meta）→ `xiaoyao-vip`（vip..vip5 合一个项目）
 3. `scripts/vip/build_vip_match.py` 构建跨 VIP 匹配索引 → `xiaoyao-vip-match`
 4. 两个 VIP 项目走 CF Pages API 增量部署（同一个A号账号），manifest 存 `manifests/xiaoyao-vip*.tsv.gz`
