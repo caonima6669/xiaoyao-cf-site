@@ -104,3 +104,45 @@
 
 /sw.js
   Cache-Control: no-cache
+
+# ---- DJ 嗨吧（A 号独有，/dj/）----
+/dj
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+  Cache-Control: public, max-age=0, must-revalidate
+
+/dj/
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+  Cache-Control: public, max-age=0, must-revalidate
+
+/dj/index.html
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+  Cache-Control: public, max-age=0, must-revalidate
+
+/dj/css/*
+  Cache-Control: public, max-age=604800, must-revalidate
+  X-Content-Type-Options: nosniff
+
+/dj/js/*
+  Cache-Control: public, max-age=604800, must-revalidate
+  X-Content-Type-Options: nosniff
+
+/dj/data/*
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/dj/img/*
+  Cache-Control: public, max-age=604800
+
+/dj/fonts/*
+  Cache-Control: public, max-age=604800
+
+/dj/audio/*
+  Cache-Control: public, max-age=604800
