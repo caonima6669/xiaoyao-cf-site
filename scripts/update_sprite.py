@@ -15,6 +15,7 @@
 注意：VIP 索引上线前直接跳过（看线上 meta.json 的 vip 标记；老索引没这字段才退回 entries<2,500,000 判断），
       避免和云主机的大流水线打架。用标记不用条目数：以后删线路/删数据条目掉下来也不会误停。
 """
+import glob
 import io
 import json
 import os
@@ -40,6 +41,11 @@ STATE = os.path.join(ROOT, "manifests", "sprite_state.json")
 SPRITE_HEADERS = b"/*\n  Cache-Control: public, max-age=31536000, immutable\n"
 MIN_ENTRIES = 2500000
 TW, TH, PER = 140, 200, 100
+# 普通 / VIP 精灵图编号物理隔离（前端 sheet 文件名是 5 位：00000..99999）：
+# 普通更新只用 0..59999；VIP 专用 60000..99999，各自独立计数器，互不占用
+ORDINARY_SHEET_LIMIT = 60000
+VIP_SHEET_START = 60000
+SHEET_LIMIT = 100000
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 
 SESS = requests.Session()
@@ -251,7 +257,7 @@ def update(fresh_by_source):
     if not cand:
         log("sprite: no candidate poster")
         return {}, stats
-    return _apply(cand, meta, entries, stats)
+    return _apply(cand, meta, entries, stats, state_key="next_sheet", default_sheet=25481, sheet_limit=ORDINARY_SHEET_LIMIT)
 
 
 def update_urls(urls):
@@ -275,10 +281,10 @@ def update_urls(urls):
     if not cand:
         log("sprite(vip): no candidate poster")
         return {}, stats
-    return _apply(cand, meta, entries, stats)
+    return _apply(cand, meta, entries, stats, state_key="next_sheet_vip", default_sheet=VIP_SHEET_START, sheet_limit=SHEET_LIMIT)
 
 
-def _apply(cand, meta, entries, stats):
+def _apply(cand, meta, entries, stats, state_key="next_sheet", default_sheet=25481, sheet_limit=SHEET_LIMIT):
     # 2) 查现有索引（只拉候选涉及的桶）
     need_buckets = sorted({h >> 20 for h, _ in cand})
 
@@ -311,7 +317,11 @@ def _apply(cand, meta, entries, stats):
         st = json.loads(open(STATE, encoding="utf-8").read())
     except Exception:  # noqa: BLE001
         st = {}
-    next_sheet = int(st.get("next_sheet") or 25481)
+    if not isinstance(st, dict):
+        st = {}
+    next_sheet = int(st.get(state_key) or default_sheet)
+    if next_sheet < 0 or next_sheet >= sheet_limit:
+        raise RuntimeError(f"sheet 号段不可用：{state_key}={next_sheet}（上限 {sheet_limit}）")
     dl_workers = max(1, int(os.environ.get("SPRITE_DL_WORKERS", "16")))
     dl_chunk = 600
     total_new = len(new)
@@ -359,6 +369,9 @@ def _apply(cand, meta, entries, stats):
     log(f"sprite: downloaded {ok_n}/{total_new}")
     if not ok_slots:
         return {}, stats
+    used_sheets = (len(ok_slots) + PER - 1) // PER
+    if next_sheet + used_sheets > sheet_limit:
+        raise RuntimeError(f"sheet 号段超限：{state_key} 从 {next_sheet} 起需 {used_sheets} 张，上限 {sheet_limit}")
 
     # 5) 选当前 covers 项目：老仓 manifest 行数到阈值(19,900)就冻结，新 sheet 改传预建的新 covers3
     split_st = split_state.load()
@@ -384,6 +397,14 @@ def _apply(cand, meta, entries, stats):
             cov_project = old_cov
             cov_manifest_path = old_manifest_path
             cov_manifest = old_manifest
+    # 发布前查重：任何 covers 清单里已有同名 sheet 就中止，绝不覆盖
+    existing_rels = set()
+    for mp in glob.glob(os.path.join(ROOT, "manifests", "*covers*.tsv.gz")):
+        existing_rels.update(load_manifest(mp))
+    dups = sorted(set(sheet_bytes) & existing_rels)
+    if dups:
+        raise RuntimeError(f"sheet 编号冲突（已存在）：{', '.join(dups[:10])}，中止部署")
+
     cf = CF()
     jwt = cf.upload_token(cov_project)
     rel_hash = {}
@@ -404,7 +425,9 @@ def _apply(cand, meta, entries, stats):
     save_manifest(cov_manifest_path, cov_manifest)
     if switched_now:
         cv["split"] = True
-        cv["split_sheet"] = next_sheet
+        # 普通 / VIP 两段分别记录切到 covers3 的起始 sheet 号
+        cv["split_sheet"] = int(st.get("next_sheet") or next_sheet)
+        cv["split_sheet_vip"] = int(st.get("next_sheet_vip") or VIP_SHEET_START)
         split_st["covers"] = cv
         split_state.save(split_st)
     log(f"sprite: {cov_project} +{len(sheet_bytes)} sheets (uploaded {len(up_hashes)} assets)")
@@ -422,11 +445,20 @@ def _apply(cand, meta, entries, stats):
     meta["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S+08:00", time.localtime(time.time() + 8 * 3600))
     changed["data/sprite/meta.json"] = json.dumps(meta, separators=(",", ":")).encode("utf-8")
 
-    used_sheets = (len(ok_slots) + PER - 1) // PER
-    st = {"next_sheet": next_sheet + used_sheets, "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
-    with open(STATE, "w", encoding="utf-8") as f:
-        json.dump(st, f)
-    stats["next_sheet"] = st["next_sheet"]
+    new_next = next_sheet + used_sheets
+    try:
+        cur = json.loads(open(STATE, encoding="utf-8").read())
+        if not isinstance(cur, dict):
+            cur = {}
+    except Exception:  # noqa: BLE001
+        cur = {}
+    cur[state_key] = new_next
+    cur["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    tmp = STATE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cur, f)
+    os.replace(tmp, STATE)
+    stats["next_sheet"] = new_next
     log(f"sprite: +{len(ok_slots)} posters -> {used_sheets} sheets "
-        f"(s{next_sheet:05d}..s{next_sheet + used_sheets - 1:05d}), next_sheet={st['next_sheet']}")
+        f"(s{next_sheet:05d}..s{next_sheet + used_sheets - 1:05d}), {state_key}={new_next}")
     return changed, stats

@@ -51,6 +51,7 @@ def public_state(st):
         "covers": {
             "split": bool(cv.get("split")),
             "from_sheet": cv.get("split_sheet"),
+            "from_sheet_vip": cv.get("split_sheet_vip"),
             "new": origin(cv.get("new") or "") + "/",
         },
         "vip": {

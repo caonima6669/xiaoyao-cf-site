@@ -8,7 +8,8 @@
     "new": "xiaoyao-covers3",
     "old": "xiaoyao-covers2",
     "split": false,
-    "split_sheet": null
+    "split_sheet": null,
+    "split_sheet_vip": null
   },
   "list": {
     "new": "xiaoyao-list3",

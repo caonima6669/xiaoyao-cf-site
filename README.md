@@ -15,7 +15,7 @@
 - `scripts/cf_pages_api.py` — CF Pages 增量部署（check-missing → upload → upsert-hashes → deployment）
 - `manifests/<project>.tsv.gz` — 5 个 CF Pages 项目的**全站清单**（`路径\thash`），每次更新后只提交这个文件的 diff
 - `site_headers` — 主站的 `_headers` 规则（部署时作为独立文件字段提交，不能进 manifest）
-- `.github/workflows/update.yml` — 定时任务（每 12 小时 + 手动触发）
+- `.github/workflows/update.yml` — 单一顺序更新 workflow（每 12 小时 + 手动触发）：一个 job 里先每日更新 → 再 VIP 更新，共用同一 concurrency 组
 
 ## 5 个 CF Pages 项目
 
@@ -30,6 +30,8 @@
 前端接精灵图：`api.js` 的 `spriteSlice(pic)` 按 fnv1a32(归一化海报 URL) 高 12 位读 `data/sprite/bXXX.bin`（每桶 ~5KB，条目 7 字节：hash u32 + 槽位 u24）拿到槽位 → `app.js` 的 `watchSprites()` 在 `img[data-orig]` 快进视口时把 `src` 换成 `xiaoyao-covers1/2` 的精灵图并用 `object-view-box: inset(...)` 切出 140×200 那一格（只有 Chrome 系支持；查不到槽位/其它浏览器保持原海报直连）。VIP 线路（vip/vip2/vip3/vip4/vip5）的海报同样走这套：槽位接在主线路后面（1699158–2548021，sheet s16992–s25480 共 8489 张），VIP 片库/搜索的懒加载（`setupVipLazy`）在加载前先查索引、命中就切精灵图。
 
 每日新片的精灵图由 `update_sprite.py` 在 Actions 里增量补：新海报排在 `next_sheet`（初始 25481，都在 covers2）起的新 sheet 里，每天 ≤100 张就 1 张新 sheet；槽位号 = sheet×100+格。旧 sheet 一律不动（covers 是 immutable 长缓存）。VIP 大索引上线前它会自动跳过（看线上 `meta.json` 的 `vip` 标记，云主机全量建索引时写上；老索引没字段才退回 `entries`<250万的旧判断）——不拿条目数当门槛，以后删线路/删数据条目变少也不会误判停更。
+
+精灵图编号物理隔离：普通更新用 `next_sheet`（0..59999），VIP 更新用 `next_sheet_vip`（60000..99999），两边各自计数互不占用；covers2 到 19,900 冻结切 covers3 时 `project_split.json` 同时记录 `split_sheet` / `split_sheet_vip` 两个起始号，前端 `api.js` 按号段路由。部署前会检查新 sheet 是否已存在于任意 covers 清单，重复即中止。
 
 ## 更新流程（每次跑）
 
@@ -53,17 +55,19 @@
 - 跑完不 commit 任何采集内容；只有 manifest 文本会变
 - 定时 `cron: "41 1,13 * * *"`（UTC）≈ 北京时间 09:41 / 21:41
 
-## VIP 线路独立更新（vip-update.yml，单独 workflow）
+## VIP 线路顺序更新（同一 update.yml，每日更新之后跑）
 
-`scripts/vip_update.py` + `.github/workflows/vip-update.yml`：把 VIP 五条线路（vip/vip2/vip3/vip4/vip5）的**数据更新和精灵图**从主站每日更新里独立出来，单独一个 workflow 跑（cron UTC 02:07 / 14:07 ≈ 北京时间 10:07 / 22:07，跟主站错开）：
+`scripts/vip_update.py` 在同一个 `.github/workflows/update.yml` 里排在每日更新后面串行执行（单 job，日常→VIP 提交成功后才进入下一步）：
 
-1. `scripts/vip/crawl_vip*.py` 抓五条 VIP 源站 → runner 临时缓存（`_vipwork/`，不进库）
+1. `scripts/vip/crawl_vip*.py` 抓五条 VIP 源站 → runner 临时缓存（`_vipwork/`，不进库）；每条线最多 3 分钟，超时/没进展/失败直接跳过该线（保留线上旧数据，不重试）
 2. `scripts/vip/build_vip_data.py` 构建各线静态片库（list/detail/search/meta）→ `xiaoyao-vip`（vip..vip5 合一个项目）
 3. `scripts/vip/build_vip_match.py` 构建跨 VIP 匹配索引 → `xiaoyao-vip-match`
-4. 两个 VIP 项目走 CF Pages API 增量部署（同一个 A 号账号，secrets `CLOUDFLARE_API_TOKEN`），manifest 存 `manifests/xiaoyao-vip*.tsv.gz`
-5. `update_sprite.update_urls(VIP 全部封面 URL)`：索引里没有的新 VIP 封面 → 下载 → 拼新 sheet 传 `xiaoyao-covers2` → 索引桶 + meta 并进 `xiaoyao` 部署（bump 版本号）；VIP 索引上线前（meta.json 没有 `vip` 标记）自动 skip
+4. 两个 VIP 项目走 CF Pages API 增量部署（同一个A号账号），manifest 存 `manifests/xiaoyao-vip*.tsv.gz`
+5. `update_sprite.update_urls(VIP 全部封面 URL)`：索引里没有的新 VIP 封面 → 下载 → 拼新 sheet 传 `xiaoyao-covers2` → 索引桶 + meta 并进 `xiaoyao` 部署（bump 版本号）；下载失败/坏图/裂图直接丢弃并记入死图清单，不占槽位不拼 sheet
+6. VIP 新 sheet 用独立计数器 `next_sheet_vip`（60000 起），与普通 `next_sheet`（0..59999）物理隔离；发布前查重，重复即中止
 
-两个 workflow 各用各的 concurrency group（每日 `asite-daily-update`、VIP `asite-vip-update`），**互不排队**；防撞靠「避让」第一步：开工前用 GitHub API 看对方是否正在跑（`actions: read`），在跑且比本班开始得早就等它完（最多等 30 分钟，等不到就本次放弃），谁先开始谁先跑——保证两边不会同时改 `sprite_state.json` / covers2 / xiaoyao manifest。secrets：`CLOUDFLARE_API_TOKEN`（A 号账号 Pages 权限）。
+防撞靠三层：单 workflow 单 job 顺序执行、同一 concurrency 组（手动/定时都只能排队）、普通与 VIP 精灵图号段物理隔离 + 发布前重复校验。workflow 内 `git rebase origin/main && git push` 失败会直接报错退出，不吞错。
+
 
 ## 其他站
 
