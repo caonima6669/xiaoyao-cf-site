@@ -109,7 +109,8 @@ def fetch_thumb(item):
 def fetch(rel, timeout=90):
     cache_path = ""
     if THUMB_CACHE:
-        cache_path = os.path.join(os.path.dirname(THUMB_CACHE), "sprite_http_cache", rel.replace("/", "__"))
+        cache_dir = os.environ.get("SPRITE_HTTP_CACHE") or os.path.join(os.path.dirname(THUMB_CACHE), "sprite_http_cache")
+        cache_path = os.path.join(cache_dir, rel.replace("/", "__"))
         try:
             if time.time() - os.path.getmtime(cache_path) < 21600:
                 with open(cache_path, "rb") as f:
