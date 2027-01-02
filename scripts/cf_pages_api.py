@@ -126,11 +126,26 @@ class CF:
     def upload(self, jwt, rel, h, data):
         b64 = base64.b64encode(data).decode("ascii")
         payload = [{"key": h, "value": b64, "metadata": {"contentType": content_type(rel)}, "base64": True}]
-        r = _UPLOAD_SESS.post(API + "/pages/assets/upload",
-                              headers={"Authorization": "Bearer " + jwt, "Content-Type": "application/json"},
-                              data=json.dumps(payload).encode("utf-8"), timeout=600)
-        if r.status_code != 200:
-            raise RuntimeError(f"upload {rel} -> {r.status_code} {r.text[:300]}")
+        body = json.dumps(payload).encode("utf-8")
+        last = None
+        for attempt in range(4):
+            try:
+                r = _UPLOAD_SESS.post(API + "/pages/assets/upload",
+                                      headers={"Authorization": "Bearer " + jwt, "Content-Type": "application/json"},
+                                      data=body, timeout=120)
+                if r.status_code == 200:
+                    return
+                if r.status_code in (429, 500, 502, 503, 504) and attempt < 3:
+                    last = f"HTTP {r.status_code}"
+                else:
+                    raise RuntimeError(f"upload {rel} -> {r.status_code} {r.text[:300]}")
+            except requests.RequestException as e:
+                last = str(e)
+                if attempt >= 3:
+                    raise
+            if attempt < 3:
+                time.sleep(2 ** attempt * 2)
+        raise RuntimeError(f"upload {rel} failed after retries: {last}")
 
     def deploy(self, project, manifest, special_files=None, message=""):
         """special_files: {name: bytes}，如 _headers / _redirects（作为部署请求的独立文件字段）"""

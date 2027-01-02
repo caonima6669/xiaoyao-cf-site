@@ -414,11 +414,27 @@ def _apply(cand, meta, entries, stats, state_key="next_sheet", default_sheet=254
         rel_hash[rel] = hsh
         cov_manifest[rel] = hsh
     missing = set(cf.check_missing(jwt, [rel_hash[r] for r in sheet_bytes]))
-    up_hashes = []
-    for rel, data in sheet_bytes.items():
-        if rel_hash[rel] in missing:
-            cf.upload(jwt, rel, rel_hash[rel], data)
-            up_hashes.append(rel_hash[rel])
+    to_upload = [(rel, rel_hash[rel], data) for rel, data in sheet_bytes.items() if rel_hash[rel] in missing]
+    up_hashes = [h for _rel, h, _data in to_upload]
+    if to_upload:
+        up_workers = max(1, int(os.environ.get("SPRITE_UPLOAD_WORKERS") or os.environ.get("VIP_UPLOAD_WORKERS") or "8"))
+        total_up = len(to_upload)
+
+        def _upload_one(item):
+            rel, h, data = item
+            cf.upload(jwt, rel, h, data)
+            return h
+
+        if up_workers > 1 and total_up > 1:
+            with ThreadPoolExecutor(max_workers=up_workers) as ex:
+                for i, _h in enumerate(ex.map(_upload_one, to_upload), 1):
+                    if i % 50 == 0 or i == total_up:
+                        log(f"sprite: upload {i}/{total_up}")
+        else:
+            for i, item in enumerate(to_upload, 1):
+                _upload_one(item)
+                if i % 50 == 0 or i == total_up:
+                    log(f"sprite: upload {i}/{total_up}")
     if up_hashes:
         cf.upsert_hashes(jwt, sorted(set(up_hashes)))
     cf.deploy(cov_project, cov_manifest, special_files={"_headers": SPRITE_HEADERS},
