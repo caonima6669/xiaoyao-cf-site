@@ -64,7 +64,7 @@
 3. `scripts/vip/build_vip_match.py` 构建跨 VIP 匹配索引 → `xiaoyao-vip-match`
 4. 两个 VIP 项目走 CF Pages API 增量部署（同一个A号账号），manifest 存 `manifests/xiaoyao-vip*.tsv.gz`
 5. `update_sprite.update_urls(VIP 全部封面 URL)`：索引里没有的新 VIP 封面 → 下载 → 拼新 sheet 传 `xiaoyao-covers2` → 索引桶 + meta 并进 `xiaoyao` 部署（bump 版本号）；下载失败/坏图/裂图直接丢弃并记入死图清单，不占槽位不拼 sheet
-6. VIP 新 sheet 用独立计数器 `next_sheet_vip`（60000 起），与普通 `next_sheet`（0..59999）物理隔离；发布前查重，重复即中止
+6. VIP 新 sheet 用独立计数器 `next_sheet_vip`（60000 起）且文件名以 `v` 开头（`v60000.webp` 起），普通用 `s` 开头（0..59999）；两套编号物理隔离，发布前查重，重复即中止
 
 防撞靠三层：单 workflow 单 job 顺序执行、同一 concurrency 组（手动/定时都只能排队）、普通与 VIP 精灵图号段物理隔离 + 发布前重复校验。workflow 内 `git rebase origin/main && git push` 失败会直接报错退出，不吞错。
 

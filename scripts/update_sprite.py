@@ -330,6 +330,7 @@ def _apply(cand, meta, entries, stats, state_key="next_sheet", default_sheet=254
     sheet_bytes = {}
     pending = []           # (hash, thumb)
     sheet_no = next_sheet
+    sheet_prefix = "v" if state_key == "next_sheet_vip" else "s"  # VIP 用 v 开头，普通用 s 开头
 
     def flush_sheet():
         nonlocal sheet_no
@@ -341,7 +342,7 @@ def _apply(cand, meta, entries, stats, state_key="next_sheet", default_sheet=254
             ok_slots.append((h, sheet_no * PER + k))
         bio = io.BytesIO()
         canvas.save(bio, "WEBP", quality=78)
-        sheet_bytes["s%05d.webp" % sheet_no] = bio.getvalue()
+        sheet_bytes["%s%05d.webp" % (sheet_prefix, sheet_no)] = bio.getvalue()
         sheet_no += 1
         pending.clear()
 
@@ -460,5 +461,5 @@ def _apply(cand, meta, entries, stats, state_key="next_sheet", default_sheet=254
     os.replace(tmp, STATE)
     stats["next_sheet"] = new_next
     log(f"sprite: +{len(ok_slots)} posters -> {used_sheets} sheets "
-        f"(s{next_sheet:05d}..s{next_sheet + used_sheets - 1:05d}), {state_key}={new_next}")
+        f"({sheet_prefix}{next_sheet:05d}..{sheet_prefix}{next_sheet + used_sheets - 1:05d}), {state_key}={new_next}")
     return changed, stats
